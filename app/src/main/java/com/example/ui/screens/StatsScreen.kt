@@ -163,7 +163,10 @@ fun StatsScreen(
             }
             .testTag("stats_screen_root")
     ) {
-        ThemeBackdropLayer(palette = palette)
+        ThemeBackdropLayer(
+            palette = palette,
+            showBottomDecorations = false
+        )
         ThemeScenicBackdropOverlay(
             variant = ScenicPageVariant.STATS,
             palette = palette

@@ -260,114 +260,120 @@ private fun DrawScope.drawLiquidGlassScenic(
     )
 
     // Lower misty mountain silhouettes reflected in a calm midnight glass lake
-    val horizonY = h * (if (variant == ScenicPageVariant.LOCK) 0.875f else 0.825f)
-    val peakAmp = h * (if (variant == ScenicPageVariant.LOCK) 0.055f else 0.088f)
-    val peakShift = when (variant) {
-        ScenicPageVariant.SCHEDULE, ScenicPageVariant.SHARE -> 0.14f
-        ScenicPageVariant.STATS, ScenicPageVariant.SETTINGS -> -0.10f
-        else -> 0f
-    }
+    // Omitted on Stats & Settings screens so their scrollable lower decks stay completely clean.
+    val showBottomDeck = variant != ScenicPageVariant.STATS && variant != ScenicPageVariant.SETTINGS
+    if (showBottomDeck) {
+        val horizonY = h * (if (variant == ScenicPageVariant.LOCK) 0.875f else 0.825f)
+        val peakAmp = h * (if (variant == ScenicPageVariant.LOCK) 0.055f else 0.088f)
+        val peakShift = when (variant) {
+            ScenicPageVariant.SCHEDULE, ScenicPageVariant.SHARE -> 0.14f
+            else -> 0f
+        }
 
-    // Distant translucent mist ridge
-    val farRidge = Path().apply {
-        moveTo(0f, horizonY)
-        cubicTo(
-            w * (0.20f + peakShift), horizonY - peakAmp * 1.05f,
-            w * (0.40f + peakShift), horizonY - peakAmp * 0.35f,
-            w * 0.58f, horizonY - peakAmp * 0.82f
+        // Distant translucent mist ridge
+        val farRidge = Path().apply {
+            moveTo(0f, horizonY)
+            cubicTo(
+                w * (0.20f + peakShift), horizonY - peakAmp * 1.05f,
+                w * (0.40f + peakShift), horizonY - peakAmp * 0.35f,
+                w * 0.58f, horizonY - peakAmp * 0.82f
+            )
+            cubicTo(
+                w * 0.76f, horizonY - peakAmp * 1.18f,
+                w * 0.90f, horizonY - peakAmp * 0.45f,
+                w, horizonY - peakAmp * 0.28f
+            )
+            lineTo(w, horizonY)
+            close()
+        }
+        drawPath(
+            path = farRidge,
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    iceBlue.copy(alpha = 0.13f * intensity),
+                    Color.White.copy(alpha = 0.025f * intensity)
+                ),
+                startY = horizonY - peakAmp * 1.2f,
+                endY = horizonY
+            )
         )
-        cubicTo(
-            w * 0.76f, horizonY - peakAmp * 1.18f,
-            w * 0.90f, horizonY - peakAmp * 0.45f,
-            w, horizonY - peakAmp * 0.28f
-        )
-        lineTo(w, horizonY)
-        close()
-    }
-    drawPath(
-        path = farRidge,
-        brush = Brush.verticalGradient(
-            colors = listOf(
-                iceBlue.copy(alpha = 0.13f * intensity),
-                Color.White.copy(alpha = 0.025f * intensity)
+
+        // Near sculpted peak contour line (crisp fine-art silver edge)
+        val nearLine = Path().apply {
+            moveTo(0f, horizonY - peakAmp * 0.22f)
+            cubicTo(
+                w * 0.18f, horizonY - peakAmp * 0.72f,
+                w * 0.36f, horizonY - peakAmp * 0.12f,
+                w * 0.54f, horizonY - peakAmp * 0.48f
+            )
+            cubicTo(
+                w * 0.74f, horizonY - peakAmp * 0.84f,
+                w * 0.88f, horizonY - peakAmp * 0.25f,
+                w, horizonY - peakAmp * 0.36f
+            )
+        }
+        drawPath(
+            path = nearLine,
+            brush = Brush.horizontalGradient(
+                listOf(
+                    Color.White.copy(alpha = 0.06f * intensity),
+                    Color.White.copy(alpha = 0.24f * intensity),
+                    iceBlue.copy(alpha = 0.28f * intensity),
+                    Color.White.copy(alpha = 0.08f * intensity)
+                )
             ),
-            startY = horizonY - peakAmp * 1.2f,
-            endY = horizonY
+            style = Stroke(width = 1.1.dp.toPx(), cap = StrokeCap.Round)
         )
-    )
 
-    // Near sculpted peak contour line (crisp fine-art silver edge)
-    val nearLine = Path().apply {
-        moveTo(0f, horizonY - peakAmp * 0.22f)
-        cubicTo(
-            w * 0.18f, horizonY - peakAmp * 0.72f,
-            w * 0.36f, horizonY - peakAmp * 0.12f,
-            w * 0.54f, horizonY - peakAmp * 0.48f
-        )
-        cubicTo(
-            w * 0.74f, horizonY - peakAmp * 0.84f,
-            w * 0.88f, horizonY - peakAmp * 0.25f,
-            w, horizonY - peakAmp * 0.36f
-        )
-    }
-    drawPath(
-        path = nearLine,
-        brush = Brush.horizontalGradient(
-            listOf(
-                Color.White.copy(alpha = 0.06f * intensity),
-                Color.White.copy(alpha = 0.24f * intensity),
-                iceBlue.copy(alpha = 0.28f * intensity),
-                Color.White.copy(alpha = 0.08f * intensity)
-            )
-        ),
-        style = Stroke(width = 1.1.dp.toPx(), cap = StrokeCap.Round)
-    )
-
-    // Subtle mirror reflection below horizon + gentle breathing water ripples
-    drawLine(
-        brush = Brush.horizontalGradient(
-            listOf(
-                Color.Transparent,
-                Color.White.copy(alpha = 0.20f * intensity),
-                iceBlue.copy(alpha = 0.22f * intensity),
-                Color.Transparent
-            )
-        ),
-        start = Offset(w * 0.06f, horizonY),
-        end = Offset(w * 0.94f, horizonY),
-        strokeWidth = 0.9.dp.toPx()
-    )
-    for (r in 1..4) {
-        val y = horizonY + r * 14.dp.toPx()
-        val halfSpan = w * (0.38f - r * 0.065f)
-        val cx = w * 0.5f + (if (r % 2 == 0) 1f else -1f) * driftShift * 0.65f
+        // Subtle mirror reflection below horizon + gentle breathing water ripples
         drawLine(
             brush = Brush.horizontalGradient(
                 listOf(
                     Color.Transparent,
-                    Color.White.copy(alpha = (0.16f - r * 0.025f) * intensity),
+                    Color.White.copy(alpha = 0.20f * intensity),
+                    iceBlue.copy(alpha = 0.22f * intensity),
                     Color.Transparent
-                ),
-                startX = cx - halfSpan,
-                endX = cx + halfSpan
+                )
             ),
-            start = Offset(cx - halfSpan, y),
-            end = Offset(cx + halfSpan, y),
-            strokeWidth = 1.dp.toPx(),
-            cap = StrokeCap.Round
+            start = Offset(w * 0.06f, horizonY),
+            end = Offset(w * 0.94f, horizonY),
+            strokeWidth = 0.9.dp.toPx()
         )
-    }
+        for (r in 1..4) {
+            val y = horizonY + r * 14.dp.toPx()
+            val halfSpan = w * (0.38f - r * 0.065f)
+            val cx = w * 0.5f + (if (r % 2 == 0) 1f else -1f) * driftShift * 0.65f
+            drawLine(
+                brush = Brush.horizontalGradient(
+                    listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = (0.16f - r * 0.025f) * intensity),
+                        Color.Transparent
+                    ),
+                    startX = cx - halfSpan,
+                    endX = cx + halfSpan
+                ),
+                start = Offset(cx - halfSpan, y),
+                end = Offset(cx + halfSpan, y),
+                strokeWidth = 1.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+        }
 
-    // Minimalist botanical lotus/reed line-art curving gently from a corner margin
-    if (variant != ScenicPageVariant.LOCK) {
-        val onRight = variant == ScenicPageVariant.SCHEDULE || variant == ScenicPageVariant.SETTINGS
-        drawMinimalBotanicalStem(
-            base = Offset(if (onRight) w * 0.93f else w * 0.07f, h * 0.89f),
-            height = h * 0.19f,
-            leanRight = !onRight,
-            strokeColor = Color.White.copy(alpha = 0.20f * intensity),
-            accentColor = iceBlue.copy(alpha = 0.28f * intensity)
-        )
+        // Minimalist botanical lotus/reed line-art (kept on Schedule, Share, etc.; omitted on Home, Setup & Lock)
+        if (variant != ScenicPageVariant.LOCK &&
+            variant != ScenicPageVariant.HOME &&
+            variant != ScenicPageVariant.SETUP
+        ) {
+            val onRight = variant == ScenicPageVariant.SCHEDULE
+            drawMinimalBotanicalStem(
+                base = Offset(if (onRight) w * 0.93f else w * 0.07f, h * 0.89f),
+                height = h * 0.19f,
+                leanRight = !onRight,
+                strokeColor = Color.White.copy(alpha = 0.20f * intensity),
+                accentColor = iceBlue.copy(alpha = 0.28f * intensity)
+            )
+        }
     }
 }
 
@@ -472,73 +478,114 @@ private fun DrawScope.drawNothingDotScenic(
         )
     }
 
-    // Crisp subtle horizontal red telemetry dash beside the opposite upper shoulder
-    val dashStartX = if (anchorRight) 26.dp.toPx() else w - 42.dp.toPx()
-    val dashY = upperY + 4.dp.toPx()
-    drawLine(
-        color = dotRed.copy(alpha = 0.62f * intensity),
-        start = Offset(dashStartX, dashY),
-        end = Offset(dashStartX + 12.dp.toPx(), dashY),
-        strokeWidth = 1.6.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = dotWhite.copy(alpha = 0.18f * intensity),
-        start = Offset(dashStartX + 16.dp.toPx(), dashY),
-        end = Offset(dashStartX + 24.dp.toPx(), dashY),
-        strokeWidth = 1.2.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-
-    // Unified, strictly grounded Halftone Dot-Matrix Horizon along the bottom
-    // Every dot lives on one uniform orthogonal grid (no overlapping grids, no floating dots).
-    val cell = 10.dp.toPx()
-    val cols = ((w - cell) / cell).toInt().coerceIn(20, 52)
-    val gridWidth = cols * cell
-    val startX = (w - gridWidth) * 0.5f
-    val baseY = h - cell * 0.7f
-    val maxRows = ((h * (if (variant == ScenicPageVariant.LOCK) 0.095f else 0.145f)) / cell)
-        .toInt()
-        .coerceIn(4, 14)
-
-    val phaseOffset = when (variant) {
-        ScenicPageVariant.HOME -> 0.15
-        ScenicPageVariant.SCHEDULE -> 1.15
-        ScenicPageVariant.STATS -> 2.10
-        ScenicPageVariant.SETTINGS -> 3.05
-        ScenicPageVariant.SHARE -> 0.65
-        ScenicPageVariant.BACKUP -> 1.70
-        ScenicPageVariant.SETUP -> 0.35
-        ScenicPageVariant.LOCK -> 2.45
+    // Crisp opposite-shoulder micro dot-matrix block (4x3 orthogonal grid with single Nothing Red dot)
+    val matrixCols = 4
+    val matrixRows = 3
+    val matrixPitch = 6.5.dp.toPx()
+    val matrixW = (matrixCols - 1) * matrixPitch
+    val matrixStartX = if (anchorRight) 26.dp.toPx() else w - 26.dp.toPx() - matrixW
+    val matrixStartY = upperY - matrixPitch
+    for (r in 0 until matrixRows) {
+        for (c in 0 until matrixCols) {
+            val isRedCorner = (r == 0 && c == if (anchorRight) 0 else matrixCols - 1)
+            val fade = 0.24f - (r * 0.05f)
+            drawCircle(
+                color = if (isRedCorner) {
+                    dotRed.copy(alpha = 0.80f * intensity)
+                } else {
+                    dotWhite.copy(alpha = fade * intensity)
+                },
+                radius = if (isRedCorner) 1.5.dp.toPx() else 0.95.dp.toPx(),
+                center = Offset(matrixStartX + c * matrixPitch, matrixStartY + r * matrixPitch)
+            )
+        }
     }
 
-    val leftBeaconCol = (cols * 0.25f).toInt()
-    val rightBeaconCol = (cols * 0.75f).toInt()
-
-    for (c in 0..cols) {
-        val u = c.toFloat() / cols.toFloat()
-        val x = startX + c * cell
-        // Smooth, strictly continuous dual-wave ridge silhouette
-        val waveA = ((sin(u * PI * 2.0 + phaseOffset) + 1.0) * 0.5).toFloat()
-        val waveB = ((sin(u * PI * 4.0 - phaseOffset * 0.65 + drift * 0.35) + 1.0) * 0.5).toFloat()
-        val heightFactor = (0.20f + 0.58f * waveA + 0.22f * waveB).coerceIn(0.18f, 1f)
-        val rowsInCol = (heightFactor * maxRows).toInt().coerceIn(2, maxRows)
-
-        for (r in 0 until rowsInCol) {
-            val y = baseY - r * cell
-            val elevationFrac = if (rowsInCol <= 1) 1f else r.toFloat() / (rowsInCol - 1).toFloat()
-            val isCrest = r == rowsInCol - 1
-            val isRedBeacon = isCrest && (c == leftBeaconCol || c == rightBeaconCol)
-            val alpha = ((0.06f + 0.21f * elevationFrac) * intensity).coerceAtMost(0.32f)
+    // Quiet mid-margin vertical Glyph dot rails along the left & right edges (minimal, airy rhythm)
+    if (variant != ScenicPageVariant.LOCK) {
+        val railPitch = 10.dp.toPx()
+        val primaryRailX = if (anchorRight) 14.dp.toPx() else w - 14.dp.toPx()
+        val primaryRailTop = h * 0.34f
+        val primaryCount = 7
+        for (i in 0 until primaryCount) {
+            val env = sin(((i + 0.5f) / primaryCount.toFloat()) * PI).toFloat()
+            val isCenter = i == primaryCount / 2
             drawCircle(
-                color = if (isRedBeacon) dotRed.copy(alpha = 0.88f * intensity) else dotWhite.copy(alpha = alpha),
-                radius = when {
-                    isRedBeacon -> 2.1.dp.toPx()
-                    isCrest -> 1.55.dp.toPx()
-                    else -> (0.85f + 0.45f * elevationFrac).dp.toPx()
+                color = if (isCenter) {
+                    dotRed.copy(alpha = (0.55f + 0.22f * drift) * intensity)
+                } else {
+                    dotWhite.copy(alpha = (0.06f + 0.14f * env) * intensity)
                 },
-                center = Offset(x, y)
+                radius = if (isCenter) 1.45.dp.toPx() else 0.95.dp.toPx(),
+                center = Offset(primaryRailX, primaryRailTop + i * railPitch)
             )
+        }
+
+        val secondaryRailX = if (anchorRight) w - 14.dp.toPx() else 14.dp.toPx()
+        val secondaryRailTop = h * 0.44f
+        val secondaryCount = 5
+        for (i in 0 until secondaryCount) {
+            val env = sin(((i + 0.5f) / secondaryCount.toFloat()) * PI).toFloat()
+            drawCircle(
+                color = dotWhite.copy(alpha = (0.05f + 0.13f * env) * intensity),
+                radius = 0.95.dp.toPx(),
+                center = Offset(secondaryRailX, secondaryRailTop + i * railPitch)
+            )
+        }
+    }
+
+    // Unified, strictly grounded Halftone Dot-Matrix Horizon along the bottom
+    // Omitted on Stats & Settings screens so their lower decks remain completely clean.
+    val showBottomDeck = variant != ScenicPageVariant.STATS && variant != ScenicPageVariant.SETTINGS
+    if (showBottomDeck) {
+        val cell = 10.dp.toPx()
+        val cols = ((w - cell) / cell).toInt().coerceIn(20, 52)
+        val gridWidth = cols * cell
+        val startX = (w - gridWidth) * 0.5f
+        val baseY = h - cell * 0.7f
+        val maxRows = ((h * (if (variant == ScenicPageVariant.LOCK) 0.125f else 0.215f)) / cell)
+            .toInt()
+            .coerceIn(5, 20)
+
+        val phaseOffset = when (variant) {
+            ScenicPageVariant.HOME -> 0.15
+            ScenicPageVariant.SCHEDULE -> 1.15
+            ScenicPageVariant.SHARE -> 0.65
+            ScenicPageVariant.BACKUP -> 1.70
+            ScenicPageVariant.SETUP -> 0.35
+            ScenicPageVariant.LOCK -> 2.45
+            else -> 0.15
+        }
+
+        val leftBeaconCol = (cols * 0.24f).toInt()
+        val midBeaconCol = (cols * 0.52f).toInt()
+        val rightBeaconCol = (cols * 0.78f).toInt()
+
+        for (c in 0..cols) {
+            val u = c.toFloat() / cols.toFloat()
+            val x = startX + c * cell
+            // Smooth, strictly continuous dual-wave ridge silhouette
+            val waveA = ((sin(u * PI * 2.0 + phaseOffset) + 1.0) * 0.5).toFloat()
+            val waveB = ((sin(u * PI * 4.0 - phaseOffset * 0.65 + drift * 0.35) + 1.0) * 0.5).toFloat()
+            val heightFactor = (0.24f + 0.54f * waveA + 0.22f * waveB).coerceIn(0.22f, 1f)
+            val rowsInCol = (heightFactor * maxRows).toInt().coerceIn(3, maxRows)
+
+            for (r in 0 until rowsInCol) {
+                val y = baseY - r * cell
+                val elevationFrac = if (rowsInCol <= 1) 1f else r.toFloat() / (rowsInCol - 1).toFloat()
+                val isCrest = r == rowsInCol - 1
+                val isRedBeacon = isCrest && (c == leftBeaconCol || c == midBeaconCol || c == rightBeaconCol)
+                val alpha = ((0.055f + 0.225f * elevationFrac) * intensity).coerceAtMost(0.34f)
+                drawCircle(
+                    color = if (isRedBeacon) dotRed.copy(alpha = 0.88f * intensity) else dotWhite.copy(alpha = alpha),
+                    radius = when {
+                        isRedBeacon -> 2.1.dp.toPx()
+                        isCrest -> 1.55.dp.toPx()
+                        else -> (0.85f + 0.45f * elevationFrac).dp.toPx()
+                    },
+                    center = Offset(x, y)
+                )
+            }
         }
     }
 }
@@ -662,65 +709,72 @@ private fun DrawScope.drawSolarAmberScenic(
     )
 
     // Sweeping layered desert dusk sand dunes along the lower horizon
-    val duneBaseY = h * (if (variant == ScenicPageVariant.LOCK) 0.90f else 0.845f)
-    val duneAmp = h * (if (variant == ScenicPageVariant.LOCK) 0.045f else 0.075f)
-    val flip = variant == ScenicPageVariant.SCHEDULE || variant == ScenicPageVariant.SETTINGS
+    // Omitted on Stats & Settings screens so their scrollable lower decks stay completely clean.
+    val showBottomDeck = variant != ScenicPageVariant.STATS && variant != ScenicPageVariant.SETTINGS
+    if (showBottomDeck) {
+        val duneBaseY = h * (if (variant == ScenicPageVariant.LOCK) 0.90f else 0.845f)
+        val duneAmp = h * (if (variant == ScenicPageVariant.LOCK) 0.045f else 0.075f)
+        val flip = variant == ScenicPageVariant.SCHEDULE
 
-    val backDune = Path().apply {
-        moveTo(0f, duneBaseY - (if (flip) duneAmp * 0.25f else duneAmp * 0.75f))
-        cubicTo(
-            w * 0.30f, duneBaseY - (if (flip) duneAmp * 1.10f else duneAmp * 0.10f),
-            w * 0.68f, duneBaseY - (if (flip) duneAmp * 0.15f else duneAmp * 1.15f),
-            w, duneBaseY - (if (flip) duneAmp * 0.80f else duneAmp * 0.30f)
-        )
-        lineTo(w, h)
-        lineTo(0f, h)
-        close()
-    }
-    drawPath(
-        path = backDune,
-        brush = Brush.verticalGradient(
-            listOf(
-                gold.copy(alpha = 0.15f * intensity),
-                terracotta.copy(alpha = 0.08f * intensity),
-                Color.Transparent
-            ),
-            startY = duneBaseY - duneAmp * 1.2f,
-            endY = h
-        )
-    )
-
-    val frontDuneLine = Path().apply {
-        moveTo(0f, duneBaseY + 10.dp.toPx())
-        cubicTo(
-            w * 0.34f, duneBaseY - duneAmp * 0.55f,
-            w * 0.66f, duneBaseY + duneAmp * 0.45f,
-            w, duneBaseY - duneAmp * 0.32f
-        )
-    }
-    drawPath(
-        path = frontDuneLine,
-        brush = Brush.horizontalGradient(
-            listOf(
-                gold.copy(alpha = 0.08f * intensity),
-                warmGold.copy(alpha = 0.34f * intensity),
-                gold.copy(alpha = 0.22f * intensity),
-                Color.Transparent
+        val backDune = Path().apply {
+            moveTo(0f, duneBaseY - (if (flip) duneAmp * 0.25f else duneAmp * 0.75f))
+            cubicTo(
+                w * 0.30f, duneBaseY - (if (flip) duneAmp * 1.10f else duneAmp * 0.10f),
+                w * 0.68f, duneBaseY - (if (flip) duneAmp * 0.15f else duneAmp * 1.15f),
+                w, duneBaseY - (if (flip) duneAmp * 0.80f else duneAmp * 0.30f)
             )
-        ),
-        style = Stroke(width = 1.25.dp.toPx(), cap = StrokeCap.Round)
-    )
-
-    // Graceful minimalist golden botanical olive-frond rising from bottom corner
-    if (variant != ScenicPageVariant.LOCK) {
-        val onRight = !flip
-        drawMinimalBotanicalStem(
-            base = Offset(if (onRight) w * 0.92f else w * 0.08f, h * 0.90f),
-            height = h * 0.20f,
-            leanRight = !onRight,
-            strokeColor = warmGold.copy(alpha = 0.24f * intensity),
-            accentColor = gold.copy(alpha = 0.32f * intensity)
+            lineTo(w, h)
+            lineTo(0f, h)
+            close()
+        }
+        drawPath(
+            path = backDune,
+            brush = Brush.verticalGradient(
+                listOf(
+                    gold.copy(alpha = 0.15f * intensity),
+                    terracotta.copy(alpha = 0.08f * intensity),
+                    Color.Transparent
+                ),
+                startY = duneBaseY - duneAmp * 1.2f,
+                endY = h
+            )
         )
+
+        val frontDuneLine = Path().apply {
+            moveTo(0f, duneBaseY + 10.dp.toPx())
+            cubicTo(
+                w * 0.34f, duneBaseY - duneAmp * 0.55f,
+                w * 0.66f, duneBaseY + duneAmp * 0.45f,
+                w, duneBaseY - duneAmp * 0.32f
+            )
+        }
+        drawPath(
+            path = frontDuneLine,
+            brush = Brush.horizontalGradient(
+                listOf(
+                    gold.copy(alpha = 0.08f * intensity),
+                    warmGold.copy(alpha = 0.34f * intensity),
+                    gold.copy(alpha = 0.22f * intensity),
+                    Color.Transparent
+                )
+            ),
+            style = Stroke(width = 1.25.dp.toPx(), cap = StrokeCap.Round)
+        )
+
+        // Graceful minimalist golden botanical olive-frond (kept on Schedule, Share, etc.; omitted on Home, Setup & Lock)
+        if (variant != ScenicPageVariant.LOCK &&
+            variant != ScenicPageVariant.HOME &&
+            variant != ScenicPageVariant.SETUP
+        ) {
+            val onRight = !flip
+            drawMinimalBotanicalStem(
+                base = Offset(if (onRight) w * 0.92f else w * 0.08f, h * 0.90f),
+                height = h * 0.20f,
+                leanRight = !onRight,
+                strokeColor = warmGold.copy(alpha = 0.24f * intensity),
+                accentColor = gold.copy(alpha = 0.32f * intensity)
+            )
+        }
     }
 }
 

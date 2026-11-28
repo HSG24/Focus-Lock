@@ -54,7 +54,8 @@ import kotlin.math.sin
 @Composable
 fun ThemeBackdropLayer(
     modifier: Modifier = Modifier,
-    palette: FocusThemePalette = LocalFocusTheme.current
+    palette: FocusThemePalette = LocalFocusTheme.current,
+    showBottomDecorations: Boolean = true
 ) {
     val transition = rememberInfiniteTransition(label = "theme_backdrop_ambient")
 
@@ -113,20 +114,22 @@ fun ThemeBackdropLayer(
                 )
 
                 // Soft lower anchor caustic
-                val orb3Center = Offset(w * 0.22f + shiftX * 0.5f, h * 0.88f)
-                val orb3Radius = (maxOf(w, h) * 0.40f).coerceAtLeast(1f)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0x1261718A),
-                            Color.Transparent
+                if (showBottomDecorations) {
+                    val orb3Center = Offset(w * 0.22f + shiftX * 0.5f, h * 0.88f)
+                    val orb3Radius = (maxOf(w, h) * 0.40f).coerceAtLeast(1f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0x1261718A),
+                                Color.Transparent
+                            ),
+                            center = orb3Center,
+                            radius = orb3Radius
                         ),
-                        center = orb3Center,
-                        radius = orb3Radius
-                    ),
-                    radius = orb3Radius,
-                    center = orb3Center
-                )
+                        radius = orb3Radius,
+                        center = orb3Center
+                    )
+                }
 
                 // Twin whisper-thin translucent prism horizon arcs framing upper viewport
                 val prismCenter = Offset(w * 0.5f, h * 0.22f)
@@ -198,9 +201,9 @@ fun ThemeBackdropLayer(
                 )
 
                 // Top industrial dot-matrix field with vertical falloff
-                val step = 18.dp.toPx()
+                val step = 16.dp.toPx()
                 val dotRadius = 0.95.dp.toPx()
-                val topLimit = h * 0.34f
+                val topLimit = h * 0.40f
                 var y = step * 0.8f
                 var rowIdx = 0
                 while (y < topLimit) {
@@ -209,10 +212,10 @@ fun ThemeBackdropLayer(
                     var colIdx = 0
                     while (x < w - step * 0.4f) {
                         val wave = ((rowIdx + colIdx) % 7 == 0)
-                        val alpha = fade * (if (wave) 0.075f + ledPulse * 0.035f else 0.042f)
+                        val alpha = fade * (if (wave) 0.085f + ledPulse * 0.04f else 0.048f)
                         drawCircle(
                             color = palette.textPrimary.copy(alpha = alpha),
-                            radius = if (wave) 1.15.dp.toPx() else dotRadius,
+                            radius = if (wave) 1.2.dp.toPx() else dotRadius,
                             center = Offset(x, y)
                         )
                         x += step
@@ -222,7 +225,7 @@ fun ThemeBackdropLayer(
                     rowIdx++
                 }
 
-                // Delicate Nothing Glyph curved dotted arc framing upper right
+                // Delicate Nothing Glyph curved dotted arcs framing upper shoulders
                 val glyphCenter = Offset(w * 0.5f, h * 0.24f)
                 val glyphRadius = minOf(w, h) * 0.46f
                 val glyphDots = 28
@@ -233,8 +236,21 @@ fun ThemeBackdropLayer(
                     val gy = glyphCenter.y + (glyphRadius * sin(rad)).toFloat()
                     val edgeFade = sin((i.toFloat() / (glyphDots - 1)) * PI).toFloat()
                     drawCircle(
-                        color = palette.textPrimary.copy(alpha = edgeFade * (0.08f + ledPulse * 0.04f)),
+                        color = palette.textPrimary.copy(alpha = edgeFade * (0.09f + ledPulse * 0.045f)),
                         radius = 1.2.dp.toPx(),
+                        center = Offset(gx, gy)
+                    )
+                }
+                val leftArcDots = 16
+                for (i in 0 until leftArcDots) {
+                    val deg = 148.0 + (64.0 / (leftArcDots - 1)) * i
+                    val rad = Math.toRadians(deg)
+                    val gx = glyphCenter.x + (glyphRadius * cos(rad)).toFloat()
+                    val gy = glyphCenter.y + (glyphRadius * sin(rad)).toFloat()
+                    val edgeFade = sin((i.toFloat() / (leftArcDots - 1)) * PI).toFloat()
+                    drawCircle(
+                        color = palette.textPrimary.copy(alpha = edgeFade * (0.08f + ledPulse * 0.035f)),
+                        radius = 1.15.dp.toPx(),
                         center = Offset(gx, gy)
                     )
                 }
@@ -349,19 +365,21 @@ fun ThemeBackdropLayer(
                 }
 
                 // Subtle bottom warm architectural horizon hairline
-                val horizonY = h * 0.91f
-                drawLine(
-                    brush = Brush.horizontalGradient(
-                        0f to Color.Transparent,
-                        0.3f to palette.primary.copy(alpha = 0.06f),
-                        0.5f to palette.primary.copy(alpha = 0.12f),
-                        0.7f to palette.primary.copy(alpha = 0.06f),
-                        1f to Color.Transparent
-                    ),
-                    start = Offset(0f, horizonY),
-                    end = Offset(w, horizonY),
-                    strokeWidth = 0.75.dp.toPx()
-                )
+                if (showBottomDecorations) {
+                    val horizonY = h * 0.91f
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            0f to Color.Transparent,
+                            0.3f to palette.primary.copy(alpha = 0.06f),
+                            0.5f to palette.primary.copy(alpha = 0.12f),
+                            0.7f to palette.primary.copy(alpha = 0.06f),
+                            1f to Color.Transparent
+                        ),
+                        start = Offset(0f, horizonY),
+                        end = Offset(w, horizonY),
+                        strokeWidth = 0.75.dp.toPx()
+                    )
+                }
             }
         }
     }

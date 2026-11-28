@@ -329,7 +329,10 @@ fun SettingsScreen(
             .background(palette.background)
             .navigationBarsPadding()
     ) {
-        ThemeBackdropLayer(palette = palette)
+        ThemeBackdropLayer(
+            palette = palette,
+            showBottomDecorations = false
+        )
         ThemeScenicBackdropOverlay(
             variant = ScenicPageVariant.SETTINGS,
             palette = palette
