@@ -132,9 +132,36 @@ fun ThemeBackdropLayer(
         }
 
         AppVisualTheme.NOTHING_DOT -> {
+            val glyphBreath by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 7600, easing = EaseInOutSine),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "nothing_glyph_sheen"
+            )
+
             Canvas(modifier = modifier.fillMaxSize()) {
-                // Seamless uniform matte graphite canvas from top to bottom (no mid-screen split)
+                val w = size.width
+                val h = size.height
                 drawRect(color = palette.background)
+
+                // Overhead white-silver Glyph illumination across the upper dot zone,
+                // fading cleanly into pure black from mid-screen downward.
+                val glyphLightCenter = Offset(w * 0.5f, 0f)
+                val glyphLightRadius = (h * 0.50f).coerceAtLeast(w * 0.65f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        0.0f to Color.White.copy(alpha = 0.082f + glyphBreath * 0.014f),
+                        0.52f to Color(0xFFE5E7F0).copy(alpha = 0.036f + glyphBreath * 0.008f),
+                        1.0f to Color.Transparent,
+                        center = glyphLightCenter,
+                        radius = glyphLightRadius
+                    ),
+                    radius = glyphLightRadius,
+                    center = glyphLightCenter
+                )
             }
         }
 
@@ -603,12 +630,12 @@ fun ThemedTimerRing(
                         .let { if (clamped > 0f && it == 0) 1 else it }
                     val innerDialR = radius - 10.dp.toPx()
 
-                    // Recessed matte-graphite hardware dial interior + fine bezel ring
+                    // Recessed obsidian hardware dial interior + fine bezel ring
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0xFF1D1D22).copy(alpha = 0.85f),
-                                Color(0xFF141418).copy(alpha = 0.92f)
+                                Color(0xFF101014).copy(alpha = 0.78f),
+                                Color(0xFF060608).copy(alpha = 0.88f)
                             ),
                             center = Offset(cx, cy),
                             radius = innerDialR
