@@ -8,7 +8,7 @@ import androidx.compose.runtime.remember
 
 @Composable
 fun MyApplicationTheme(
-    appTheme: AppVisualTheme = AppVisualTheme.LIQUID_GLASS,
+    appTheme: AppVisualTheme = AppVisualTheme.NOTHING_DOT,
     content: @Composable () -> Unit
 ) {
     val palette = remember(appTheme) { FocusThemePalette.from(appTheme) }

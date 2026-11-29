@@ -380,7 +380,7 @@ class FocusUpgradeTest {
 
         val settings = FocusSettingsRepository.getCurrent(context)
         assertEquals(240L, settings.dailyGoalMinutes)
-        assertEquals(AppVisualTheme.LIQUID_GLASS, settings.appTheme)
+        assertEquals(AppVisualTheme.NOTHING_DOT, settings.appTheme)
         assertTrue(settings.widgetShowDottedRing)
         assertTrue(settings.blockPowerMenuDuringLock)
     }

@@ -11,17 +11,17 @@ enum class AppVisualTheme(
     val subtitle: String,
     val badgeTag: String
 ) {
-    LIQUID_GLASS(
-        id = "liquid_glass",
-        displayName = "Liquid Glass",
-        subtitle = "Smoked obsidian optics & quiet mist horizon",
-        badgeTag = "GLASS"
-    ),
     NOTHING_DOT(
         id = "nothing_dot",
         displayName = "Nothing Dot",
         subtitle = "Precision Nothing hardware & red telemetry",
         badgeTag = "NOTHING OS"
+    ),
+    LIQUID_GLASS(
+        id = "liquid_glass",
+        displayName = "Liquid Glass",
+        subtitle = "Smoked obsidian optics & quiet mist horizon",
+        badgeTag = "GLASS"
     ),
     SOLAR_AMBER(
         id = "solar_amber",
@@ -32,15 +32,16 @@ enum class AppVisualTheme(
 
     companion object {
         fun fromIdOrName(raw: String?): AppVisualTheme {
-            if (raw.isNullOrBlank()) return LIQUID_GLASS
+            if (raw.isNullOrBlank()) return NOTHING_DOT
             val normalized = raw.trim().lowercase()
             return when (normalized) {
                 "nothing_crimson", "nothingcrimson" -> NOTHING_DOT
-                "nordic_sage", "nordicsage" -> LIQUID_GLASS
+                "nordic_sage", "nordicsage",
+                "emerald_terminal", "cyber_ice", "ultraviolet_pulse" -> LIQUID_GLASS
                 else -> entries.firstOrNull {
                     it.name.equals(normalized, ignoreCase = true) ||
                         it.id.equals(normalized, ignoreCase = true)
-                } ?: LIQUID_GLASS
+                } ?: NOTHING_DOT
             }
         }
     }
@@ -161,4 +162,4 @@ data class FocusThemePalette(
     }
 }
 
-val LocalFocusTheme = staticCompositionLocalOf { FocusThemePalette.LiquidGlass }
+val LocalFocusTheme = staticCompositionLocalOf { FocusThemePalette.NothingDot }
