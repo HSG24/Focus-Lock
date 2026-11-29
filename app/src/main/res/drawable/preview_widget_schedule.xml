@@ -1,33 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="320dp"
-    android:height="160dp"
+    android:height="148dp"
     android:viewportWidth="320"
-    android:viewportHeight="160">
+    android:viewportHeight="148">
+    <!-- Obsidian card (#101013) matching NothingScheduleWidget -->
     <path
-        android:fillColor="#FF111115"
-        android:strokeColor="#FF2A2A33"
-        android:strokeWidth="1.5"
-        android:pathData="M28,4 L292,4 A24,24 0 0,1 316,28 L316,132 A24,24 0 0,1 292,156 L28,156 A24,24 0 0,1 4,132 L4,28 A24,24 0 0,1 28,4 Z" />
+        android:fillColor="#FF101013"
+        android:strokeColor="#FF1F1F26"
+        android:strokeWidth="1"
+        android:pathData="M28,2 L292,2 A26,26 0 0,1 318,28 L318,120 A26,26 0 0,1 292,146 L28,146 A26,26 0 0,1 2,120 L2,28 A26,26 0 0,1 28,2 Z" />
+    <!-- Top row: red dot + NEXT SCHEDULE + WEEKDAYS chip -->
     <path
         android:fillColor="#FFD71921"
-        android:pathData="M26,24 A3.5,3.5 0 1,0 26,31 A3.5,3.5 0 1,0 26,24 Z" />
-    <path
-        android:fillColor="#FF9C9CA6"
-        android:pathData="M38,24 L126,24 A3,3 0 0,1 126,30 L38,30 A3,3 0 0,1 38,24 Z" />
-    <!-- Title bar -->
+        android:pathData="M20,18 a3,3 0 1,0 0,6 a3,3 0 1,0 0,-6 Z" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M26,56 L204,56 A5,5 0 0,1 204,66 L26,66 A5,5 0 0,1 26,56 Z" />
-    <!-- Time range subtitle -->
+        android:pathData="M30,19 L126,19 A2,2 0 0,1 126,23 L30,23 A2,2 0 0,1 30,19 Z" />
+    <path
+        android:fillColor="#FF1E1E24"
+        android:pathData="M244,14 L298,14 A7,7 0 0,1 298,28 L244,28 A7,7 0 0,1 244,14 Z" />
     <path
         android:fillColor="#FF9C9CA6"
-        android:pathData="M26,78 L164,78 A3.5,3.5 0 0,1 164,85 L26,85 A3.5,3.5 0 0,1 26,78 Z" />
-    <!-- Countdown badge -->
+        android:pathData="M254,19.5 L288,19.5 A1.5,1.5 0 0,1 288,22.5 L254,22.5 A1.5,1.5 0 0,1 254,19.5 Z" />
+    <!-- Middle row: title + range on left, red countdown on right -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M20,66 L176,66 A4.5,4.5 0 0,1 176,75 L20,75 A4.5,4.5 0 0,1 20,66 Z" />
+    <path
+        android:fillColor="#FF9C9CA6"
+        android:pathData="M20,84 L148,84 A3,3 0 0,1 148,90 L20,90 A3,3 0 0,1 20,84 Z" />
     <path
         android:fillColor="#FFD71921"
-        android:pathData="M26,110 L132,110 A14,14 0 0,1 132,138 L26,138 A14,14 0 0,1 26,110 Z" />
-    <path
-        android:fillColor="#FF1E1E26"
-        android:pathData="M144,110 L236,110 A14,14 0 0,1 236,138 L144,138 A14,14 0 0,1 144,110 Z" />
+        android:pathData="M234,71 L298,71 A4.5,4.5 0 0,1 298,80 L234,80 A4.5,4.5 0 0,1 234,71 Z" />
+    <!-- Bottom 24-dot capsule progress bar -->
+    <group
+        android:translateX="20"
+        android:translateY="116"
+        android:scaleX="1.16"
+        android:scaleY="1.0">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M5,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M15,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M25,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M35,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M45,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M55,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z" />
+        <path
+            android:fillColor="#FFD71921"
+            android:pathData="M65,2.8 a4.2,4.2 0 1,0 0,8.4 a4.2,4.2 0 1,0 0,-8.4 Z" />
+        <path
+            android:fillColor="#FF303038"
+            android:pathData="M75,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M85,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M95,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M105,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M115,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M125,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M135,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M145,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M155,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M165,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M175,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M185,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M195,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M205,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M215,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M225,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z M235,3.6 a3.4,3.4 0 1,0 0,6.8 a3.4,3.4 0 1,0 0,-6.8 Z" />
+    </group>
 </vector>

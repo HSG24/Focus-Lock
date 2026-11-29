@@ -4,33 +4,63 @@
     android:height="180dp"
     android:viewportWidth="180"
     android:viewportHeight="180">
+    <!-- Obsidian card (#101013) matching NothingClockWidget -->
     <path
-        android:fillColor="#FF111115"
-        android:strokeColor="#FF2A2A33"
-        android:strokeWidth="1.5"
-        android:pathData="M30,4 L150,4 A26,26 0 0,1 176,30 L176,150 A26,26 0 0,1 150,176 L30,176 A26,26 0 0,1 4,150 L4,30 A26,26 0 0,1 30,4 Z" />
-    <!-- Status dot + header bar -->
+        android:fillColor="#FF101013"
+        android:strokeColor="#FF1F1F26"
+        android:strokeWidth="1"
+        android:pathData="M28,2 L152,2 A26,26 0 0,1 178,28 L178,152 A26,26 0 0,1 152,178 L28,178 A26,26 0 0,1 2,152 L2,28 A26,26 0 0,1 28,2 Z" />
+    <!-- Top header: red dot + FOCUS TIME + AM -->
     <path
         android:fillColor="#FFD71921"
-        android:pathData="M24,24 A3.5,3.5 0 1,0 24,31 A3.5,3.5 0 1,0 24,24 Z" />
+        android:pathData="M18,16 a3,3 0 1,0 0,6 a3,3 0 1,0 0,-6 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M27,17 L82,17 A2,2 0 0,1 82,21 L27,21 A2,2 0 0,1 27,17 Z" />
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M148,17 L162,17 A2,2 0 0,1 162,21 L148,21 A2,2 0 0,1 148,17 Z" />
+    <!-- Crisp dot-matrix styled "09:41" center digits -->
+    <!-- 0 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5"
+        android:pathData="M29,63 L46,63 A4,4 0 0,1 50,67 L50,95 A4,4 0 0,1 46,99 L29,99 A4,4 0 0,1 25,95 L25,67 A4,4 0 0,1 29,63 Z" />
+    <!-- 9 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M61,63 L76,63 A4,4 0 0,1 80,67 L80,95 A4,4 0 0,1 76,99 L60,99 M80,80 L61,80 A4,4 0 0,1 57,76 L57,67 A4,4 0 0,1 61,63" />
+    <!-- Colon -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M90,71 a3,3 0 1,0 0,6 a3,3 0 1,0 0,-6 Z M90,87 a3,3 0 1,0 0,6 a3,3 0 1,0 0,-6 Z" />
+    <!-- 4 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M102,63 L102,82 L125,82 M121,63 L121,99" />
+    <!-- 1 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:pathData="M145,63 L145,99 M138,69 L145,63" />
+    <!-- Date bar -->
     <path
         android:fillColor="#FF9C9CA6"
-        android:pathData="M34,25 L82,25 A2.5,2.5 0 0,1 82,30 L34,30 A2.5,2.5 0 0,1 34,25 Z" />
-    <!-- Bold clock digits blocks -->
+        android:pathData="M62,110 L118,110 A2.5,2.5 0 0,1 118,115 L62,115 A2.5,2.5 0 0,1 62,110 Z" />
+    <!-- Bottom dark chip pill (#1E1E24): ● TAP TO LOCK -->
+    <path
+        android:fillColor="#FF1E1E24"
+        android:pathData="M28,140 L152,140 A12,12 0 0,1 152,164 L28,164 A12,12 0 0,1 28,140 Z" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M26,64 L78,64 A6,6 0 0,1 78,104 L26,104 A6,6 0 0,1 26,64 Z" />
-    <path
-        android:fillColor="#FFD71921"
-        android:pathData="M87,73 A4,4 0 1,0 87,81 A4,4 0 1,0 87,73 Z" />
-    <path
-        android:fillColor="#FFD71921"
-        android:pathData="M87,89 A4,4 0 1,0 87,97 A4,4 0 1,0 87,89 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M102,64 L154,64 A6,6 0 0,1 154,104 L102,104 A6,6 0 0,1 102,64 Z" />
-    <!-- Quick lock pill bottom -->
-    <path
-        android:fillColor="#FFD71921"
-        android:pathData="M24,132 L156,132 A15,15 0 0,1 156,162 L24,162 A15,15 0 0,1 24,132 Z" />
+        android:pathData="M56,150 L124,150 A2,2 0 0,1 124,154 L56,154 A2,2 0 0,1 56,150 Z" />
 </vector>

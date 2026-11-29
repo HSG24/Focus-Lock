@@ -1,42 +1,59 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/widget_preview_card_bg"
-    android:gravity="center_vertical"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="14dp"
+    tools:targetApi="o">
 
+    <!-- Top header row: red dot + CONSISTENCY MATRIX + 14D STREAK pill -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
+        <ImageView
+            android:layout_width="6dp"
+            android:layout_height="6dp"
+            android:contentDescription="@null"
+            android:src="@drawable/widget_preview_status_dot" />
+
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="5dp"
             android:layout_weight="1"
-            android:letterSpacing="0.14"
-            android:text="● CONSISTENCY"
-            android:textColor="#D71921"
-            android:textSize="9sp"
+            android:ellipsize="end"
+            android:fontFamily="@font/dotgothic16"
+            android:includeFontPadding="false"
+            android:letterSpacing="0.06"
+            android:maxLines="1"
+            android:text="CONSISTENCY MATRIX"
+            android:textColor="#FFFFFF"
+            android:textSize="10sp"
             android:textStyle="bold" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/widget_preview_pill_bg"
-            android:fontFamily="monospace"
+            android:fontFamily="@font/jetbrains_mono"
+            android:includeFontPadding="false"
+            android:maxLines="1"
             android:paddingLeft="8dp"
             android:paddingTop="3dp"
             android:paddingRight="8dp"
             android:paddingBottom="3dp"
-            android:text="14d STREAK"
-            android:textColor="#FFFFFF"
-            android:textSize="9sp" />
+            android:text="14D STREAK"
+            android:textColor="#D71921"
+            android:textSize="9sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- 12x7 circular dot matrix grid -->
     <ImageView
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -44,5 +61,5 @@
         android:layout_weight="1"
         android:contentDescription="@null"
         android:scaleType="fitCenter"
-        android:src="@drawable/preview_widget_heatmap" />
+        android:src="@drawable/ic_widget_preview_heatmap_grid" />
 </LinearLayout>

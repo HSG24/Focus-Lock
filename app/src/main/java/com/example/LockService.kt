@@ -166,6 +166,9 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         @Volatile
         var isScheduledSession: Boolean = false
 
+        @Volatile
+        var isShowingSuccessOverlay: Boolean = false
+
         fun clampBubblePosition(
             x: Int,
             y: Int,
@@ -506,6 +509,20 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                 FocusScheduleRepository.markSkippedForToday(applicationContext, incomingScheduleId)
             }
             return START_STICKY
+        }
+
+        // Ignore stale or already-unlocked-early scheduled lock triggers
+        if (incomingScheduled && !incomingScheduleId.isNullOrBlank()) {
+            val matching = FocusScheduleRepository.getCurrent(applicationContext)
+                .schedules
+                .firstOrNull { it.id == incomingScheduleId }
+            val activeOcc = matching?.let { FocusScheduleRepository.computeNextOccurrence(it) }
+            if (matching == null || !matching.enabled || activeOcc?.isCurrentlyActive != true) {
+                if (!isRunning && !isShowingSuccessOverlay) {
+                    stopSelf()
+                }
+                return START_NOT_STICKY
+            }
         }
 
         if (incomingScheduled) {
@@ -1038,6 +1055,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         successDismissJob = null
         waitingForUnlockToShowSuccess = false
         scheduledSuccessUiState.value = null
+        isShowingSuccessOverlay = false
         isHandlingScheduledCompletion.set(false)
         sessionRecorded.set(false)
         isStoppingLock.set(false)
@@ -1083,6 +1101,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             60_000L
         }
 
+        isShowingSuccessOverlay = true
         finishedScheduleId?.let { id ->
             FocusScheduleRepository.markOneTimeCompleted(applicationContext, id)
         }
@@ -1129,8 +1148,14 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         val finishedScheduleName = activeScheduleName.ifBlank { "Scheduled Focus" }
         val recordedDurationMs = focusedDurationMs.coerceAtLeast(1_000L)
 
+        // Prevent any ticker or alarm from re-locking this active schedule window while showing the summary or after dismissal
+        isShowingSuccessOverlay = true
         finishedScheduleId?.let { id ->
-            FocusScheduleRepository.markOneTimeCompleted(applicationContext, id)
+            FocusScheduleRepository.markActiveOccurrenceEndedEarly(
+                context = applicationContext,
+                scheduleId = id,
+                nowMs = nowMs
+            )
         }
 
         // Persist the elapsed focused time first, then apply the -300 XP early unlock penalty
@@ -1302,6 +1327,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         unregisterUnlockReceiver()
         waitingForUnlockToShowSuccess = false
         scheduledSuccessUiState.value = null
+        isShowingSuccessOverlay = false
         snapAnimator?.cancel()
         removeOverlayView()
 
@@ -1329,6 +1355,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         unregisterUnlockReceiver()
         waitingForUnlockToShowSuccess = false
         scheduledSuccessUiState.value = null
+        isShowingSuccessOverlay = false
         snapAnimator?.cancel()
         isRunning = false
         isScheduledSession = false

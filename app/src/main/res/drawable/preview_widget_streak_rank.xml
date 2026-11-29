@@ -4,25 +4,50 @@
     android:height="180dp"
     android:viewportWidth="180"
     android:viewportHeight="180">
+    <!-- Obsidian card (#101013) matching NothingStreakRankWidget -->
     <path
-        android:fillColor="#FF111115"
-        android:strokeColor="#FF2A2A33"
-        android:strokeWidth="1.5"
-        android:pathData="M30,4 L150,4 A26,26 0 0,1 176,30 L176,150 A26,26 0 0,1 150,176 L30,176 A26,26 0 0,1 4,150 L4,30 A26,26 0 0,1 30,4 Z" />
+        android:fillColor="#FF101013"
+        android:strokeColor="#FF1F1F26"
+        android:strokeWidth="1"
+        android:pathData="M28,2 L152,2 A26,26 0 0,1 178,28 L178,152 A26,26 0 0,1 152,178 L28,178 A26,26 0 0,1 2,152 L2,28 A26,26 0 0,1 28,2 Z" />
+    <!-- Top row: red dot + STREAK + BEST 21 -->
     <path
         android:fillColor="#FFD71921"
-        android:pathData="M24,22 A3.5,3.5 0 1,0 24,29 A3.5,3.5 0 1,0 24,22 Z" />
-    <!-- Central circular flame emblem -->
-    <path
-        android:fillColor="#FF221417"
-        android:strokeColor="#FFD71921"
-        android:strokeWidth="2.5"
-        android:pathData="M90,34 A42,42 0 1,0 90,118 A42,42 0 1,0 90,34 Z" />
+        android:pathData="M18,16 a3,3 0 1,0 0,6 a3,3 0 1,0 0,-6 Z" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M72,68 L108,68 A5,5 0 0,1 108,84 L72,84 A5,5 0 0,1 72,68 Z" />
-    <!-- Rank XP pill -->
+        android:pathData="M27,17 L72,17 A2,2 0 0,1 72,21 L27,21 A2,2 0 0,1 27,17 Z" />
     <path
-        android:fillColor="#FF1F1F26"
-        android:pathData="M36,134 L144,134 A14,14 0 0,1 144,162 L36,162 A14,14 0 0,1 36,134 Z" />
+        android:fillColor="#FF9C9CA6"
+        android:pathData="M126,17 L162,17 A2,2 0 0,1 162,21 L126,21 A2,2 0 0,1 126,17 Z" />
+    <!-- Exact 28-dot circular streak halo -->
+    <group
+        android:translateX="42"
+        android:translateY="34"
+        android:scaleX="0.48"
+        android:scaleY="0.48">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M100.0,12.4 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z M118.7,14.5 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z M136.4,20.7 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z M152.4,30.7 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z M165.7,44.0 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z M175.7,60.0 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z M181.9,77.7 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z M184.0,96.4 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z M181.9,115.1 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z M175.7,132.8 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z M165.7,148.8 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z M152.4,162.1 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z M136.4,172.1 a3.6,3.6 0 1,0 0,7.2 a3.6,3.6 0 1,0 0,-7.2 Z" />
+        <path
+            android:fillColor="#FFD71921"
+            android:pathData="M118.7,176.9 a5.0,5.0 0 1,0 0,10.0 a5.0,5.0 0 1,0 0,-10.0 Z" />
+        <path
+            android:fillColor="#FF303038"
+            android:pathData="M100.0,180.9 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M81.3,178.8 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M63.6,172.6 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M47.6,162.6 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M34.3,149.3 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M24.3,133.3 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M18.1,115.6 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M16.0,96.9 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M18.1,78.2 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M24.3,60.5 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M34.3,44.5 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M47.6,31.2 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M63.6,21.2 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z M81.3,15.0 a3.1,3.1 0 1,0 0,6.2 a3.1,3.1 0 1,0 0,-6.2 Z" />
+    </group>
+    <!-- Center streak count + DAYS indicator -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M74,72 L106,72 A4,4 0 0,1 106,82 L74,82 A4,4 0 0,1 74,72 Z" />
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M79,88 L101,88 A2.5,2.5 0 0,1 101,93 L79,93 A2.5,2.5 0 0,1 79,88 Z" />
+    <!-- Bottom dark pill (#1E1E24): MONK · 7420 XP -->
+    <path
+        android:fillColor="#FF1E1E24"
+        android:pathData="M24,142 L156,142 A11,11 0 0,1 156,164 L24,164 A11,11 0 0,1 24,142 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M48,151 L132,151 A2,2 0 0,1 132,155 L48,155 A2,2 0 0,1 48,151 Z" />
 </vector>

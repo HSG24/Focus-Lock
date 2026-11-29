@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -109,6 +110,7 @@ import com.example.data.QuizDifficulty
 import com.example.data.UpdateUiState
 import com.example.service.FocusNotificationBlockerService
 import com.example.service.FocusPowerBlockerAccessibilityService
+import com.example.service.ScheduleAlarmScheduler
 import com.example.ui.components.AllowedAppIconBadge
 import com.example.ui.components.CompactThemeStrip
 import com.example.ui.components.ElasticMorphingSegmentedPill
@@ -178,6 +180,7 @@ fun SettingsScreen(
 
     var hasOverlayPermission by remember { mutableStateOf(true) }
     var hasUsagePermission by remember { mutableStateOf(true) }
+    var hasExactAlarmPermission by remember { mutableStateOf(true) }
     var hasNotificationAccess by remember { mutableStateOf(false) }
     var hasAccessibilityGuard by remember { mutableStateOf(false) }
 
@@ -188,6 +191,7 @@ fun SettingsScreen(
     LaunchedEffect(Unit) {
         hasOverlayPermission = FocusSettingsRepository.canDrawOverlaysAsync(context)
         hasUsagePermission = FocusSettingsRepository.hasUsageStatsPermissionAsync(context)
+        hasExactAlarmPermission = ScheduleAlarmScheduler.canScheduleExactAlarms(context)
         hasNotificationAccess = FocusNotificationBlockerService.isNotificationListenerEnabled(context)
         hasAccessibilityGuard = FocusPowerBlockerAccessibilityService.isPowerBlockerAccessibilityEnabled(context)
     }
@@ -198,6 +202,7 @@ fun SettingsScreen(
                 coroutineScope.launch {
                     hasOverlayPermission = FocusSettingsRepository.canDrawOverlaysAsync(context)
                     hasUsagePermission = FocusSettingsRepository.hasUsageStatsPermissionAsync(context)
+                    hasExactAlarmPermission = ScheduleAlarmScheduler.canScheduleExactAlarms(context)
                     hasNotificationAccess = FocusNotificationBlockerService.isNotificationListenerEnabled(context)
                     hasAccessibilityGuard = FocusPowerBlockerAccessibilityService.isPowerBlockerAccessibilityEnabled(context)
                 }
@@ -224,12 +229,14 @@ fun SettingsScreen(
     val readyPermissionsCount = remember(
         hasOverlayPermission,
         hasUsagePermission,
+        hasExactAlarmPermission,
         hasNotificationAccess,
         hasAccessibilityGuard
     ) {
         listOf(
             hasOverlayPermission,
             hasUsagePermission,
+            hasExactAlarmPermission,
             hasNotificationAccess,
             hasAccessibilityGuard
         ).count { it }
@@ -335,6 +342,40 @@ fun SettingsScreen(
             runCatching {
                 context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
             }.onFailure {
+                runCatching {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:${context.packageName}")
+                        )
+                    )
+                }
+            }
+            Unit
+        }
+    }
+    val onOpenExactAlarmSettings = remember(context, haptics) {
+        {
+            haptics.tap()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.parse("package:${context.packageName}")
+                        )
+                    )
+                }.onFailure {
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                        )
+                    }
+                }
+            } else {
                 runCatching {
                     context.startActivity(
                         Intent(
@@ -535,9 +576,9 @@ fun SettingsScreen(
                                 SettingsNavRow(
                                     icon = Icons.Outlined.Shield,
                                     title = "System Permissions",
-                                    subtitle = "Overlay, usage, notifications & power guard",
-                                    badgeText = if (readyPermissionsCount == 4) "All Ready" else "$readyPermissionsCount/4",
-                                    badgeColor = if (readyPermissionsCount == 4) palette.success else palette.primary,
+                                    subtitle = "Overlay, usage, alarms, notifications & guard",
+                                    badgeText = if (readyPermissionsCount == 5) "All Ready" else "$readyPermissionsCount/5",
+                                    badgeColor = if (readyPermissionsCount == 5) palette.success else palette.primary,
                                     onClick = { activeSubPage = SettingsSubPage.PERMISSIONS },
                                     testTag = "settings_nav_permissions"
                                 )
@@ -677,7 +718,7 @@ fun SettingsScreen(
                     Column(modifier = Modifier.fillMaxSize()) {
                         SettingsSubPageHeader(
                             title = "Permissions",
-                            subtitle = "$readyPermissionsCount of 4 active",
+                            subtitle = "$readyPermissionsCount of 5 active",
                             onBack = { activeSubPage = SettingsSubPage.HUB }
                         )
                         Column(
@@ -689,10 +730,12 @@ fun SettingsScreen(
                             PermissionsSection(
                                 hasOverlayPermission = hasOverlayPermission,
                                 hasUsagePermission = hasUsagePermission,
+                                hasExactAlarmPermission = hasExactAlarmPermission,
                                 hasNotificationAccess = hasNotificationAccess,
                                 hasAccessibilityGuard = hasAccessibilityGuard,
                                 onOpenOverlaySettings = onOpenOverlaySettings,
                                 onOpenUsageSettings = onOpenUsageSettings,
+                                onOpenExactAlarmSettings = onOpenExactAlarmSettings,
                                 onOpenNotificationSettings = onOpenNotificationListenerSettings,
                                 onOpenAccessibilitySettings = onOpenAccessibilitySettings
                             )
@@ -1374,10 +1417,12 @@ private fun FocusBehaviorSection(
 private fun PermissionsSection(
     hasOverlayPermission: Boolean,
     hasUsagePermission: Boolean,
+    hasExactAlarmPermission: Boolean,
     hasNotificationAccess: Boolean,
     hasAccessibilityGuard: Boolean,
     onOpenOverlaySettings: () -> Unit,
     onOpenUsageSettings: () -> Unit,
+    onOpenExactAlarmSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit
 ) {
@@ -1399,6 +1444,13 @@ private fun PermissionsSection(
                 subtitle = "Detects switching away from allowed apps",
                 granted = hasUsagePermission,
                 onClick = onOpenUsageSettings
+            )
+            ThemedDivider(palette = palette)
+            PermissionStatusRow(
+                title = "Alarms & Reminders",
+                subtitle = "Starts scheduled locks on the exact minute",
+                granted = hasExactAlarmPermission,
+                onClick = onOpenExactAlarmSettings
             )
             ThemedDivider(palette = palette)
             PermissionStatusRow(

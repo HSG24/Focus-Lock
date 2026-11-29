@@ -154,7 +154,37 @@ class ScheduleIslandWidgetRecapTest {
     }
 
     @Test
-    fun scheduleScreen_hasNoLockStudioAndMinuteStepperMovesByOneUpTo59() {
+    fun scheduleAlarmScheduler_doesNotTriggerEarlyAndRespectsEarlyUnlockSkip() {
+        val tenAm = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 21, 10, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val schedule = FocusSchedule(
+            id = "sched_exact_start",
+            name = "Exact Start Study",
+            startHour = 10,
+            startMinute = 0,
+            endHour = 11,
+            endMinute = 0,
+            repeatMode = ScheduleRepeatMode.DAILY
+        )
+        FocusScheduleRepository.addOrUpdateSchedule(context, schedule)
+        LockService.isRunning = false
+        LockService.isScheduledSession = false
+        LockService.isShowingSuccessOverlay = false
+
+        // 12 seconds before 10:00 AM MUST NOT trigger early
+        val twelveSecondsEarly = tenAm.timeInMillis - 12_000L
+        assertFalse(ScheduleAlarmScheduler.triggerActiveScheduleIfDue(context, twelveSecondsEarly))
+
+        // After emergency unlock during the active window, it must NOT re-trigger during the same window
+        val tenOhFive = tenAm.timeInMillis + 5 * 60_000L
+        FocusScheduleRepository.markActiveOccurrenceEndedEarly(context, "sched_exact_start", tenOhFive)
+        assertFalse(ScheduleAlarmScheduler.triggerActiveScheduleIfDue(context, tenOhFive + 1_000L))
+    }
+
+    @Test
+    fun scheduleScreen_modern12HourAmPmPickerMovesMinutesByOneUpTo59() {
         val existing = FocusSchedule(
             id = "sched_exact",
             name = "Exact Minute Test",
@@ -179,14 +209,16 @@ class ScheduleIslandWidgetRecapTest {
 
         // Start minute 00 -> minus wraps to 59, plus goes back to 00, plus goes to 01
         composeRule.onNodeWithTag("start_minute_minus").performClick()
-        composeRule.onNodeWithText("59m").assertIsDisplayed()
+        composeRule.onNodeWithText("9:59 AM").assertIsDisplayed()
         composeRule.onNodeWithTag("start_minute_plus").performClick()
         composeRule.onNodeWithTag("start_minute_plus").performClick()
-        composeRule.onNodeWithText("01m").assertIsDisplayed()
+        composeRule.onNodeWithText("9:01 AM").assertIsDisplayed()
 
-        // Stop minute 58 -> plus moves by 1 to 59
+        // Switch to Stop tab -> minute 58 -> plus moves by 1 to 59
+        composeRule.onNodeWithTag("time_tab_stop").performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("stop_minute_plus").performClick()
-        composeRule.onNodeWithText("59m").assertIsDisplayed()
+        composeRule.onNodeWithText("10:59 AM").assertIsDisplayed()
     }
 
     @Test

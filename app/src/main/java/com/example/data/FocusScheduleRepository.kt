@@ -318,6 +318,44 @@ object FocusScheduleRepository {
         NothingFocusWidgetUpdater.scheduleUpdateAll(context)
     }
 
+    /**
+     * Marks the currently active occurrence of [scheduleId] as ended early (e.g., via Emergency Unlock)
+     * using that occurrence's exact start date key (handling overnight schedules accurately),
+     * disables one-time schedules, and re-arms future alarms without re-triggering the ended window.
+     */
+    fun markActiveOccurrenceEndedEarly(
+        context: Context,
+        scheduleId: String,
+        nowMs: Long = System.currentTimeMillis()
+    ) {
+        mutate(context) { current ->
+            current.copy(
+                schedules = current.schedules.map { s ->
+                    if (s.id == scheduleId) {
+                        val activeWindow = computeNextOccurrence(s, nowMs)
+                        val occurrenceStartMs = if (activeWindow?.isCurrentlyActive == true) {
+                            activeWindow.startTimeMs
+                        } else {
+                            nowMs
+                        }
+                        val skipKey = todayDateKey(occurrenceStartMs)
+                        if (s.repeatMode == ScheduleRepeatMode.ONCE) {
+                            s.copy(enabled = false, skippedDateKey = skipKey)
+                        } else {
+                            s.copy(skippedDateKey = skipKey)
+                        }
+                    } else s
+                }
+            )
+        }
+        ScheduleAlarmScheduler.syncAllAlarms(
+            context = context,
+            nowMs = nowMs + 2_000L,
+            triggerIfActiveNow = false
+        )
+        NothingFocusWidgetUpdater.scheduleUpdateAll(context)
+    }
+
     fun unskipForToday(context: Context, scheduleId: String) {
         mutate(context) { current ->
             current.copy(

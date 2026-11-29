@@ -24,8 +24,8 @@ object ScheduleAlarmScheduler {
 
     private const val REQ_NEXT_START = 4101
     private const val REQ_SHOW_APP = 4103
-    /** Small tolerance so alarms firing slightly early (or right on the second) still launch cleanly. */
-    private const val EARLY_TRIGGER_TOLERANCE_MS = 15_000L
+    /** Tiny hardware-jitter guard for AlarmManager broadcasts only (never triggers 10–15s early). */
+    private const val ALARM_BROADCAST_JITTER_MS = 1_000L
 
     fun canScheduleExactAlarms(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return true
@@ -80,7 +80,7 @@ object ScheduleAlarmScheduler {
 
     /**
      * Called by foreground ticker (when app is open) or AlarmReceiver to start any schedule
-     * whose window is active right now or starts within [EARLY_TRIGGER_TOLERANCE_MS].
+     * whose window is active right now (at or after the exact start second).
      * Returns true if a scheduled lock was triggered or conflict-skipped.
      */
     fun triggerActiveScheduleIfDue(
@@ -93,9 +93,7 @@ object ScheduleAlarmScheduler {
 
         val candidates = schedules
             .mapNotNull { FocusScheduleRepository.computeNextOccurrence(it, nowMs) }
-            .filter { window ->
-                window.isCurrentlyActive || (window.startTimeMs - nowMs) in 0L..EARLY_TRIGGER_TOLERANCE_MS
-            }
+            .filter { window -> window.isCurrentlyActive }
             .sortedWith(
                 compareByDescending<UpcomingScheduleWindow> { it.schedule.id == preferredScheduleId }
                     .thenBy { it.startTimeMs }
@@ -112,19 +110,20 @@ object ScheduleAlarmScheduler {
     ): Boolean {
         val appCtx = context.applicationContext
         val schedule = window.schedule
-        if (!schedule.enabled || FocusScheduleRepository.isSkippedToday(schedule, nowMs)) {
+        val occurrenceDateKey = FocusScheduleRepository.todayDateKey(window.startTimeMs)
+        if (!schedule.enabled || schedule.skippedDateKey == occurrenceDateKey) {
             return false
         }
 
         // Conflict rule: If a manual OTP focus session is already running when the
         // scheduled lock time arrives, automatically cancel/skip this schedule for today.
         if (LockService.isRunning && !LockService.isScheduledSession) {
-            FocusScheduleRepository.markSkippedForToday(appCtx, schedule.id, nowMs)
+            FocusScheduleRepository.markSkippedForToday(appCtx, schedule.id, window.startTimeMs)
             return true
         }
 
-        // Already locked by a scheduled session
-        if (LockService.isRunning) {
+        // Already locked or displaying a completion / early-unlock summary overlay
+        if (LockService.isRunning || LockService.isShowingSuccessOverlay) {
             return false
         }
 
@@ -262,14 +261,27 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
 
                 try {
                     val scheduleId = intent.getStringExtra(ScheduleAlarmScheduler.EXTRA_SCHEDULE_ID)
+                    val scheduledStartMs = intent.getLongExtra(ScheduleAlarmScheduler.EXTRA_START_TIME_MS, 0L)
                     val endMs = intent.getLongExtra(ScheduleAlarmScheduler.EXTRA_END_TIME_MS, 0L)
                     val nowMs = System.currentTimeMillis()
+
+                    // Guard against OEM inexact alarms firing prematurely before the exact start time
+                    if (scheduledStartMs > 0L && scheduledStartMs - nowMs > 1_000L) {
+                        ScheduleAlarmScheduler.syncAllAlarms(
+                            context = appCtx,
+                            nowMs = nowMs,
+                            triggerIfActiveNow = false
+                        )
+                        return
+                    }
 
                     val schedule = scheduleId?.let { id ->
                         FocusScheduleRepository.getCurrent(appCtx).schedules.firstOrNull { it.id == id }
                     }
+                    val occStartMs = if (scheduledStartMs > 0L) scheduledStartMs else nowMs
+                    val occDateKey = FocusScheduleRepository.todayDateKey(occStartMs)
 
-                    if (schedule != null && schedule.enabled && !FocusScheduleRepository.isSkippedToday(schedule, nowMs)) {
+                    if (schedule != null && schedule.enabled && schedule.skippedDateKey != occDateKey) {
                         val safeEnd = if (endMs > nowMs + 10_000L) {
                             endMs
                         } else {
@@ -277,7 +289,7 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
                         }
                         val window = UpcomingScheduleWindow(
                             schedule = schedule,
-                            startTimeMs = nowMs,
+                            startTimeMs = occStartMs,
                             endTimeMs = safeEnd,
                             isCurrentlyActive = true
                         )

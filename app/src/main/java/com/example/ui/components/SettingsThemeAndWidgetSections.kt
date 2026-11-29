@@ -30,9 +30,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.AddToHomeScreen
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Info
@@ -726,8 +726,8 @@ fun WidgetStudioSubPage(
                 }
 
                 SettingsActionButton(
-                    text = "Add ${selectedKind.shortTitle} to Home Screen",
-                    icon = Icons.Outlined.AddToHomeScreen,
+                    text = "Add to Home Screen",
+                    icon = Icons.AutoMirrored.Outlined.AddToHomeScreen,
                     style = SettingsButtonStyle.PRIMARY,
                     onClick = {
                         pinFeedback = requestPinWidgetToHomeScreen(context, selectedKind)

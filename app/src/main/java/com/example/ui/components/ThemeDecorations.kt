@@ -132,73 +132,9 @@ fun ThemeBackdropLayer(
         }
 
         AppVisualTheme.NOTHING_DOT -> {
-            val breath by transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 5200, easing = EaseInOutSine),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "nothing_glyph_breath"
-            )
-
             Canvas(modifier = modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                // Pure pitch OLED void
+                // Seamless uniform matte graphite canvas from top to bottom (no mid-screen split)
                 drawRect(color = palette.background)
-
-                // Refined overhead white-silver Glyph light diffusion
-                val glyphLightCenter = Offset(w * 0.5f, h * 0.04f)
-                val glyphLightRadius = (maxOf(w, h) * 0.54f).coerceAtLeast(1f)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.068f + breath * 0.022f),
-                            Color(0xFF9EA2B0).copy(alpha = 0.022f),
-                            Color.Transparent
-                        ),
-                        center = glyphLightCenter,
-                        radius = glyphLightRadius
-                    ),
-                    radius = glyphLightRadius,
-                    center = glyphLightCenter
-                )
-
-                // Restrained, surgical Nothing Red deep focal glow centered softly behind upper stage
-                val crimsonCenter = Offset(w * 0.5f, h * 0.24f)
-                val crimsonRadius = (minOf(w, h) * 0.72f).coerceAtLeast(1f)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            palette.primary.copy(alpha = 0.085f + breath * 0.032f),
-                            palette.primaryDeep.copy(alpha = 0.028f),
-                            Color.Transparent
-                        ),
-                        center = crimsonCenter,
-                        radius = crimsonRadius
-                    ),
-                    radius = crimsonRadius,
-                    center = crimsonCenter
-                )
-
-                // Subtle lower hardware ground glow when lower framing is active
-                if (showBottomDecorations) {
-                    val bottomCenter = Offset(w * 0.5f, h * 0.96f)
-                    val bottomRadius = (minOf(w, h) * 0.56f).coerceAtLeast(1f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                palette.primary.copy(alpha = 0.055f + breath * 0.02f),
-                                Color.Transparent
-                            ),
-                            center = bottomCenter,
-                            radius = bottomRadius
-                        ),
-                        radius = bottomRadius,
-                        center = bottomCenter
-                    )
-                }
             }
         }
 
@@ -667,12 +603,12 @@ fun ThemedTimerRing(
                         .let { if (clamped > 0f && it == 0) 1 else it }
                     val innerDialR = radius - 10.dp.toPx()
 
-                    // Recessed pitch-matte hardware dial interior + fine bezel ring
+                    // Recessed matte-graphite hardware dial interior + fine bezel ring
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0xFF0E0E12).copy(alpha = 0.72f),
-                                Color(0xFF050507).copy(alpha = 0.85f)
+                                Color(0xFF1D1D22).copy(alpha = 0.85f),
+                                Color(0xFF141418).copy(alpha = 0.92f)
                             ),
                             center = Offset(cx, cy),
                             radius = innerDialR

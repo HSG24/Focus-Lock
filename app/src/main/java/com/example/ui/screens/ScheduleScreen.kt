@@ -5,9 +5,14 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -24,20 +30,26 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AlarmOn
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.LockClock
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,11 +60,16 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,7 +78,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -680,6 +704,8 @@ private fun ScheduleMetaPill(text: String, accent: Boolean) {
     }
 }
 
+private enum class ScheduleTimeTab { START, STOP }
+
 @Composable
 private fun ScheduleEditorDialog(
     initialSchedule: FocusSchedule?,
@@ -714,6 +740,7 @@ private fun ScheduleEditorDialog(
     var startMinute by remember(initialSchedule) { mutableIntStateOf(defaultTimes[1]) }
     var endHour by remember(initialSchedule) { mutableIntStateOf(defaultTimes[2]) }
     var endMinute by remember(initialSchedule) { mutableIntStateOf(defaultTimes[3]) }
+    var activeTab by remember(initialSchedule) { mutableStateOf(ScheduleTimeTab.START) }
     var repeatMode by remember(initialSchedule) {
         mutableStateOf(initialSchedule?.repeatMode ?: ScheduleRepeatMode.DAILY)
     }
@@ -725,22 +752,70 @@ private fun ScheduleEditorDialog(
         )
     }
 
-    AlertDialog(
+    val durationLabel = remember(startHour, startMinute, endHour, endMinute) {
+        val diff = ((endHour * 60 + endMinute) - (startHour * 60 + startMinute)).let {
+            if (it > 0) it else 24 * 60 + it
+        }
+        val h = diff / 60
+        val m = diff % 60
+        when {
+            h > 0 && m > 0 -> "${h}h ${m}m"
+            h > 0 -> "${h}h"
+            else -> "${m}m"
+        }
+    }
+
+    val activeHour24 = if (activeTab == ScheduleTimeTab.START) startHour else endHour
+    val activeMinute = if (activeTab == ScheduleTimeTab.START) startMinute else endMinute
+    val activePrefix = if (activeTab == ScheduleTimeTab.START) "start" else "stop"
+
+    Dialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(30.dp),
-        containerColor = palette.surface,
-        titleContentColor = palette.textPrimary,
-        textContentColor = palette.textSecondary,
-        title = {
-            Text(
-                text = if (initialSchedule == null) "New Schedule" else "Edit Schedule",
-                fontWeight = FontWeight.SemiBold
-            )
-        },
-        text = {
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        val dialogShape = remember { RoundedCornerShape(30.dp) }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp)
+                .widthIn(max = 460.dp)
+                .clip(dialogShape)
+                .background(palette.surface, dialogShape)
+                .border(0.9.dp, palette.borderHighlight.copy(alpha = 0.6f), dialogShape)
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (initialSchedule == null) "New Schedule" else "Edit Schedule",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontFamily = palette.displayFont,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = durationLabel,
+                    fontFamily = JetBrainsMono,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.primaryContainer)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -749,69 +824,86 @@ private fun ScheduleEditorDialog(
                     onValueChange = { if (it.length <= 28) name = it },
                     label = { Text("Schedule Name") },
                     singleLine = true,
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Start & Stop time pickers (1 minute per tap, 00..59)
-                TimeStepperRow(
-                    label = "START TIME",
-                    hour = startHour,
-                    minute = startMinute,
-                    onHourChange = { haptics.tick(); startHour = it },
-                    onMinuteChange = { haptics.tick(); startMinute = it },
-                    tagPrefix = "start"
-                )
-
-                TimeStepperRow(
-                    label = "STOP TIME",
-                    hour = endHour,
-                    minute = endMinute,
-                    onHourChange = { haptics.tick(); endHour = it },
-                    onMinuteChange = { haptics.tick(); endMinute = it },
-                    tagPrefix = "stop"
-                )
-
-                // Quick duration preset pills relative to Start Time
+                // Modern Start / End 12-hour AM/PM selector cards
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf(15 to "15m", 30 to "30m", 60 to "1h", 120 to "2h").forEach { (mins, label) ->
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(50))
-                                .background(palette.surfaceElevated)
-                                .clickable {
-                                    haptics.tick()
-                                    val total = (startHour * 60 + startMinute + mins) % (24 * 60)
-                                    endHour = total / 60
-                                    endMinute = total % 60
-                                }
-                                .padding(vertical = 7.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "+$label",
-                                fontFamily = JetBrainsMono,
-                                fontSize = 11.sp,
-                                color = palette.primary
-                            )
-                        }
-                    }
+                    TimeSlotTabCard(
+                        label = "STARTS",
+                        timeText = FocusSchedule.formatClock(startHour, startMinute),
+                        selected = activeTab == ScheduleTimeTab.START,
+                        onClick = {
+                            haptics.segment()
+                            activeTab = ScheduleTimeTab.START
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("time_tab_start")
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                        contentDescription = null,
+                        tint = palette.textSecondary.copy(alpha = 0.65f),
+                        modifier = Modifier.size(16.dp)
+                    )
+                    TimeSlotTabCard(
+                        label = "ENDS",
+                        timeText = FocusSchedule.formatClock(endHour, endMinute),
+                        selected = activeTab == ScheduleTimeTab.STOP,
+                        onClick = {
+                            haptics.segment()
+                            activeTab = ScheduleTimeTab.STOP
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("time_tab_stop")
+                    )
                 }
 
-                // Repeat mode pills
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                // Modern 12-Hour Interactive Wheel + Fine Minute Stepper + AM/PM Toggle
+                Modern12HourTimePicker(
+                    hour24 = activeHour24,
+                    minute = activeMinute,
+                    tabKey = activeTab,
+                    tagPrefix = activePrefix,
+                    onTimeChange = { nextH24, nextMin ->
+                        if (activeTab == ScheduleTimeTab.START) {
+                            startHour = nextH24
+                            startMinute = nextMin
+                        } else {
+                            endHour = nextH24
+                            endMinute = nextMin
+                        }
+                    }
+                )
+
+                // Repeat mode grouped inside its own recessed card with tonal rounded-rect chips
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(palette.background.copy(alpha = 0.62f))
+                        .border(0.85.dp, palette.border.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         text = "REPEAT",
                         fontFamily = JetBrainsMono,
-                        fontSize = 10.5.sp,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.1.sp,
                         color = palette.textSecondary
                     )
                     val firstRow = listOf(ScheduleRepeatMode.DAILY, ScheduleRepeatMode.WEEKDAYS, ScheduleRepeatMode.WEEKENDS)
                     val secondRow = listOf(ScheduleRepeatMode.CUSTOM, ScheduleRepeatMode.ONCE)
+                    val chipShape = remember { RoundedCornerShape(10.dp) }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -821,17 +913,25 @@ private fun ScheduleEditorDialog(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (selected) palette.primary else palette.surfaceElevated)
-                                    .clickable { haptics.tick(); repeatMode = mode }
-                                    .padding(vertical = 8.dp),
+                                    .height(34.dp)
+                                    .clip(chipShape)
+                                    .background(
+                                        if (selected) palette.primary.copy(alpha = 0.16f)
+                                        else palette.surfaceElevated.copy(alpha = 0.55f)
+                                    )
+                                    .border(
+                                        width = if (selected) 1.2.dp else 0.75.dp,
+                                        color = if (selected) palette.primary else palette.borderHighlight.copy(alpha = 0.35f),
+                                        shape = chipShape
+                                    )
+                                    .clickable { haptics.tick(); repeatMode = mode },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = mode.shortLabel,
                                     fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) palette.onPrimary else palette.textSecondary
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) palette.primary else palette.textSecondary
                                 )
                             }
                         }
@@ -845,225 +945,528 @@ private fun ScheduleEditorDialog(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(if (selected) palette.primary else palette.surfaceElevated)
-                                    .clickable { haptics.tick(); repeatMode = mode }
-                                    .padding(vertical = 8.dp),
+                                    .height(34.dp)
+                                    .clip(chipShape)
+                                    .background(
+                                        if (selected) palette.primary.copy(alpha = 0.16f)
+                                        else palette.surfaceElevated.copy(alpha = 0.55f)
+                                    )
+                                    .border(
+                                        width = if (selected) 1.2.dp else 0.75.dp,
+                                        color = if (selected) palette.primary else palette.borderHighlight.copy(alpha = 0.35f),
+                                        shape = chipShape
+                                    )
+                                    .clickable { haptics.tick(); repeatMode = mode },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = mode.shortLabel,
                                     fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (selected) palette.onPrimary else palette.textSecondary
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) palette.primary else palette.textSecondary
                                 )
                             }
                         }
                     }
+
+                    // Custom days circular pills inside the same Repeat card
+                    AnimatedVisibility(visible = repeatMode == ScheduleRepeatMode.CUSTOM) {
+                        val days = listOf(
+                            Calendar.MONDAY to "M",
+                            Calendar.TUESDAY to "T",
+                            Calendar.WEDNESDAY to "W",
+                            Calendar.THURSDAY to "T",
+                            Calendar.FRIDAY to "F",
+                            Calendar.SATURDAY to "S",
+                            Calendar.SUNDAY to "S"
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            days.forEach { (dow, letter) ->
+                                val active = dow in customDays
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (active) palette.primary.copy(alpha = 0.18f)
+                                            else palette.surfaceElevated.copy(alpha = 0.55f)
+                                        )
+                                        .border(
+                                            width = if (active) 1.2.dp else 0.75.dp,
+                                            color = if (active) palette.primary else palette.borderHighlight.copy(alpha = 0.35f),
+                                            shape = CircleShape
+                                        )
+                                        .clickable {
+                                            haptics.tick()
+                                            customDays = if (active && customDays.size > 1) {
+                                                customDays - dow
+                                            } else {
+                                                customDays + dow
+                                            }
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = letter,
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (active) palette.primary else palette.textSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(
+                thickness = 0.85.dp,
+                color = palette.borderHighlight.copy(alpha = 0.38f)
+            )
+
+            // Distinct Bottom Action Footer: Outlined Ghost Cancel + Solid Primary Save Schedule
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Transparent)
+                        .border(1.dp, palette.borderHighlight.copy(alpha = 0.7f), RoundedCornerShape(50))
+                        .clickable {
+                            haptics.tap()
+                            onDismiss()
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Cancel",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.textPrimary
+                    )
                 }
 
-                // Custom days circular pills
-                AnimatedVisibility(visible = repeatMode == ScheduleRepeatMode.CUSTOM) {
-                    val days = listOf(
-                        Calendar.MONDAY to "M",
-                        Calendar.TUESDAY to "T",
-                        Calendar.WEDNESDAY to "W",
-                        Calendar.THURSDAY to "T",
-                        Calendar.FRIDAY to "F",
-                        Calendar.SATURDAY to "S",
-                        Calendar.SUNDAY to "S"
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        days.forEach { (dow, letter) ->
-                            val active = dow in customDays
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(if (active) palette.primary else palette.surfaceElevated)
-                                    .clickable {
-                                        haptics.tick()
-                                        customDays = if (active && customDays.size > 1) {
-                                            customDays - dow
-                                        } else {
-                                            customDays + dow
-                                        }
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = letter,
-                                    fontFamily = JetBrainsMono,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (active) palette.onPrimary else palette.textSecondary
+                Row(
+                    modifier = Modifier
+                        .weight(1.35f)
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.primary)
+                        .clickable {
+                            val result = if (initialSchedule != null) {
+                                initialSchedule.copy(
+                                    name = name.trim().ifBlank { "Focus Block" },
+                                    startHour = startHour,
+                                    startMinute = startMinute,
+                                    endHour = endHour,
+                                    endMinute = endMinute,
+                                    repeatMode = repeatMode,
+                                    customDays = customDays,
+                                    skippedDateKey = null
+                                )
+                            } else {
+                                FocusScheduleRepository.createNewSchedule(
+                                    name = name,
+                                    startHour = startHour,
+                                    startMinute = startMinute,
+                                    endHour = endHour,
+                                    endMinute = endMinute,
+                                    repeatMode = repeatMode,
+                                    customDays = customDays
                                 )
                             }
+                            onSave(result)
                         }
-                    }
+                        .testTag("save_schedule_button"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Check,
+                        contentDescription = null,
+                        tint = palette.onPrimary,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Save Schedule",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.onPrimary
+                    )
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val result = if (initialSchedule != null) {
-                        initialSchedule.copy(
-                            name = name.trim().ifBlank { "Focus Block" },
-                            startHour = startHour,
-                            startMinute = startMinute,
-                            endHour = endHour,
-                            endMinute = endMinute,
-                            repeatMode = repeatMode,
-                            customDays = customDays,
-                            skippedDateKey = null
-                        )
-                    } else {
-                        FocusScheduleRepository.createNewSchedule(
-                            name = name,
-                            startHour = startHour,
-                            startMinute = startMinute,
-                            endHour = endHour,
-                            endMinute = endMinute,
-                            repeatMode = repeatMode,
-                            customDays = customDays
-                        )
-                    }
-                    onSave(result)
-                },
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primary,
-                    contentColor = palette.onPrimary
-                ),
-                modifier = Modifier.testTag("save_schedule_button")
-            ) {
-                Text("Save", fontWeight = FontWeight.SemiBold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel", color = palette.textSecondary)
-            }
         }
-    )
+    }
 }
 
 @Composable
-private fun TimeStepperRow(
+private fun TimeSlotTabCard(
     label: String,
-    hour: Int,
-    minute: Int,
-    onHourChange: (Int) -> Unit,
-    onMinuteChange: (Int) -> Unit,
-    tagPrefix: String
+    timeText: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalFocusTheme.current
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    val shape = remember { RoundedCornerShape(20.dp) }
+    val bg by animateColorAsState(
+        targetValue = if (selected) palette.primary.copy(alpha = 0.13f) else palette.surfaceElevated.copy(alpha = 0.72f),
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+        label = "time_slot_bg_$label"
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) palette.primary else palette.borderHighlight.copy(alpha = 0.45f),
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+        label = "time_slot_border_$label"
+    )
+
+    Column(
+        modifier = modifier
+            .clip(shape)
+            .background(bg, shape)
+            .border(width = if (selected) 1.3.dp else 0.8.dp, color = borderColor, shape = shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(
+            text = label,
+            fontFamily = JetBrainsMono,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.1.sp,
+            color = if (selected) palette.primary else palette.textSecondary
+        )
+        Text(
+            text = timeText,
+            fontFamily = JetBrainsMono,
+            fontSize = 15.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.textPrimary,
+            maxLines = 1
+        )
+    }
+}
+
+private fun toHour12(hour24: Int): Int {
+    val h = hour24.coerceIn(0, 23) % 12
+    return if (h == 0) 12 else h
+}
+
+private fun toHour24(hour12: Int, isPm: Boolean): Int {
+    val normalized = hour12.coerceIn(1, 12) % 12
+    return if (isPm) normalized + 12 else normalized
+}
+
+@Composable
+private fun Modern12HourTimePicker(
+    hour24: Int,
+    minute: Int,
+    tabKey: ScheduleTimeTab,
+    tagPrefix: String,
+    onTimeChange: (Int, Int) -> Unit
+) {
+    val palette = LocalFocusTheme.current
+    val haptics = rememberFocusHaptics()
+    val containerShape = remember { RoundedCornerShape(24.dp) }
+
+    val isPm = hour24 >= 12
+    val hour12 = toHour12(hour24)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(containerShape)
+            .background(palette.background.copy(alpha = 0.72f), containerShape)
+            .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.45f), containerShape)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                fontFamily = JetBrainsMono,
-                fontSize = 10.5.sp,
-                color = palette.textSecondary
-            )
-            Text(
-                text = FocusSchedule.formatClock(hour, minute),
-                fontFamily = JetBrainsMono,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.primary
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(50))
-                    .background(palette.surfaceElevated)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "−",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable { onHourChange((hour + 23) % 24) }
-                        .padding(horizontal = 10.dp, vertical = 2.dp)
-                        .testTag("${tagPrefix}_hour_minus")
-                )
-                Text(
-                    text = "${String.format(Locale.US, "%02d", hour)}h",
-                    fontFamily = JetBrainsMono,
-                    fontSize = 12.sp,
-                    color = palette.textPrimary
-                )
-                Text(
-                    text = "+",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable { onHourChange((hour + 1) % 24) }
-                        .padding(horizontal = 10.dp, vertical = 2.dp)
-                        .testTag("${tagPrefix}_hour_plus")
-                )
-            }
+            // Hour 1..12 smooth drum + tap steppers
+            TimeDrumColumn(
+                label = "HOUR",
+                values = remember { (1..12).toList() },
+                selectedValue = hour12,
+                syncKey = tabKey,
+                formatValue = { String.format(Locale.US, "%d", it) },
+                onValueSelected = { newH12 ->
+                    haptics.tick()
+                    onTimeChange(toHour24(newH12, isPm), minute)
+                },
+                minusTag = "${tagPrefix}_hour_minus",
+                plusTag = "${tagPrefix}_hour_plus",
+                valueTag = "${tagPrefix}_hour_value",
+                modifier = Modifier.weight(1f)
+            )
 
-            Row(
+            Text(
+                text = ":",
+                fontFamily = JetBrainsMono,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Bold,
+                color = palette.textSecondary.copy(alpha = 0.7f),
+                modifier = Modifier.padding(top = 14.dp)
+            )
+
+            // Minute 00..59 smooth drum + tap steppers
+            TimeDrumColumn(
+                label = "MIN",
+                values = remember { (0..59).toList() },
+                selectedValue = minute,
+                syncKey = tabKey,
+                formatValue = { String.format(Locale.US, "%02d", it) },
+                onValueSelected = { newMin ->
+                    haptics.tick()
+                    onTimeChange(hour24, newMin)
+                },
+                minusTag = "${tagPrefix}_minute_minus",
+                plusTag = "${tagPrefix}_minute_plus",
+                valueTag = "${tagPrefix}_minute_value",
+                modifier = Modifier.weight(1f)
+            )
+
+            // Stacked AM / PM pill toggle
+            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(50))
+                    .padding(top = 14.dp)
+                    .width(62.dp)
+                    .clip(RoundedCornerShape(18.dp))
                     .background(palette.surfaceElevated)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .border(0.8.dp, palette.borderHighlight.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+                    .padding(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    text = "−",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable { onMinuteChange((minute + 59) % 60) }
-                        .padding(horizontal = 10.dp, vertical = 2.dp)
-                        .testTag("${tagPrefix}_minute_minus")
-                )
-                Text(
-                    text = "${String.format(Locale.US, "%02d", minute)}m",
-                    fontFamily = JetBrainsMono,
-                    fontSize = 12.sp,
-                    color = palette.textPrimary,
-                    modifier = Modifier.testTag("${tagPrefix}_minute_value")
-                )
-                Text(
-                    text = "+",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable { onMinuteChange((minute + 1) % 60) }
-                        .padding(horizontal = 10.dp, vertical = 2.dp)
-                        .testTag("${tagPrefix}_minute_plus")
-                )
+                listOf(false to "AM", true to "PM").forEach { (pmFlag, text) ->
+                    val active = isPm == pmFlag
+                    val pillBg by animateColorAsState(
+                        targetValue = if (active) palette.primary else Color.Transparent,
+                        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                        label = "ampm_bg_$text"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(pillBg)
+                            .clickable {
+                                if (!active) {
+                                    haptics.segment()
+                                    onTimeChange(toHour24(hour12, pmFlag), minute)
+                                }
+                            }
+                            .testTag("${tagPrefix}_${text.lowercase()}_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = text,
+                            fontFamily = JetBrainsMono,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (active) palette.onPrimary else palette.textSecondary
+                        )
+                    }
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun TimeDrumColumn(
+    label: String,
+    values: List<Int>,
+    selectedValue: Int,
+    syncKey: Any,
+    formatValue: (Int) -> String,
+    onValueSelected: (Int) -> Unit,
+    minusTag: String,
+    plusTag: String,
+    valueTag: String,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalFocusTheme.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val count = values.size
+    val loops = 200
+    val middleBase = (loops / 2) * count
+    val currentIdx = values.indexOf(selectedValue).coerceAtLeast(0)
+    val itemHeight = 36.dp
+    val itemHeightPx = remember(density) { with(density) { itemHeight.roundToPx() } }
+
+    val latestSelected by rememberUpdatedState(selectedValue)
+    val latestOnValueSelected by rememberUpdatedState(onValueSelected)
+
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = middleBase + currentIdx)
+    val flingBehavior = rememberSnapFlingBehavior(lazyListState = listState)
+
+    val centeredIndex by remember(itemHeightPx) {
+        derivedStateOf {
+            if (listState.firstVisibleItemScrollOffset > itemHeightPx / 2) {
+                listState.firstVisibleItemIndex + 1
+            } else {
+                listState.firstVisibleItemIndex
+            }
+        }
+    }
+
+    // Keep wheel aligned whenever external state changes (tab switch, quick chips, +/- buttons)
+    LaunchedEffect(syncKey, selectedValue) {
+        val visibleMod = ((centeredIndex % count) + count) % count
+        if (visibleMod != currentIdx && !listState.isScrollInProgress) {
+            listState.scrollToItem(middleBase + currentIdx)
+        }
+    }
+
+    // Emit value changes cleanly when the user flick-scrolls the drum
+    LaunchedEffect(listState, syncKey) {
+        snapshotFlow { centeredIndex }
+            .distinctUntilChanged()
+            .drop(1)
+            .collect { idx ->
+                val mod = ((idx % count) + count) % count
+                val picked = values[mod]
+                if (picked != latestSelected) {
+                    latestOnValueSelected(picked)
+                }
+            }
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = label,
+            fontFamily = JetBrainsMono,
+            fontSize = 9.5.sp,
+            letterSpacing = 1.sp,
+            color = palette.textSecondary
+        )
+
+        // Subtle up (−) stepper tap target
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(26.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable {
+                    val prevIdx = (currentIdx - 1 + count) % count
+                    val prevVal = values[prevIdx]
+                    onValueSelected(prevVal)
+                    scope.launch { listState.scrollToItem(middleBase + prevIdx) }
+                }
+                .testTag(minusTag),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowUp,
+                contentDescription = "Previous $label",
+                tint = palette.textSecondary.copy(alpha = 0.85f),
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        // Scrollable 3-row snapping wheel drum
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(itemHeight * 3)
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.surfaceElevated.copy(alpha = 0.65f)),
+            contentAlignment = Alignment.Center
+        ) {
+            // Center highlight selection band
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp)
+                    .height(itemHeight)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.primary.copy(alpha = 0.14f))
+                    .border(0.9.dp, palette.primary.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+            )
+
+            LazyColumn(
+                state = listState,
+                flingBehavior = flingBehavior,
+                contentPadding = PaddingValues(vertical = itemHeight),
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                items(count = count * loops) { rawIdx ->
+                    val v = values[rawIdx % count]
+                    val isCenter = rawIdx == centeredIndex
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(itemHeight)
+                            .clickable {
+                                if (!isCenter) {
+                                    onValueSelected(v)
+                                    scope.launch { listState.animateScrollToItem(rawIdx) }
+                                }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = formatValue(v),
+                            fontFamily = JetBrainsMono,
+                            fontSize = if (isCenter) 22.sp else 15.sp,
+                            fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isCenter) palette.textPrimary else palette.textSecondary.copy(alpha = 0.45f),
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    alpha = if (isCenter) 1f else 0.55f
+                                }
+                                .then(if (isCenter) Modifier.testTag(valueTag) else Modifier)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Subtle down (+) stepper tap target
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(26.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .clickable {
+                    val nextIdx = (currentIdx + 1) % count
+                    val nextVal = values[nextIdx]
+                    onValueSelected(nextVal)
+                    scope.launch { listState.scrollToItem(middleBase + nextIdx) }
+                }
+                .testTag(plusTag),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.KeyboardArrowDown,
+                contentDescription = "Next $label",
+                tint = palette.textSecondary.copy(alpha = 0.85f),
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
