@@ -9,12 +9,20 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.EaseInOutSine
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -71,7 +79,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -88,12 +101,8 @@ import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
 import com.example.service.FocusNotificationBlockerService
 import com.example.ui.components.FocusLockEmblem
-import com.example.ui.components.SanctuaryAmbientHalo
 import com.example.ui.components.SanctuaryMonolithCard
-import com.example.ui.components.ScenicPageVariant
-import com.example.ui.components.ThemeBackdropLayer
 import com.example.ui.components.ThemeMiniArtPreview
-import com.example.ui.components.ThemeScenicBackdropOverlay
 import com.example.ui.components.ThemedDivider
 import com.example.ui.components.ThemedHeroOrbitFrame
 import com.example.ui.components.ThemedProgressSegments
@@ -106,16 +115,17 @@ import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
 import kotlinx.coroutines.launch
-import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 
 private const val TOTAL_SETUP_STEPS = 4
 
 /**
  * First-Install Sanctuary Setup experience.
  *
- * Shown ONLY on brand-new installations (never on updates to existing installs).
- * Guides the user through welcome/restore, live visual theme selection,
- * daily focus goal calibration, and essential Android permissions.
+ * Uses its own bespoke **Editorial Dark Spotlight Stage** completely decoupled from
+ * main-app backdrops and decorations. Guides brand-new users through welcome/restore,
+ * live visual theme selection, daily focus goal calibration, and essential Android permissions.
  */
 @Composable
 fun FirstInstallSetupScreen(
@@ -183,17 +193,12 @@ fun FirstInstallSetupScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(palette.background)
+            .background(Color(0xFF040406))
             .testTag("first_install_setup_screen")
     ) {
-        ThemeBackdropLayer(palette = palette)
-        ThemeScenicBackdropOverlay(
-            variant = ScenicPageVariant.SETUP,
+        SetupEditorialSpotlightBackdrop(
+            step = step,
             palette = palette
-        )
-        SanctuaryAmbientHalo(
-            accent = palette.primary,
-            alpha = if (palette.isLiquidGlass) 0.10f else 0.13f
         )
 
         Column(
@@ -233,7 +238,7 @@ fun FirstInstallSetupScreen(
                     Spacer(modifier = Modifier.size(44.dp))
                 }
 
-                // Theme-crafted step progress segments
+                // Clean editorial progress indicator
                 ThemedProgressSegments(
                     total = TOTAL_SETUP_STEPS,
                     completed = step,
@@ -278,7 +283,7 @@ fun FirstInstallSetupScreen(
                             .widthIn(max = 420.dp)
                             .padding(vertical = 12.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
                         when (activeStep) {
                             0 -> SetupWelcomeStep()
@@ -359,8 +364,8 @@ fun FirstInstallSetupScreen(
                     interactionSource = primaryInteraction,
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.primary,
-                        contentColor = palette.onPrimary
+                        containerColor = if (step == 0) Color(0xFFF4F6FA) else palette.primary,
+                        contentColor = if (step == 0) Color(0xFF07080B) else palette.onPrimary
                     ),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                     modifier = Modifier
@@ -397,6 +402,11 @@ fun FirstInstallSetupScreen(
                             onOpenRestoreBackup()
                         },
                         shape = RoundedCornerShape(50),
+                        border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.16f)),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = Color.White.copy(alpha = 0.03f),
+                            contentColor = Color(0xFFEAECEF)
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -405,13 +415,13 @@ fun FirstInstallSetupScreen(
                         Icon(
                             imageVector = Icons.Outlined.Restore,
                             contentDescription = null,
-                            tint = palette.primary,
+                            tint = Color(0xFFF5A623),
                             modifier = Modifier.size(17.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Restore Existing Backup",
-                            color = palette.textPrimary,
+                            color = Color(0xFFEAECEF),
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -422,14 +432,186 @@ fun FirstInstallSetupScreen(
     }
 }
 
+/**
+ * Bespoke Editorial Dark Spotlight Stage exclusive to the Welcome & Setup experience.
+ *
+ * Renders a serene overhead spotlight cone illuminating the FocusLock emblem stage,
+ * delicate concentric aperture rings on Step 0, and a quiet stage horizon rule—completely
+ * independent of main-app theme decorations while gently harmonizing its spotlight tone
+ * when the user previews themes on Steps 1–3.
+ */
+@Composable
+private fun SetupEditorialSpotlightBackdrop(
+    step: Int,
+    palette: FocusThemePalette
+) {
+    val transition = rememberInfiniteTransition(label = "setup_editorial_spotlight")
+    val breath by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 7400, easing = EaseInOutSine),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "setup_spotlight_breath"
+    )
+
+    val stageTint by animateColorAsState(
+        targetValue = when {
+            step == 0 -> Color(0xFFDCE5F5)
+            palette.isNothingDot -> palette.primary
+            palette.isSolarAmber -> palette.primary
+            else -> Color(0xFFCEDCF2)
+        },
+        animationSpec = tween(420),
+        label = "setup_stage_tint"
+    )
+
+    val apertureVisibility by animateFloatAsState(
+        targetValue = if (step == 0) 1f else 0f,
+        animationSpec = tween(380),
+        label = "setup_aperture_visibility"
+    )
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
+        // Pitch-obsidian architectural base
+        drawRect(color = Color(0xFF040406))
+
+        // 1. Soft descending overhead editorial spotlight cone
+        val conePath = Path().apply {
+            moveTo(w * 0.34f, 0f)
+            lineTo(w * 0.66f, 0f)
+            lineTo(w * 0.94f, h * 0.56f)
+            lineTo(w * 0.06f, h * 0.56f)
+            close()
+        }
+        drawPath(
+            path = conePath,
+            brush = Brush.verticalGradient(
+                0.0f to Color.White.copy(alpha = 0.085f + breath * 0.022f),
+                0.38f to stageTint.copy(alpha = 0.042f + breath * 0.014f),
+                0.82f to stageTint.copy(alpha = 0.010f),
+                1.0f to Color.Transparent,
+                startY = 0f,
+                endY = h * 0.56f
+            )
+        )
+
+        // 2. Centered radial illumination pool behind the emblem / hero stage
+        val stageCenter = Offset(w * 0.5f, h * (if (step == 0) 0.255f else 0.18f))
+        val poolRadius = (minOf(w, h) * 0.68f).coerceAtLeast(1f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    stageTint.copy(alpha = (if (step == 0) 0.13f else 0.105f) + breath * 0.03f),
+                    stageTint.copy(alpha = 0.035f),
+                    Color.Transparent
+                ),
+                center = stageCenter,
+                radius = poolRadius
+            ),
+            radius = poolRadius,
+            center = stageCenter
+        )
+
+        // Warm subtle solar-eclipse echo right behind the emblem on Step 0
+        if (apertureVisibility > 0.01f) {
+            val warmRadius = (minOf(w, h) * 0.34f).coerceAtLeast(1f)
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFFF5A623).copy(alpha = (0.085f + breath * 0.025f) * apertureVisibility),
+                        Color.Transparent
+                    ),
+                    center = stageCenter,
+                    radius = warmRadius
+                ),
+                radius = warmRadius,
+                center = stageCenter
+            )
+
+            // Whisper-thin architectural concentric spotlight aperture rings
+            val innerR = 86.dp.toPx()
+            val outerR = 132.dp.toPx()
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    0.0f to Color.White.copy(alpha = 0.15f * apertureVisibility),
+                    0.5f to Color.White.copy(alpha = 0.035f * apertureVisibility),
+                    1.0f to Color.White.copy(alpha = 0.08f * apertureVisibility),
+                    startY = stageCenter.y - innerR,
+                    endY = stageCenter.y + innerR
+                ),
+                radius = innerR,
+                center = stageCenter,
+                style = Stroke(width = 0.75.dp.toPx())
+            )
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    0.0f to Color.White.copy(alpha = 0.075f * apertureVisibility),
+                    0.5f to Color.Transparent,
+                    1.0f to Color.White.copy(alpha = 0.045f * apertureVisibility),
+                    startY = stageCenter.y - outerR,
+                    endY = stageCenter.y + outerR
+                ),
+                radius = outerR,
+                center = stageCenter,
+                style = Stroke(width = 0.7.dp.toPx())
+            )
+
+            // 4 ultra-delicate cardinal stage alignment ticks on the outer aperture ring
+            val tickHalf = 3.dp.toPx()
+            for (i in 0 until 4) {
+                val rad = Math.toRadians(-90.0 + i * 90.0)
+                val x1 = stageCenter.x + ((outerR - tickHalf) * cos(rad)).toFloat()
+                val y1 = stageCenter.y + ((outerR - tickHalf) * sin(rad)).toFloat()
+                val x2 = stageCenter.x + ((outerR + tickHalf) * cos(rad)).toFloat()
+                val y2 = stageCenter.y + ((outerR + tickHalf) * sin(rad)).toFloat()
+                drawLine(
+                    color = Color.White.copy(alpha = 0.18f * apertureVisibility),
+                    start = Offset(x1, y1),
+                    end = Offset(x2, y2),
+                    strokeWidth = 0.85.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+            }
+        }
+
+        // 3. Quiet architectural floor hairline grounding the bottom action dock
+        val floorY = h * 0.825f
+        drawLine(
+            brush = Brush.horizontalGradient(
+                0.0f to Color.Transparent,
+                0.28f to Color.White.copy(alpha = 0.06f),
+                0.50f to stageTint.copy(alpha = 0.14f),
+                0.72f to Color.White.copy(alpha = 0.06f),
+                1.0f to Color.Transparent
+            ),
+            start = Offset(w * 0.08f, floorY),
+            end = Offset(w * 0.92f, floorY),
+            strokeWidth = 0.75.dp.toPx()
+        )
+    }
+}
+
 @Composable
 private fun SetupWelcomeStep() {
     val palette = LocalFocusTheme.current
+    val welcomeCardShape = remember { RoundedCornerShape(26.dp) }
 
-    FocusLockEmblem(
-        size = 118.dp,
-        showAmbientGlow = true
-    )
+    Box(
+        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        FocusLockEmblem(
+            size = 124.dp,
+            showAmbientGlow = true,
+            accentOverride = Color(0xFFF5A623)
+        )
+    }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -440,55 +622,83 @@ private fun SetupWelcomeStep() {
             fontFamily = JetBrainsMono,
             fontSize = 10.5.sp,
             fontWeight = FontWeight.SemiBold,
-            letterSpacing = 2.sp,
-            color = palette.primary
+            letterSpacing = 2.4.sp,
+            color = Color(0xFFF5A623)
         )
         Text(
             text = "Welcome to FocusLock",
             fontFamily = palette.displayFont,
-            fontSize = 28.sp,
+            fontSize = 30.sp,
             fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.4).sp,
-            color = palette.textPrimary,
+            letterSpacing = (-0.5).sp,
+            color = Color(0xFFF6F7FA),
             textAlign = TextAlign.Center
         )
         Text(
             text = "Quiet the noise, stay locked into what matters, and keep every stat private on your device.",
             fontFamily = palette.bodyFont,
             fontSize = 14.sp,
-            lineHeight = 20.sp,
-            color = palette.textSecondary,
+            lineHeight = 20.5.sp,
+            color = Color(0xFFA0A6B4),
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 8.dp)
+            modifier = Modifier.padding(horizontal = 10.dp)
         )
     }
 
-    SanctuaryMonolithCard(
-        palette = palette,
-        cornerRadius = 28.dp,
-        contentPaddingHorizontal = 18.dp,
-        contentPaddingVertical = 18.dp,
-        verticalSpacing = 14.dp,
-        modifier = Modifier.fillMaxWidth()
+    // Bespoke editorial dark monolith card (clean neutral obsidian, zero main-app theme clutter)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(welcomeCardShape)
+            .background(Color(0xD80B0C10), welcomeCardShape)
+            .border(
+                width = 0.85.dp,
+                brush = Brush.verticalGradient(
+                    0.0f to Color.White.copy(alpha = 0.16f),
+                    0.35f to Color.White.copy(alpha = 0.06f),
+                    1.0f to Color.White.copy(alpha = 0.04f)
+                ),
+                shape = welcomeCardShape
+            )
+            .padding(horizontal = 18.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         SetupPillarRow(
             icon = Icons.Outlined.Psychology,
             title = "10-Question Mindful Unlock",
             subtitle = "Infinite non-repeating mental challenges replace passwords"
         )
-        ThemedDivider(palette = palette)
+        SetupEditorialHairline()
         SetupPillarRow(
             icon = Icons.Outlined.Schedule,
             title = "Automated Focus Schedules",
             subtitle = "Lock in automatically on your daily routine and release on time"
         )
-        ThemedDivider(palette = palette)
+        SetupEditorialHairline()
         SetupPillarRow(
             icon = Icons.Outlined.Shield,
             title = "100% On-Device & Portable",
             subtitle = "Zero cloud accounts — export or restore your full archive anytime"
         )
     }
+}
+
+@Composable
+private fun SetupEditorialHairline() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(
+                Brush.horizontalGradient(
+                    0.0f to Color.Transparent,
+                    0.20f to Color.White.copy(alpha = 0.08f),
+                    0.50f to Color.White.copy(alpha = 0.11f),
+                    0.80f to Color.White.copy(alpha = 0.08f),
+                    1.0f to Color.Transparent
+                )
+            )
+    )
 }
 
 @Composable
@@ -501,20 +711,21 @@ private fun SetupPillarRow(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Box(
             modifier = Modifier
                 .size(38.dp)
                 .clip(CircleShape)
-                .background(palette.primaryContainer),
+                .background(Color.White.copy(alpha = 0.06f))
+                .border(0.75.dp, Color.White.copy(alpha = 0.10f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = palette.primary,
-                modifier = Modifier.size(19.dp)
+                tint = Color(0xFFF5A623),
+                modifier = Modifier.size(18.dp)
             )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -523,14 +734,14 @@ private fun SetupPillarRow(
                 fontFamily = palette.bodyFont,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary
+                color = Color(0xFFF3F5F9)
             )
             Text(
                 text = subtitle,
                 fontFamily = palette.bodyFont,
                 fontSize = 12.sp,
                 lineHeight = 16.5.sp,
-                color = palette.textSecondary
+                color = Color(0xFF98A0AE)
             )
         }
     }

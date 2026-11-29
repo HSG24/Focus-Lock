@@ -26,14 +26,14 @@ import com.example.ui.theme.LocalFocusTheme
 /**
  * Unified bespoke surface styling modifier across the entire app.
  *
- * Each of the 3 visual themes renders its own authentic architectural surface craft:
- * - **Liquid Glass**: Deep smoked obsidian dark glass with pearl specular bevel rim,
- *   whisper-soft top reflection sweep, corner light-glint, and spring touch refraction.
- * - **Nothing Dot**: Matte hardware charcoal card with crisp industrial hairline,
- *   3x3 micro-dot corner matrices, and a signature Nothing Red telemetry LED on
- *   elevated/highlighted panels.
+ * Each of the 3 visual themes renders its own deliberate, overlap-free architectural surface craft:
+ * - **Liquid Glass**: Deep smoked obsidian glass with a whisper-soft specular upper sheen,
+ *   luminous top-lit pearl bevel rim, and smooth spring touch refraction.
+ * - **Nothing Dot**: Precision matte obsidian hardware module with crisp industrial hairline
+ *   border, subtle top-edge machining highlight, and a single surgical Nothing Red telemetry
+ *   micro-LED reserved exclusively for elevated/active panels.
  * - **Solar Amber**: Machined warm-carbon instrument panel with brushed-amber top rim
- *   and crisp architectural corner registration brackets (`┌ ┐ └ ┘`).
+ *   and ultra-delicate architectural corner registration brackets (`┌ ┐ └ ┘`) on full cards.
  */
 fun Modifier.focusGlassPanel(
     shape: Shape,
@@ -57,10 +57,10 @@ fun Modifier.focusGlassPanel(
 
     when {
         activePalette.isLiquidGlass -> {
-            val smokeBase = if (elevated) Color(0xDC11151E) else Color(0xCC0A0D13)
-            val topSpecAlpha = (if (elevated) 0.095f else 0.065f) + pressBloom * 0.06f
-            val midTintAlpha = (if (elevated) 0.036f else 0.024f) + pressBloom * 0.025f
-            val bottomCatchAlpha = (if (elevated) 0.045f else 0.028f) + pressBloom * 0.02f
+            val smokeBase = if (elevated) Color(0xE0111620) else Color(0xD00A0E15)
+            val topSpecAlpha = (if (elevated) 0.095f else 0.062f) + pressBloom * 0.055f
+            val midTintAlpha = (if (elevated) 0.034f else 0.022f) + pressBloom * 0.022f
+            val bottomCatchAlpha = (if (elevated) 0.042f else 0.026f) + pressBloom * 0.018f
 
             this
                 .clip(shape)
@@ -81,12 +81,12 @@ fun Modifier.focusGlassPanel(
                         )
                     )
 
-                    // 2. Curved upper specular reflection sweep
-                    val sheenH = (h * 0.30f).coerceAtLeast(1f)
+                    // 2. Clean upper optical specular wash
+                    val sheenH = (h * 0.26f).coerceAtLeast(1f)
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.06f + pressBloom * 0.05f),
+                                Color.White.copy(alpha = 0.055f + pressBloom * 0.045f),
                                 Color.Transparent
                             ),
                             startY = 0f,
@@ -95,29 +95,13 @@ fun Modifier.focusGlassPanel(
                         size = Size(w, sheenH)
                     )
 
-                    // 3. Subtle optical corner glint on cards
-                    if (showOrnaments && w >= 110.dp.toPx() && h >= 52.dp.toPx()) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = if (elevated) 0.075f else 0.045f),
-                                    Color.Transparent
-                                ),
-                                center = Offset(w * 0.90f, h * 0.08f),
-                                radius = (minOf(w, h) * 0.45f).coerceAtLeast(1f)
-                            ),
-                            radius = (minOf(w, h) * 0.45f).coerceAtLeast(1f),
-                            center = Offset(w * 0.90f, h * 0.08f)
-                        )
-                    }
-
-                    // 4. Highlight accent optical aura
+                    // 3. Highlight accent optical aura
                     if (highlightAccent != null && w > 0f && h > 0f) {
                         drawOutline(
                             outline = outline,
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    highlightAccent.copy(alpha = 0.16f),
+                                    highlightAccent.copy(alpha = 0.14f),
                                     Color.Transparent
                                 ),
                                 center = Offset(w * 0.18f, h * 0.18f),
@@ -126,13 +110,13 @@ fun Modifier.focusGlassPanel(
                         )
                     }
 
-                    // 5. Interactive press refraction bloom
+                    // 4. Interactive press refraction bloom
                     if (pressBloom > 0.01f) {
                         drawOutline(
                             outline = outline,
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFFDCE6F8).copy(alpha = 0.12f * pressBloom),
+                                    Color(0xFFDCE6F8).copy(alpha = 0.11f * pressBloom),
                                     Color.Transparent
                                 ),
                                 center = Offset(w * 0.5f, h * 0.38f),
@@ -143,16 +127,16 @@ fun Modifier.focusGlassPanel(
 
                     drawContent()
 
-                    // 6. Refined pearl-white specular bevel rim (drawn cleanly over edges)
+                    // 5. Refined pearl-white specular bevel rim
                     drawOutline(
                         outline = outline,
                         brush = Brush.verticalGradient(
                             0.0f to (highlightAccent ?: Color.White).copy(
-                                alpha = (if (elevated) 0.24f else 0.15f) + pressBloom * 0.12f
+                                alpha = (if (elevated) 0.24f else 0.14f) + pressBloom * 0.12f
                             ),
-                            0.35f to Color.White.copy(alpha = 0.05f),
+                            0.32f to Color.White.copy(alpha = 0.048f),
                             0.78f to Color.Transparent,
-                            1.0f to Color.White.copy(alpha = 0.08f)
+                            1.0f to Color.White.copy(alpha = 0.075f)
                         ),
                         style = Stroke(width = 0.8.dp.toPx())
                     )
@@ -160,8 +144,10 @@ fun Modifier.focusGlassPanel(
         }
 
         activePalette.isNothingDot -> {
+            // Precision Nothing OS Hardware Minimal: matte graphite module, crisp technical hairline,
+            // zero noisy corner dot clusters, surgical red telemetry LED only on active/elevated hero cards.
             val fill = when {
-                highlightAccent != null -> Color(0xFF180C10)
+                highlightAccent != null -> Color(0xFF15090B)
                 elevated -> activePalette.surfaceElevated
                 else -> activePalette.surface
             }
@@ -174,82 +160,69 @@ fun Modifier.focusGlassPanel(
                     val h = size.height
                     val outline = shape.createOutline(size, layoutDirection, this)
 
-                    // Subtle matte hardware depth wash
+                    // Whisper-thin top matte hardware highlight
+                    val topWashH = (h * 0.18f).coerceAtLeast(1f)
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (elevated) 0.032f else 0.018f),
+                                Color.Transparent
+                            ),
+                            startY = 0f,
+                            endY = topWashH
+                        ),
+                        size = Size(w, topWashH)
+                    )
+
+                    // Subtle focal wash when highlighted
                     if (highlightAccent != null && w > 0f && h > 0f) {
                         drawOutline(
                             outline = outline,
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    highlightAccent.copy(alpha = 0.15f),
+                                    highlightAccent.copy(alpha = 0.13f),
                                     Color.Transparent
                                 ),
-                                center = Offset(w * 0.92f, h * 0.12f),
-                                radius = maxOf(w, h) * 0.65f
+                                center = Offset(w * 0.90f, h * 0.14f),
+                                radius = maxOf(w, h) * 0.62f
                             )
                         )
                     }
 
-                    // Micro-dot 3x3 industrial corner matrix on cards
-                    if (showOrnaments && w >= 120.dp.toPx() && h >= 58.dp.toPx()) {
-                        val dotStep = 5.5.dp.toPx()
-                        val dotR = 0.85.dp.toPx()
-                        val pad = 11.dp.toPx()
-                        val dotColor = activePalette.textPrimary.copy(alpha = if (elevated) 0.14f else 0.09f)
-
-                        // Top-right 3x3 triangular micro-dot cluster
-                        for (row in 0..2) {
-                            for (col in row..2) {
-                                val dx = w - pad - (2 - col) * dotStep
-                                val dy = pad + row * dotStep
-                                drawCircle(color = dotColor, radius = dotR, center = Offset(dx, dy))
-                            }
-                        }
-
-                        // Bottom-left whisper dot cluster for taller cards
-                        if (h >= 116.dp.toPx()) {
-                            val softDot = activePalette.textPrimary.copy(alpha = 0.065f)
-                            for (row in 0..1) {
-                                for (col in 0..row) {
-                                    val dx = pad + col * dotStep
-                                    val dy = h - pad - (1 - row) * dotStep
-                                    drawCircle(color = softDot, radius = dotR, center = Offset(dx, dy))
-                                }
-                            }
-                        }
-
-                        // Signature Nothing Red hardware LED indicator on elevated/highlighted panels
-                        if (elevated || highlightAccent != null) {
-                            val ledColor = highlightAccent ?: activePalette.primary
-                            val ledCenter = Offset(w - pad, pad)
-                            drawCircle(
-                                color = ledColor.copy(alpha = 0.24f),
-                                radius = 4.2.dp.toPx(),
-                                center = ledCenter
-                            )
-                            drawCircle(
-                                color = ledColor.copy(alpha = 0.92f),
-                                radius = 1.65.dp.toPx(),
-                                center = ledCenter
-                            )
-                        }
-                    }
-
+                    // Interactive press highlight
                     if (pressBloom > 0.01f) {
                         drawOutline(
                             outline = outline,
-                            color = activePalette.primary.copy(alpha = 0.08f * pressBloom)
+                            color = activePalette.primary.copy(alpha = 0.075f * pressBloom)
                         )
                     }
 
                     drawContent()
 
-                    // Crisp industrial matte hairline border
+                    // Surgical Nothing Red hardware micro-LED reserved for elevated/highlighted modules
+                    if (showOrnaments && (elevated || highlightAccent != null) && w >= 148.dp.toPx() && h >= 72.dp.toPx()) {
+                        val ledColor = highlightAccent ?: activePalette.primary
+                        val ledPad = 14.dp.toPx()
+                        val ledCenter = Offset(w - ledPad, ledPad)
+                        drawCircle(
+                            color = ledColor.copy(alpha = 0.22f),
+                            radius = 4.2.dp.toPx(),
+                            center = ledCenter
+                        )
+                        drawCircle(
+                            color = ledColor.copy(alpha = 0.95f),
+                            radius = 1.65.dp.toPx(),
+                            center = ledCenter
+                        )
+                    }
+
+                    // Razor-clean industrial matte hairline border
                     drawOutline(
                         outline = outline,
                         color = when {
-                            highlightAccent != null -> highlightAccent.copy(alpha = 0.42f)
-                            elevated -> activePalette.borderHighlight.copy(alpha = 0.72f)
-                            else -> activePalette.border.copy(alpha = 0.82f)
+                            highlightAccent != null -> highlightAccent.copy(alpha = 0.46f)
+                            elevated -> activePalette.borderHighlight.copy(alpha = 0.78f)
+                            else -> activePalette.border.copy(alpha = 0.88f)
                         },
                         style = Stroke(width = 0.85.dp.toPx())
                     )
@@ -257,9 +230,9 @@ fun Modifier.focusGlassPanel(
         }
 
         else -> {
-            // Solar Amber: Machined warm-carbon instrument panel with corner registration brackets
+            // Solar Amber: Machined warm-carbon instrument panel with refined corner registration ticks
             val fill = when {
-                highlightAccent != null -> Color(0xFF241B0A)
+                highlightAccent != null -> Color(0xFF231A09)
                 elevated -> activePalette.surfaceElevated
                 else -> activePalette.surface
             }
@@ -274,11 +247,11 @@ fun Modifier.focusGlassPanel(
                     val accent = highlightAccent ?: activePalette.primary
 
                     // Subtle warm metallic top sheen inside panel
-                    val topGlowH = (h * 0.28f).coerceAtLeast(1f)
+                    val topGlowH = (h * 0.24f).coerceAtLeast(1f)
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                accent.copy(alpha = if (elevated || highlightAccent != null) 0.075f else 0.035f),
+                                accent.copy(alpha = if (elevated || highlightAccent != null) 0.07f else 0.032f),
                                 Color.Transparent
                             ),
                             startY = 0f,
@@ -290,7 +263,7 @@ fun Modifier.focusGlassPanel(
                     if (pressBloom > 0.01f) {
                         drawOutline(
                             outline = outline,
-                            color = accent.copy(alpha = 0.09f * pressBloom)
+                            color = accent.copy(alpha = 0.085f * pressBloom)
                         )
                     }
 
@@ -300,20 +273,20 @@ fun Modifier.focusGlassPanel(
                     drawOutline(
                         outline = outline,
                         brush = Brush.verticalGradient(
-                            0.0f to accent.copy(alpha = if (elevated || highlightAccent != null) 0.36f else 0.20f),
-                            0.25f to activePalette.borderHighlight.copy(alpha = 0.55f),
-                            1.0f to activePalette.border.copy(alpha = 0.75f)
+                            0.0f to accent.copy(alpha = if (elevated || highlightAccent != null) 0.34f else 0.18f),
+                            0.25f to activePalette.borderHighlight.copy(alpha = 0.52f),
+                            1.0f to activePalette.border.copy(alpha = 0.76f)
                         ),
                         style = Stroke(width = 0.85.dp.toPx())
                     )
 
-                    // Crisp machined corner registration brackets (┌ ┐ └ ┘) on cards
-                    if (showOrnaments && w >= 120.dp.toPx() && h >= 58.dp.toPx()) {
-                        val inset = 7.dp.toPx()
-                        val arm = if (h >= 100.dp.toPx()) 7.dp.toPx() else 5.dp.toPx()
-                        val bracketStroke = 1.dp.toPx()
+                    // Ultra-delicate corner registration brackets (┌ ┐ └ ┘) on full cards only
+                    if (showOrnaments && w >= 148.dp.toPx() && h >= 76.dp.toPx()) {
+                        val inset = 6.dp.toPx()
+                        val arm = if (h >= 116.dp.toPx()) 6.dp.toPx() else 4.5.dp.toPx()
+                        val bracketStroke = 0.85.dp.toPx()
                         val bracketColor = accent.copy(
-                            alpha = if (elevated || highlightAccent != null) 0.48f else 0.26f
+                            alpha = if (elevated || highlightAccent != null) 0.36f else 0.20f
                         )
 
                         // Top-left ┌

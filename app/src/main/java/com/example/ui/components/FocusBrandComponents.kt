@@ -366,24 +366,16 @@ fun FloatingPillBottomBar(
                 .background(palette.pillGlassFill, pillShape)
                 .drawWithCache {
                     val strokeW = 0.9.dp.toPx()
-                    val dotR = 0.95.dp.toPx()
                     onDrawWithContent {
                         drawContent()
                         drawRoundRect(
-                            color = palette.borderHighlight.copy(alpha = 0.72f),
+                            brush = Brush.verticalGradient(
+                                0.0f to Color.White.copy(alpha = 0.16f),
+                                0.45f to palette.borderHighlight.copy(alpha = 0.62f),
+                                1.0f to palette.border.copy(alpha = 0.85f)
+                            ),
                             cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
                             style = Stroke(width = strokeW)
-                        )
-                        // Subtle hardware telemetry dots flanking inner capsule edges
-                        drawCircle(
-                            color = palette.primary.copy(alpha = 0.45f),
-                            radius = dotR,
-                            center = Offset(10.dp.toPx(), size.height / 2f)
-                        )
-                        drawCircle(
-                            color = palette.textPrimary.copy(alpha = 0.22f),
-                            radius = dotR,
-                            center = Offset(size.width - 10.dp.toPx(), size.height / 2f)
                         )
                     }
                 }

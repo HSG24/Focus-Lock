@@ -36,19 +36,29 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 20
+    const val CURRENT_RELEASE_ID = 21
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 20,
+            releaseId = 21,
             versionLabel = "Latest Update",
-            headline = "Visual enhancements",
-            summary = "Visual enhancements across the app.",
+            headline = "Fresh new look",
+            summary = "A cleaner, calmer design across every screen.",
             items = listOf(
                 WhatsNewItem(
-                    title = "Visual enhancements",
-                    description = "Visual enhancements across the app.",
+                    title = "Redesigned Nothing Dot theme",
+                    description = "A brand-new, cleaner Nothing-inspired look across every page of the app.",
                     category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Refreshed Welcome screen",
+                    description = "A simpler, calmer setup screen with a focused spotlight design.",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Cleaner Liquid Glass & Solar Amber",
+                    description = "Removed overlapping background details so every page feels balanced and finished.",
+                    category = WhatsNewCategory.FIX
                 )
             )
         )

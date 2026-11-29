@@ -14,19 +14,19 @@ enum class AppVisualTheme(
     LIQUID_GLASS(
         id = "liquid_glass",
         displayName = "Liquid Glass",
-        subtitle = "Smoked obsidian glass & soft specular light",
+        subtitle = "Smoked obsidian optics & quiet mist horizon",
         badgeTag = "GLASS"
     ),
     NOTHING_DOT(
         id = "nothing_dot",
         displayName = "Nothing Dot",
-        subtitle = "Industrial dot-matrix & Nothing red",
-        badgeTag = "DOT MATRIX"
+        subtitle = "Precision Nothing hardware & red telemetry",
+        badgeTag = "NOTHING OS"
     ),
     SOLAR_AMBER(
         id = "solar_amber",
         displayName = "Solar Amber",
-        subtitle = "Warm carbon & precision amber chronograph",
+        subtitle = "Warm dusk horizon & sunlit instrument",
         badgeTag = "CHRONO"
     );
 
@@ -80,21 +80,21 @@ data class FocusThemePalette(
     companion object {
         val NothingDot = FocusThemePalette(
             theme = AppVisualTheme.NOTHING_DOT,
-            background = Color(0xFF040406),
-            surface = Color(0xFF0F0F14),
-            surfaceElevated = Color(0xFF17171F),
-            pillGlassFill = Color(0xF0101016),
-            border = Color(0xFF23232E),
-            borderHighlight = Color(0xFF363646),
-            primary = Color(0xFFFF2E38),
-            primarySecondary = Color(0xFFFF5A62),
-            primaryDeep = Color(0xFF9E1117),
-            primaryGlow = Color(0xFF2C0609),
-            primaryContainer = Color(0xFF26090E),
-            primaryBorderTint = Color(0x4DFF2E38),
+            background = Color(0xFF000000),
+            surface = Color(0xFF0D0D10),
+            surfaceElevated = Color(0xFF15151A),
+            pillGlassFill = Color(0xF50E0E12),
+            border = Color(0xFF23232A),
+            borderHighlight = Color(0xFF383844),
+            primary = Color(0xFFD71921),
+            primarySecondary = Color(0xFFFF3B44),
+            primaryDeep = Color(0xFF8C1016),
+            primaryGlow = Color(0xFF2A0508),
+            primaryContainer = Color(0xFF1F080A),
+            primaryBorderTint = Color(0x52D71921),
             onPrimary = Color(0xFFFFFFFF),
-            textPrimary = Color(0xFFFAFAFD),
-            textSecondary = Color(0xFFA0A0B0),
+            textPrimary = Color(0xFFF5F5F7),
+            textSecondary = Color(0xFF9393A0),
             success = Color(0xFF22D399),
             warning = Color(0xFFF6B13A),
             displayFont = DotGothic16,

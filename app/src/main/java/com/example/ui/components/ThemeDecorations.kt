@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.EaseInOutSine
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -12,12 +11,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,10 +42,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Serene, GPU-friendly ambient backdrop layer tailored to each of the 3 themes:
- * - **Liquid Glass**: Gently drifting smoked-obsidian optical caustic pools and delicate prism arcs.
- * - **Nothing Dot**: Pitch-black void with authentic Nothing dot-matrix fades, breathing dot constellation, and a pulsing Nothing Red telemetry LED.
- * - **Solar Amber**: Warm matte carbon with an ultra-slow rotating celestial chronograph azimuth halo and cardinal ticks.
+ * Pure, single-purpose expressive ambient illumination canvas tailored to each theme.
+ *
+ * Intentionally renders ONLY smooth atmospheric light gradients on the dark void—never lines,
+ * arcs, grids, or beacons—so it pairs cleanly with [ThemeScenicBackdropOverlay] with zero
+ * visual or conceptual collisions.
  */
 @Composable
 fun ThemeBackdropLayer(
@@ -65,7 +62,7 @@ fun ThemeBackdropLayer(
                 initialValue = 0f,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 9500, easing = EaseInOutSine),
+                    animation = tween(durationMillis = 10500, easing = EaseInOutSine),
                     repeatMode = RepeatMode.Reverse
                 ),
                 label = "glass_caustic_drift"
@@ -76,215 +73,141 @@ fun ThemeBackdropLayer(
                 val h = size.height
                 drawRect(color = palette.background)
 
-                val shiftX = (driftPhase - 0.5f) * w * 0.08f
-                val shiftY = (driftPhase - 0.5f) * h * 0.045f
+                val shiftX = (driftPhase - 0.5f) * w * 0.07f
+                val shiftY = (driftPhase - 0.5f) * h * 0.035f
 
-                // Drifting optical caustic pool 1 (upper left-center)
-                val orb1Center = Offset(w * 0.25f + shiftX, h * 0.14f + shiftY)
-                val orb1Radius = (maxOf(w, h) * 0.56f).coerceAtLeast(1f)
+                // Expressive upper pearl-slate optical light bloom
+                val upperCenter = Offset(w * 0.34f + shiftX, h * 0.13f + shiftY)
+                val upperRadius = (maxOf(w, h) * 0.62f).coerceAtLeast(1f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0x1D7E91B0),
-                            Color(0x0B44526A),
+                            Color(0x2493A9CA),
+                            Color(0x0E4A5A75),
                             Color.Transparent
                         ),
-                        center = orb1Center,
-                        radius = orb1Radius
+                        center = upperCenter,
+                        radius = upperRadius
                     ),
-                    radius = orb1Radius,
-                    center = orb1Center
+                    radius = upperRadius,
+                    center = upperCenter
                 )
 
-                // Drifting optical caustic pool 2 (mid-right)
-                val orb2Center = Offset(w * 0.82f - shiftX * 0.8f, h * 0.54f - shiftY)
-                val orb2Radius = (maxOf(w, h) * 0.48f).coerceAtLeast(1f)
+                // Soft counter-balanced mid-right smoked-silver sheen
+                val midCenter = Offset(w * 0.84f - shiftX * 0.7f, h * 0.48f - shiftY)
+                val midRadius = (maxOf(w, h) * 0.46f).coerceAtLeast(1f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0x16647794),
-                            Color(0x072E3747),
+                            Color(0x166A7D9B),
+                            Color(0x062D3748),
                             Color.Transparent
                         ),
-                        center = orb2Center,
-                        radius = orb2Radius
+                        center = midCenter,
+                        radius = midRadius
                     ),
-                    radius = orb2Radius,
-                    center = orb2Center
+                    radius = midRadius,
+                    center = midCenter
                 )
 
-                // Soft lower anchor caustic
+                // Quiet lower mist horizon underglow
                 if (showBottomDecorations) {
-                    val orb3Center = Offset(w * 0.22f + shiftX * 0.5f, h * 0.88f)
-                    val orb3Radius = (maxOf(w, h) * 0.40f).coerceAtLeast(1f)
+                    val lowerCenter = Offset(w * 0.5f + shiftX * 0.4f, h * 0.95f)
+                    val lowerRadius = (maxOf(w, h) * 0.44f).coerceAtLeast(1f)
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0x1261718A),
+                                Color(0x1B7B8FAD),
+                                Color(0x08384457),
                                 Color.Transparent
                             ),
-                            center = orb3Center,
-                            radius = orb3Radius
+                            center = lowerCenter,
+                            radius = lowerRadius
                         ),
-                        radius = orb3Radius,
-                        center = orb3Center
+                        radius = lowerRadius,
+                        center = lowerCenter
                     )
                 }
-
-                // Twin whisper-thin translucent prism horizon arcs framing upper viewport
-                val prismCenter = Offset(w * 0.5f, h * 0.22f)
-                val r1 = minOf(w, h) * 0.46f
-                val r2 = minOf(w, h) * 0.58f
-                drawArc(
-                    brush = Brush.sweepGradient(
-                        0.0f to Color.Transparent,
-                        0.15f to Color.White.copy(alpha = 0.045f + driftPhase * 0.02f),
-                        0.38f to Color.Transparent,
-                        0.72f to Color(0xFFD5E2F5).copy(alpha = 0.055f),
-                        1.0f to Color.Transparent
-                    ),
-                    startAngle = -140f + driftPhase * 12f,
-                    sweepAngle = 280f,
-                    useCenter = false,
-                    topLeft = Offset(prismCenter.x - r1, prismCenter.y - r1),
-                    size = Size(r1 * 2f, r1 * 2f),
-                    style = Stroke(width = 0.85.dp.toPx())
-                )
-                drawArc(
-                    brush = Brush.sweepGradient(
-                        0.0f to Color.Transparent,
-                        0.45f to Color.White.copy(alpha = 0.032f),
-                        0.82f to Color.Transparent,
-                        1.0f to Color.Transparent
-                    ),
-                    startAngle = 20f - driftPhase * 10f,
-                    sweepAngle = 210f,
-                    useCenter = false,
-                    topLeft = Offset(prismCenter.x - r2, prismCenter.y - r2),
-                    size = Size(r2 * 2f, r2 * 2f),
-                    style = Stroke(width = 0.7.dp.toPx())
-                )
             }
         }
 
         AppVisualTheme.NOTHING_DOT -> {
-            val ledPulse by transition.animateFloat(
-                initialValue = 0.35f,
+            val breath by transition.animateFloat(
+                initialValue = 0f,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 2800, easing = EaseInOutSine),
+                    animation = tween(durationMillis = 5200, easing = EaseInOutSine),
                     repeatMode = RepeatMode.Reverse
                 ),
-                label = "nothing_led_pulse"
+                label = "nothing_glyph_breath"
             )
 
             Canvas(modifier = modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
+                // Pure pitch OLED void
                 drawRect(color = palette.background)
 
-                // Deep crimson radial breath behind upper focal area
-                val glowCenter = Offset(w * 0.5f, h * 0.21f)
-                val glowRadius = maxOf(w, h) * 0.56f
+                // Refined overhead white-silver Glyph light diffusion
+                val glyphLightCenter = Offset(w * 0.5f, h * 0.04f)
+                val glyphLightRadius = (maxOf(w, h) * 0.54f).coerceAtLeast(1f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            palette.primaryGlow.copy(alpha = 0.44f + ledPulse * 0.12f),
-                            palette.primaryDeep.copy(alpha = 0.06f),
+                            Color.White.copy(alpha = 0.068f + breath * 0.022f),
+                            Color(0xFF9EA2B0).copy(alpha = 0.022f),
                             Color.Transparent
                         ),
-                        center = glowCenter,
-                        radius = glowRadius.coerceAtLeast(1f)
+                        center = glyphLightCenter,
+                        radius = glyphLightRadius
                     ),
-                    radius = glowRadius,
-                    center = glowCenter
+                    radius = glyphLightRadius,
+                    center = glyphLightCenter
                 )
 
-                // Top industrial dot-matrix field with vertical falloff
-                val step = 16.dp.toPx()
-                val dotRadius = 0.95.dp.toPx()
-                val topLimit = h * 0.40f
-                var y = step * 0.8f
-                var rowIdx = 0
-                while (y < topLimit) {
-                    val fade = (1f - (y / topLimit)).coerceIn(0f, 1f)
-                    var x = step * 0.8f
-                    var colIdx = 0
-                    while (x < w - step * 0.4f) {
-                        val wave = ((rowIdx + colIdx) % 7 == 0)
-                        val alpha = fade * (if (wave) 0.085f + ledPulse * 0.04f else 0.048f)
-                        drawCircle(
-                            color = palette.textPrimary.copy(alpha = alpha),
-                            radius = if (wave) 1.2.dp.toPx() else dotRadius,
-                            center = Offset(x, y)
-                        )
-                        x += step
-                        colIdx++
-                    }
-                    y += step
-                    rowIdx++
-                }
+                // Restrained, surgical Nothing Red deep focal glow centered softly behind upper stage
+                val crimsonCenter = Offset(w * 0.5f, h * 0.24f)
+                val crimsonRadius = (minOf(w, h) * 0.72f).coerceAtLeast(1f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            palette.primary.copy(alpha = 0.085f + breath * 0.032f),
+                            palette.primaryDeep.copy(alpha = 0.028f),
+                            Color.Transparent
+                        ),
+                        center = crimsonCenter,
+                        radius = crimsonRadius
+                    ),
+                    radius = crimsonRadius,
+                    center = crimsonCenter
+                )
 
-                // Delicate Nothing Glyph curved dotted arcs framing upper shoulders
-                val glyphCenter = Offset(w * 0.5f, h * 0.24f)
-                val glyphRadius = minOf(w, h) * 0.46f
-                val glyphDots = 28
-                for (i in 0 until glyphDots) {
-                    val deg = -55.0 + (110.0 / (glyphDots - 1)) * i
-                    val rad = Math.toRadians(deg)
-                    val gx = glyphCenter.x + (glyphRadius * cos(rad)).toFloat()
-                    val gy = glyphCenter.y + (glyphRadius * sin(rad)).toFloat()
-                    val edgeFade = sin((i.toFloat() / (glyphDots - 1)) * PI).toFloat()
+                // Subtle lower hardware ground glow when lower framing is active
+                if (showBottomDecorations) {
+                    val bottomCenter = Offset(w * 0.5f, h * 0.96f)
+                    val bottomRadius = (minOf(w, h) * 0.56f).coerceAtLeast(1f)
                     drawCircle(
-                        color = palette.textPrimary.copy(alpha = edgeFade * (0.09f + ledPulse * 0.045f)),
-                        radius = 1.2.dp.toPx(),
-                        center = Offset(gx, gy)
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                palette.primary.copy(alpha = 0.055f + breath * 0.02f),
+                                Color.Transparent
+                            ),
+                            center = bottomCenter,
+                            radius = bottomRadius
+                        ),
+                        radius = bottomRadius,
+                        center = bottomCenter
                     )
                 }
-                val leftArcDots = 16
-                for (i in 0 until leftArcDots) {
-                    val deg = 148.0 + (64.0 / (leftArcDots - 1)) * i
-                    val rad = Math.toRadians(deg)
-                    val gx = glyphCenter.x + (glyphRadius * cos(rad)).toFloat()
-                    val gy = glyphCenter.y + (glyphRadius * sin(rad)).toFloat()
-                    val edgeFade = sin((i.toFloat() / (leftArcDots - 1)) * PI).toFloat()
-                    drawCircle(
-                        color = palette.textPrimary.copy(alpha = edgeFade * (0.08f + ledPulse * 0.035f)),
-                        radius = 1.15.dp.toPx(),
-                        center = Offset(gx, gy)
-                    )
-                }
-
-                // Pulsing Nothing Red hardware telemetry beacon at top-right margin
-                val beacon = Offset(w - 22.dp.toPx(), h * 0.09f)
-                drawCircle(
-                    color = palette.primary.copy(alpha = 0.20f * ledPulse),
-                    radius = 7.dp.toPx(),
-                    center = beacon
-                )
-                drawCircle(
-                    color = palette.primary.copy(alpha = 0.65f + 0.35f * ledPulse),
-                    radius = 2.dp.toPx(),
-                    center = beacon
-                )
             }
         }
 
         AppVisualTheme.SOLAR_AMBER -> {
-            val haloRotation by transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 360f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 90000, easing = LinearEasing),
-                    repeatMode = RepeatMode.Restart
-                ),
-                label = "solar_azimuth_rotation"
-            )
             val solarBreath by transition.animateFloat(
                 initialValue = 0f,
                 targetValue = 1f,
                 animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 6400, easing = EaseInOutSine),
+                    animation = tween(durationMillis = 7200, easing = EaseInOutSine),
                     repeatMode = RepeatMode.Reverse
                 ),
                 label = "solar_horizon_breath"
@@ -295,89 +218,39 @@ fun ThemeBackdropLayer(
                 val h = size.height
                 drawRect(color = palette.background)
 
-                val center = Offset(w * 0.5f, h * 0.22f)
-                val glowRadius = maxOf(w, h) * 0.60f
-
-                // Warm breathing amber horizon radiance
+                // Expressive warm dusk solar bloom crowning upper atmosphere
+                val upperCenter = Offset(w * 0.5f, h * 0.14f)
+                val upperRadius = (maxOf(w, h) * 0.62f).coerceAtLeast(1f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            palette.primaryGlow.copy(alpha = 0.52f + solarBreath * 0.14f),
-                            palette.primaryDeep.copy(alpha = 0.09f),
+                            palette.primary.copy(alpha = 0.145f + solarBreath * 0.04f),
+                            palette.primaryDeep.copy(alpha = 0.055f),
                             Color.Transparent
                         ),
-                        center = center,
-                        radius = glowRadius.coerceAtLeast(1f)
+                        center = upperCenter,
+                        radius = upperRadius
                     ),
-                    radius = glowRadius,
-                    center = center
+                    radius = upperRadius,
+                    center = upperCenter
                 )
 
-                val outerR = minOf(w, h) * 0.45f
-                val innerR = minOf(w, h) * 0.35f
-
-                // Ultra-slow rotating celestial chronograph azimuth halo
-                rotate(degrees = haloRotation, pivot = center) {
-                    drawCircle(
-                        color = palette.primary.copy(alpha = 0.055f),
-                        radius = outerR,
-                        center = center,
-                        style = Stroke(width = 0.8.dp.toPx())
-                    )
-                    // 24 subtle degree hairline ticks around azimuth ring
-                    for (i in 0 until 24) {
-                        val rad = Math.toRadians(i * 15.0)
-                        val isCardinal = i % 6 == 0
-                        val len = if (isCardinal) 8.dp.toPx() else 3.5.dp.toPx()
-                        drawLine(
-                            color = palette.primary.copy(alpha = if (isCardinal) 0.16f else 0.06f),
-                            start = Offset(
-                                center.x + ((outerR - len) * cos(rad)).toFloat(),
-                                center.y + ((outerR - len) * sin(rad)).toFloat()
-                            ),
-                            end = Offset(
-                                center.x + ((outerR + len * 0.4f) * cos(rad)).toFloat(),
-                                center.y + ((outerR + len * 0.4f) * sin(rad)).toFloat()
-                            ),
-                            strokeWidth = if (isCardinal) 1.2.dp.toPx() else 0.7.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                    }
-                    // Twin opposing orbital golden arcs
-                    drawArc(
-                        color = palette.primary.copy(alpha = 0.11f),
-                        startAngle = -35f,
-                        sweepAngle = 70f,
-                        useCenter = false,
-                        topLeft = Offset(center.x - innerR, center.y - innerR),
-                        size = Size(innerR * 2f, innerR * 2f),
-                        style = Stroke(width = 0.9.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                    drawArc(
-                        color = palette.primary.copy(alpha = 0.08f),
-                        startAngle = 145f,
-                        sweepAngle = 70f,
-                        useCenter = false,
-                        topLeft = Offset(center.x - innerR, center.y - innerR),
-                        size = Size(innerR * 2f, innerR * 2f),
-                        style = Stroke(width = 0.9.dp.toPx(), cap = StrokeCap.Round)
-                    )
-                }
-
-                // Subtle bottom warm architectural horizon hairline
+                // Soft warm ambient warmth along lower horizon
                 if (showBottomDecorations) {
-                    val horizonY = h * 0.91f
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            0f to Color.Transparent,
-                            0.3f to palette.primary.copy(alpha = 0.06f),
-                            0.5f to palette.primary.copy(alpha = 0.12f),
-                            0.7f to palette.primary.copy(alpha = 0.06f),
-                            1f to Color.Transparent
+                    val lowerCenter = Offset(w * 0.5f, h * 0.96f)
+                    val lowerRadius = (maxOf(w, h) * 0.44f).coerceAtLeast(1f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                palette.primary.copy(alpha = 0.115f + solarBreath * 0.03f),
+                                palette.primaryDeep.copy(alpha = 0.035f),
+                                Color.Transparent
+                            ),
+                            center = lowerCenter,
+                            radius = lowerRadius
                         ),
-                        start = Offset(0f, horizonY),
-                        end = Offset(w, horizonY),
-                        strokeWidth = 0.75.dp.toPx()
+                        radius = lowerRadius,
+                        center = lowerCenter
                     )
                 }
             }
@@ -388,7 +261,7 @@ fun ThemeBackdropLayer(
 /**
  * Bespoke theme-crafted horizontal divider:
  * - **Liquid Glass**: Fading pearl specular light beam with tiny center refraction droplet.
- * - **Nothing Dot**: Industrial dotted rhythm line anchored by a leading Nothing Red dot.
+ * - **Nothing Dot**: Precision uniform dotted technical rule anchored by a surgical Nothing Red center micro-dot.
  * - **Solar Amber**: Fine warm hairline centered on a crisp golden diamond ornament (`── ◇ ──`).
  */
 @Composable
@@ -403,26 +276,28 @@ fun ThemedDivider(
                     .fillMaxWidth()
                     .height(6.dp)
                     .drawWithCache {
-                        val dotRadius = 0.95.dp.toPx()
-                        val spacing = 6.8.dp.toPx()
+                        val dotRadius = 0.85.dp.toPx()
+                        val spacing = 6.2.dp.toPx()
                         val y = size.height / 2f
-                        val dotColor = palette.borderHighlight.copy(alpha = 0.58f)
-                        val redDotRadius = 1.8.dp.toPx()
+                        val cx = size.width / 2f
+                        val redDotRadius = 1.55.dp.toPx()
+                        val centerGap = 7.dp.toPx()
                         onDrawBehind {
-                            // Leading Nothing Red anchor dot
+                            // Surgical centered Nothing Red calibration dot
                             drawCircle(
                                 color = palette.primary.copy(alpha = 0.92f),
                                 radius = redDotRadius,
-                                center = Offset(redDotRadius, y)
+                                center = Offset(cx, y)
                             )
-                            var x = redDotRadius * 2f + spacing
-                            while (x < size.width - dotRadius) {
-                                drawCircle(
-                                    color = dotColor,
-                                    radius = dotRadius,
-                                    center = Offset(x, y)
-                                )
-                                x += spacing
+                            // Symmetric uniform micro-dots tapering gracefully toward both edges
+                            var offset = centerGap
+                            val maxSpan = (size.width / 2f - dotRadius).coerceAtLeast(1f)
+                            while (offset < maxSpan) {
+                                val edgeFade = (1f - (offset / maxSpan) * 0.72f).coerceIn(0.18f, 1f)
+                                val c = palette.borderHighlight.copy(alpha = 0.65f * edgeFade)
+                                drawCircle(color = c, radius = dotRadius, center = Offset(cx - offset, y))
+                                drawCircle(color = c, radius = dotRadius, center = Offset(cx + offset, y))
+                                offset += spacing
                             }
                         }
                     }
@@ -439,9 +314,9 @@ fun ThemedDivider(
                         val lineH = 0.75.dp.toPx()
                         val brush = Brush.horizontalGradient(
                             0f to Color.Transparent,
-                            0.2f to Color.White.copy(alpha = 0.14f),
-                            0.5f to Color.White.copy(alpha = 0.28f),
-                            0.8f to Color.White.copy(alpha = 0.14f),
+                            0.2f to Color.White.copy(alpha = 0.13f),
+                            0.5f to Color.White.copy(alpha = 0.26f),
+                            0.8f to Color.White.copy(alpha = 0.13f),
                             1f to Color.Transparent
                         )
                         onDrawBehind {
@@ -450,10 +325,9 @@ fun ThemedDivider(
                                 topLeft = Offset(0f, y - lineH / 2f),
                                 size = Size(size.width, lineH)
                             )
-                            // Whisper-soft center glass glint
                             drawCircle(
-                                color = Color.White.copy(alpha = 0.35f),
-                                radius = 1.4.dp.toPx(),
+                                color = Color.White.copy(alpha = 0.34f),
+                                radius = 1.3.dp.toPx(),
                                 center = Offset(size.width / 2f, y)
                             )
                         }
@@ -462,7 +336,6 @@ fun ThemedDivider(
         }
 
         else -> {
-            // Solar Amber: Fine warm hairline with centered golden diamond ornament
             Box(
                 modifier = modifier
                     .fillMaxWidth()
@@ -470,17 +343,17 @@ fun ThemedDivider(
                     .drawWithCache {
                         val y = size.height / 2f
                         val cx = size.width / 2f
-                        val diamondR = 2.6.dp.toPx()
+                        val diamondR = 2.5.dp.toPx()
                         val gap = diamondR + 5.dp.toPx()
                         val stroke = 0.75.dp.toPx()
                         val leftBrush = Brush.horizontalGradient(
                             0f to Color.Transparent,
-                            1f to palette.primary.copy(alpha = 0.34f),
+                            1f to palette.primary.copy(alpha = 0.32f),
                             startX = 0f,
                             endX = (cx - gap).coerceAtLeast(1f)
                         )
                         val rightBrush = Brush.horizontalGradient(
-                            0f to palette.primary.copy(alpha = 0.34f),
+                            0f to palette.primary.copy(alpha = 0.32f),
                             1f to Color.Transparent,
                             startX = (cx + gap).coerceAtLeast(1f),
                             endX = size.width.coerceAtLeast(cx + gap + 1f)
@@ -511,8 +384,8 @@ fun ThemedDivider(
                             }
                             drawPath(
                                 path = diamondPath,
-                                color = palette.primary.copy(alpha = 0.62f),
-                                style = Stroke(width = 0.9.dp.toPx())
+                                color = palette.primary.copy(alpha = 0.60f),
+                                style = Stroke(width = 0.85.dp.toPx())
                             )
                         }
                     }
@@ -547,7 +420,7 @@ fun ThemedSectionHeader(
                     AppVisualTheme.LIQUID_GLASS -> {
                         drawCircle(
                             brush = Brush.radialGradient(
-                                colors = listOf(Color.White.copy(alpha = 0.72f), Color.Transparent),
+                                colors = listOf(Color.White.copy(alpha = 0.68f), Color.Transparent),
                                 center = Offset(cx, cy),
                                 radius = size.minDimension * 0.5f
                             ),
@@ -556,24 +429,24 @@ fun ThemedSectionHeader(
                         )
                         drawCircle(
                             color = palette.primary,
-                            radius = 2.1.dp.toPx(),
+                            radius = 2.dp.toPx(),
                             center = Offset(cx, cy)
                         )
                     }
                     AppVisualTheme.NOTHING_DOT -> {
                         drawCircle(
-                            color = palette.primary.copy(alpha = 0.28f),
-                            radius = 4.6.dp.toPx(),
+                            color = palette.primary.copy(alpha = 0.24f),
+                            radius = 4.4.dp.toPx(),
                             center = Offset(cx, cy)
                         )
                         drawCircle(
                             color = palette.primary,
-                            radius = 2.3.dp.toPx(),
+                            radius = 2.1.dp.toPx(),
                             center = Offset(cx, cy)
                         )
                     }
                     AppVisualTheme.SOLAR_AMBER -> {
-                        val r = 3.6.dp.toPx()
+                        val r = 3.4.dp.toPx()
                         val path = Path().apply {
                             moveTo(cx, cy - r)
                             lineTo(cx + r, cy)
@@ -615,7 +488,7 @@ fun ThemedHeroOrbitFrame(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7000, easing = EaseInOutSine),
+            animation = tween(durationMillis = 6800, easing = EaseInOutSine),
             repeatMode = RepeatMode.Reverse
         ),
         label = "hero_orbit_phase"
@@ -632,70 +505,97 @@ fun ThemedHeroOrbitFrame(
 
             when (palette.theme) {
                 AppVisualTheme.LIQUID_GLASS -> {
-                    // Twin delicate frosted prism orbit rings & 4 subtle specular starlight motes
+                    // Single serene frosted pearl specular orbit ring + twin opposing light glints
                     drawCircle(
                         brush = Brush.sweepGradient(
-                            0.0f to Color.White.copy(alpha = 0.04f),
+                            0.0f to Color.White.copy(alpha = 0.03f),
                             0.25f to Color.White.copy(alpha = 0.16f + slowPhase * 0.05f),
                             0.55f to Color.White.copy(alpha = 0.03f),
                             0.80f to Color(0xFFD5E2F5).copy(alpha = 0.14f),
-                            1.0f to Color.White.copy(alpha = 0.04f)
+                            1.0f to Color.White.copy(alpha = 0.03f)
                         ),
                         radius = outerR,
                         center = Offset(cx, cy),
                         style = Stroke(width = 0.75.dp.toPx())
                     )
-                    val moteAngles = floatArrayOf(-42f, 32f, 140f, 218f)
+                    val moteAngles = floatArrayOf(-44f, 136f)
                     moteAngles.forEachIndexed { idx, deg ->
-                        val rad = Math.toRadians(deg + (if (idx % 2 == 0) slowPhase * 6f else -slowPhase * 6f).toDouble())
+                        val rad = Math.toRadians(deg + (if (idx == 0) slowPhase * 6f else -slowPhase * 6f).toDouble())
                         val mx = cx + (outerR * cos(rad)).toFloat()
                         val my = cy + (outerR * sin(rad)).toFloat()
                         drawCircle(
-                            color = Color.White.copy(alpha = 0.18f + slowPhase * 0.14f),
+                            color = Color.White.copy(alpha = 0.16f + slowPhase * 0.12f),
                             radius = 3.2.dp.toPx(),
                             center = Offset(mx, my)
                         )
                         drawCircle(
-                            color = Color(0xFFEAF1FC).copy(alpha = 0.78f),
-                            radius = 1.25.dp.toPx(),
+                            color = Color(0xFFEAF1FC).copy(alpha = 0.76f),
+                            radius = 1.2.dp.toPx(),
                             center = Offset(mx, my)
                         )
                     }
                 }
 
                 AppVisualTheme.NOTHING_DOT -> {
-                    // Authentic Nothing Glyph segmented outer dot arcs (left & right brackets)
-                    val arcDots = 11
-                    for (side in listOf(-1, 1)) {
-                        val baseDeg = if (side == 1) 0.0 else 180.0
-                        for (i in 0 until arcDots) {
-                            val t = i.toFloat() / (arcDots - 1).toFloat()
-                            val deg = baseDeg - 38.0 + 76.0 * t
-                            val rad = Math.toRadians(deg)
-                            val dx = cx + (outerR * cos(rad)).toFloat()
-                            val dy = cy + (outerR * sin(rad)).toFloat()
-                            val isCenterDot = i == arcDots / 2
-                            drawCircle(
-                                color = if (isCenterDot) {
-                                    palette.primary.copy(alpha = 0.65f + slowPhase * 0.35f)
-                                } else {
-                                    palette.textPrimary.copy(alpha = 0.18f)
-                                },
-                                radius = if (isCenterDot) 2.2.dp.toPx() else 1.05.dp.toPx(),
-                                center = Offset(dx, dy)
-                            )
-                        }
+                    // Authentic Nothing Phone Glyph Interface symmetrical outer light bars + 12-o'clock red LED
+                    val arcRectTopLeft = Offset(cx - outerR, cy - outerR)
+                    val arcRectSize = Size(outerR * 2f, outerR * 2f)
+                    val glyphWhite = Color.White.copy(alpha = 0.20f + slowPhase * 0.09f)
+                    val glyphHalo = Color.White.copy(alpha = 0.045f + slowPhase * 0.02f)
+
+                    // Left & Right Glyph light arc rails
+                    for (startDeg in floatArrayOf(-34f, 146f)) {
+                        drawArc(
+                            color = glyphHalo,
+                            startAngle = startDeg,
+                            sweepAngle = 68f,
+                            useCenter = false,
+                            topLeft = arcRectTopLeft,
+                            size = arcRectSize,
+                            style = Stroke(width = 4.5.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                        drawArc(
+                            color = glyphWhite,
+                            startAngle = startDeg,
+                            sweepAngle = 68f,
+                            useCenter = false,
+                            topLeft = arcRectTopLeft,
+                            size = arcRectSize,
+                            style = Stroke(width = 1.35.dp.toPx(), cap = StrokeCap.Round)
+                        )
                     }
+
+                    // Bottom delicate calibration tick
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.24f),
+                        start = Offset(cx, cy + outerR - 3.dp.toPx()),
+                        end = Offset(cx, cy + outerR + 1.dp.toPx()),
+                        strokeWidth = 1.1.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+
+                    // Surgical 12-o'clock Nothing Red hardware calibration micro-LED
+                    val topLed = Offset(cx, cy - outerR)
+                    drawCircle(
+                        color = palette.primary.copy(alpha = 0.24f + slowPhase * 0.16f),
+                        radius = 4.6.dp.toPx(),
+                        center = topLed
+                    )
+                    drawCircle(
+                        color = palette.primary.copy(alpha = 0.88f + slowPhase * 0.12f),
+                        radius = 1.85.dp.toPx(),
+                        center = topLed
+                    )
                 }
 
                 AppVisualTheme.SOLAR_AMBER -> {
                     // Precision chronograph outer bezel brackets & 4 cardinal diamond markers
                     val bracketR = outerR
-                    val bracketStroke = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
+                    val bracketStroke = Stroke(width = 0.95.dp.toPx(), cap = StrokeCap.Round)
                     val starts = floatArrayOf(-26f, 64f, 154f, 244f)
                     starts.forEach { start ->
                         drawArc(
-                            color = palette.primary.copy(alpha = 0.26f + slowPhase * 0.10f),
+                            color = palette.primary.copy(alpha = 0.24f + slowPhase * 0.09f),
                             startAngle = start,
                             sweepAngle = 52f,
                             useCenter = false,
@@ -708,7 +608,7 @@ fun ThemedHeroOrbitFrame(
                         val rad = Math.toRadians(-90.0 + i * 90.0)
                         val px = cx + (bracketR * cos(rad)).toFloat()
                         val py = cy + (bracketR * sin(rad)).toFloat()
-                        val r = 2.6.dp.toPx()
+                        val r = 2.4.dp.toPx()
                         val diamond = Path().apply {
                             moveTo(px, py - r)
                             lineTo(px + r, py)
@@ -718,7 +618,7 @@ fun ThemedHeroOrbitFrame(
                         }
                         drawPath(
                             path = diamond,
-                            color = palette.primary.copy(alpha = 0.62f + slowPhase * 0.22f)
+                            color = palette.primary.copy(alpha = 0.58f + slowPhase * 0.20f)
                         )
                     }
                 }
@@ -765,26 +665,43 @@ fun ThemedTimerRing(
                     val totalDots = 48
                     val activeDots = (totalDots * clamped).toInt()
                         .let { if (clamped > 0f && it == 0) 1 else it }
+                    val innerDialR = radius - 10.dp.toPx()
 
-                    // Inner 12-dot cardinal compass ring
-                    val innerR = radius - 11.dp.toPx()
-                    for (j in 0 until 12) {
-                        val rad = Math.toRadians(-90.0 + 30.0 * j)
-                        val ix = cx + (innerR * cos(rad)).toFloat()
-                        val iy = cy + (innerR * sin(rad)).toFloat()
-                        val isCardinal = j % 3 == 0
-                        drawCircle(
-                            color = if (isCardinal) {
-                                palette.textPrimary.copy(alpha = 0.26f)
-                            } else {
-                                palette.borderHighlight.copy(alpha = 0.34f)
-                            },
-                            radius = if (isCardinal) 1.5.dp.toPx() else 0.9.dp.toPx(),
-                            center = Offset(ix, iy)
+                    // Recessed pitch-matte hardware dial interior + fine bezel ring
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0xFF0E0E12).copy(alpha = 0.72f),
+                                Color(0xFF050507).copy(alpha = 0.85f)
+                            ),
+                            center = Offset(cx, cy),
+                            radius = innerDialR
+                        ),
+                        radius = innerDialR,
+                        center = Offset(cx, cy)
+                    )
+                    drawCircle(
+                        color = palette.border.copy(alpha = 0.90f),
+                        radius = innerDialR,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 0.8.dp.toPx())
+                    )
+
+                    // 4 razor-crisp cardinal index hairlines inside the recessed dial
+                    for (j in 0 until 4) {
+                        val rad = Math.toRadians(-90.0 + 90.0 * j)
+                        val tOuter = innerDialR - 2.dp.toPx()
+                        val tInner = innerDialR - 6.5.dp.toPx()
+                        drawLine(
+                            color = palette.textPrimary.copy(alpha = 0.28f),
+                            start = Offset(cx + (tInner * cos(rad)).toFloat(), cy + (tInner * sin(rad)).toFloat()),
+                            end = Offset(cx + (tOuter * cos(rad)).toFloat(), cy + (tOuter * sin(rad)).toFloat()),
+                            strokeWidth = 1.dp.toPx(),
+                            cap = StrokeCap.Round
                         )
                     }
 
-                    // Outer 48-LED Nothing dot-matrix ring
+                    // Outer 48-LED Precision Nothing dot-matrix ring
                     for (i in 0 until totalDots) {
                         val angleRad = Math.toRadians(-90.0 + (360.0 / totalDots) * i)
                         val dx = cx + (radius * cos(angleRad)).toFloat()
@@ -797,21 +714,22 @@ fun ThemedTimerRing(
                                 color = palette.primary.copy(
                                     alpha = if (isLeadDot) 0.34f + ambientPulse * 0.20f else 0.14f
                                 ),
-                                radius = if (isLeadDot) 7.5.dp.toPx() else 4.6.dp.toPx(),
+                                radius = if (isLeadDot) 7.dp.toPx() else 4.2.dp.toPx(),
                                 center = Offset(dx, dy)
                             )
                         }
                         drawCircle(
                             color = when {
-                                isLeadDot -> Color(0xFFFF6B73)
+                                isLeadDot -> Color(0xFFFF5A62)
                                 isActive -> palette.primary
-                                i % 4 == 0 -> palette.borderHighlight.copy(alpha = 0.85f)
-                                else -> palette.borderHighlight.copy(alpha = 0.52f)
+                                i % 12 == 0 -> palette.textPrimary.copy(alpha = 0.38f)
+                                else -> palette.borderHighlight.copy(alpha = 0.50f)
                             },
                             radius = when {
-                                isLeadDot -> (3.1f + ambientPulse * 0.5f).dp.toPx()
-                                isActive -> 2.55.dp.toPx()
-                                else -> 1.45.dp.toPx()
+                                isLeadDot -> (2.9f + ambientPulse * 0.45f).dp.toPx()
+                                isActive -> 2.35.dp.toPx()
+                                i % 12 == 0 -> 1.6.dp.toPx()
+                                else -> 1.25.dp.toPx()
                             },
                             center = Offset(dx, dy)
                         )
@@ -820,9 +738,8 @@ fun ThemedTimerRing(
 
                 AppVisualTheme.LIQUID_GLASS -> {
                     val innerLensRadius = radius - 6.dp.toPx()
-                    val sheenOffsetY = (ambientPulse - 0.5f) * innerLensRadius * 0.16f
+                    val sheenOffsetY = (ambientPulse - 0.5f) * innerLensRadius * 0.14f
 
-                    // Deep smoked-obsidian optical glass lens interior
                     drawCircle(
                         brush = Brush.verticalGradient(
                             0.0f to Color(0xFFDCE8FC).copy(alpha = 0.11f + ambientPulse * 0.03f),
@@ -833,11 +750,10 @@ fun ThemedTimerRing(
                         center = Offset(cx, cy)
                     )
 
-                    // Gently breathing inner liquid-mercury crescent sheen
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.075f),
+                                Color.White.copy(alpha = 0.07f),
                                 Color.Transparent
                             ),
                             center = Offset(cx - innerLensRadius * 0.25f, cy - innerLensRadius * 0.38f + sheenOffsetY),
@@ -847,7 +763,6 @@ fun ThemedTimerRing(
                         center = Offset(cx, cy)
                     )
 
-                    // Whisper-thin frosted concentric inner bezel hairline
                     drawCircle(
                         brush = Brush.verticalGradient(
                             0.0f to Color.White.copy(alpha = 0.22f),
@@ -859,7 +774,6 @@ fun ThemedTimerRing(
                         style = Stroke(width = 0.75.dp.toPx())
                     )
 
-                    // Outer dark smoked track
                     val strokeW = 3.6.dp.toPx()
                     drawCircle(
                         color = Color(0xFFC5D2E8).copy(alpha = 0.11f),
@@ -868,7 +782,6 @@ fun ThemedTimerRing(
                         style = Stroke(width = strokeW)
                     )
 
-                    // Sleek titanium-silver mercury progress arc + pulsing glass droplet
                     if (clamped > 0f) {
                         drawArc(
                             brush = Brush.sweepGradient(
@@ -904,7 +817,6 @@ fun ThemedTimerRing(
                 AppVisualTheme.SOLAR_AMBER -> {
                     val innerBezelR = radius - 9.dp.toPx()
 
-                    // Subtle recessed instrument dial face
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
@@ -918,7 +830,6 @@ fun ThemedTimerRing(
                         center = Offset(cx, cy)
                     )
 
-                    // Fine inner chronograph bezel hairline
                     drawCircle(
                         color = palette.primary.copy(alpha = 0.16f),
                         radius = innerBezelR,
@@ -926,7 +837,6 @@ fun ThemedTimerRing(
                         style = Stroke(width = 0.8.dp.toPx())
                     )
 
-                    // 60 precision graduated ticks with bold 5-minute baton indices
                     val ticks = 60
                     val activeTicks = (ticks * clamped).toInt()
                     for (i in 0 until ticks) {
@@ -961,7 +871,6 @@ fun ThemedTimerRing(
                         )
                     }
 
-                    // Molten-amber precision sweep arc along inner bezel + glowing tip
                     if (clamped > 0f) {
                         drawArc(
                             brush = Brush.sweepGradient(
@@ -998,10 +907,7 @@ fun ThemedTimerRing(
 }
 
 /**
- * Multi-step / quiz progress indicator styled uniquely per theme:
- * - **Liquid Glass**: Sleek frosted specular capsules.
- * - **Nothing Dot**: Glowing Nothing Red LED dot matrix row.
- * - **Solar Amber**: Precision machined amber chronograph bars.
+ * Multi-step / quiz progress indicator styled uniquely per theme.
  */
 @Composable
 fun ThemedProgressSegments(
@@ -1034,13 +940,13 @@ fun ThemedProgressSegments(
                         drawCircle(
                             color = when {
                                 isDone -> palette.primary
-                                isCurrent -> Color(0xFFFF6B73)
+                                isCurrent -> Color(0xFFFF5A62)
                                 else -> palette.borderHighlight.copy(alpha = 0.65f)
                             },
                             radius = when {
-                                isDone -> 2.9.dp.toPx()
-                                isCurrent -> 3.2.dp.toPx()
-                                else -> 1.8.dp.toPx()
+                                isDone -> 2.8.dp.toPx()
+                                isCurrent -> 3.1.dp.toPx()
+                                else -> 1.7.dp.toPx()
                             },
                             center = c
                         )
@@ -1100,8 +1006,8 @@ fun ThemedProgressSegments(
 }
 
 /**
- * Rich miniature sculpted theme artwork for Settings & First-Install Setup theme pickers.
- * Renders each theme's real visual identity (backdrop + focal ring + micro-details).
+ * Miniature sculpted theme artwork for Settings & First-Install Setup theme pickers.
+ * Faithfully previews each theme's unified atmosphere, line work, ring, and hardware card craft.
  */
 @Composable
 fun ThemeMiniArtPreview(
@@ -1122,20 +1028,32 @@ fun ThemeMiniArtPreview(
 
         when (theme) {
             AppVisualTheme.LIQUID_GLASS -> {
-                // Soft smoked caustic glow
+                // Soft smoked optical glow
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0x36869BB8), Color.Transparent),
+                        colors = listOf(Color(0x368BA2C2), Color.Transparent),
                         center = Offset(w * 0.26f, h * 0.34f),
                         radius = maxOf(w, h) * 0.65f
                     ),
                     radius = maxOf(w, h) * 0.65f,
                     center = Offset(w * 0.26f, h * 0.34f)
                 )
+                // Whisper mist horizon curve at bottom
+                val mistPath = Path().apply {
+                    moveTo(4.dp.toPx(), h * 0.84f)
+                    cubicTo(w * 0.32f, h * 0.78f, w * 0.68f, h * 0.88f, w - 4.dp.toPx(), h * 0.82f)
+                }
+                drawPath(
+                    path = mistPath,
+                    brush = Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent)
+                    ),
+                    style = Stroke(width = 0.8.dp.toPx(), cap = StrokeCap.Round)
+                )
                 // Mini frosted glass lens orb on left
                 val cx = w * 0.26f
-                val cy = h * 0.5f
-                val r = minOf(w, h) * 0.28f
+                val cy = h * 0.48f
+                val r = minOf(w, h) * 0.27f
                 drawCircle(
                     brush = Brush.verticalGradient(
                         listOf(Color.White.copy(alpha = 0.16f), Color(0xFF0A0D14))
@@ -1152,14 +1070,14 @@ fun ThemeMiniArtPreview(
                     size = Size(r * 2f, r * 2f),
                     style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
                 )
-                // Mini floating frosted glass card on right
+                // Mini frosted glass card on right
                 val cardX = w * 0.48f
                 val cardW = w * 0.44f
-                val cardH = h * 0.54f
-                val cardY = (h - cardH) / 2f
+                val cardH = h * 0.50f
+                val cardY = (h - cardH) * 0.46f
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.12f), Color(0xCC0D1119))
+                        listOf(Color.White.copy(alpha = 0.11f), Color(0xCC0D1119))
                     ),
                     topLeft = Offset(cardX, cardY),
                     size = Size(cardW, cardH),
@@ -1167,48 +1085,60 @@ fun ThemeMiniArtPreview(
                 )
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.28f), Color.Transparent)
+                        listOf(Color.White.copy(alpha = 0.26f), Color.Transparent)
                     ),
                     topLeft = Offset(cardX, cardY),
                     size = Size(cardW, cardH),
                     cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
                     style = Stroke(width = 0.8.dp.toPx())
                 )
-                // Two sleek titanium line bars inside mini card
                 drawRoundRect(
                     color = Color(0xFFD5DFEE).copy(alpha = 0.72f),
                     topLeft = Offset(cardX + 8.dp.toPx(), cardY + cardH * 0.34f),
-                    size = Size(cardW * 0.56f, 3.dp.toPx()),
+                    size = Size(cardW * 0.56f, 2.8.dp.toPx()),
                     cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                 )
                 drawRoundRect(
                     color = Color(0xFF8C9BB4).copy(alpha = 0.38f),
                     topLeft = Offset(cardX + 8.dp.toPx(), cardY + cardH * 0.62f),
-                    size = Size(cardW * 0.36f, 2.5.dp.toPx()),
+                    size = Size(cardW * 0.36f, 2.2.dp.toPx()),
                     cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                 )
             }
 
             AppVisualTheme.NOTHING_DOT -> {
-                // Background dot-matrix grid
-                val step = 8.dp.toPx()
-                var gx = step
-                while (gx < w - step * 0.5f) {
-                    var gy = step
-                    while (gy < h - step * 0.5f) {
-                        drawCircle(
-                            color = Color.White.copy(alpha = 0.08f),
-                            radius = 0.75.dp.toPx(),
-                            center = Offset(gx, gy)
-                        )
-                        gy += step
-                    }
-                    gx += step
-                }
-                // Mini Nothing Red LED dot dial on left
-                val cx = w * 0.26f
-                val cy = h * 0.5f
-                val r = minOf(w, h) * 0.28f
+                // Subtle overhead white Glyph sheen on pure OLED black
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.08f), Color.Transparent),
+                        center = Offset(w * 0.5f, 0f),
+                        radius = maxOf(w, h) * 0.68f
+                    ),
+                    radius = maxOf(w, h) * 0.68f,
+                    center = Offset(w * 0.5f, 0f)
+                )
+                // Clean Glyph outer side rails
+                val railXInset = 5.dp.toPx()
+                val railTop = h * 0.24f
+                val railBottom = h * 0.76f
+                drawLine(
+                    color = Color.White.copy(alpha = 0.22f),
+                    start = Offset(railXInset, railTop),
+                    end = Offset(railXInset, railBottom),
+                    strokeWidth = 0.9.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                drawLine(
+                    color = Color.White.copy(alpha = 0.22f),
+                    start = Offset(w - railXInset, railTop),
+                    end = Offset(w - railXInset, railBottom),
+                    strokeWidth = 0.9.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+                // Mini Precision 16-LED Nothing Red ring on left
+                val cx = w * 0.28f
+                val cy = h * 0.50f
+                val r = minOf(w, h) * 0.27f
                 val dots = 16
                 for (i in 0 until dots) {
                     val rad = Math.toRadians(-90.0 + (360.0 / dots) * i)
@@ -1216,84 +1146,88 @@ fun ThemeMiniArtPreview(
                     val py = cy + (r * sin(rad)).toFloat()
                     val active = i < 11
                     drawCircle(
-                        color = if (active) previewPalette.primary else Color(0xFF3A3A48),
-                        radius = if (active) 1.7.dp.toPx() else 1.dp.toPx(),
+                        color = if (active) previewPalette.primary else Color(0xFF343440),
+                        radius = if (active) 1.55.dp.toPx() else 0.95.dp.toPx(),
                         center = Offset(px, py)
                     )
                 }
-                // Mini hardware card with red LED dot
-                val cardX = w * 0.48f
-                val cardW = w * 0.44f
-                val cardH = h * 0.54f
+                // Matte industrial hardware module on right with single surgical red LED
+                val cardX = w * 0.49f
+                val cardW = w * 0.41f
+                val cardH = h * 0.52f
                 val cardY = (h - cardH) / 2f
                 drawRoundRect(
                     color = previewPalette.surfaceElevated,
                     topLeft = Offset(cardX, cardY),
                     size = Size(cardW, cardH),
-                    cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
+                    cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx())
                 )
                 drawRoundRect(
                     color = previewPalette.borderHighlight,
                     topLeft = Offset(cardX, cardY),
                     size = Size(cardW, cardH),
-                    cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
+                    cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
                     style = Stroke(width = 0.8.dp.toPx())
                 )
-                // Red LED dot in top-right of mini card
-                drawCircle(
-                    color = previewPalette.primary.copy(alpha = 0.30f),
-                    radius = 4.dp.toPx(),
-                    center = Offset(cardX + cardW - 7.dp.toPx(), cardY + 7.dp.toPx())
-                )
-                drawCircle(
-                    color = previewPalette.primary,
-                    radius = 1.7.dp.toPx(),
-                    center = Offset(cardX + cardW - 7.dp.toPx(), cardY + 7.dp.toPx())
-                )
-                // Dotted progress row inside mini card
-                for (d in 0 until 6) {
+                val ledCenter = Offset(cardX + cardW - 6.dp.toPx(), cardY + 6.dp.toPx())
+                drawCircle(color = previewPalette.primary.copy(alpha = 0.28f), radius = 3.5.dp.toPx(), center = ledCenter)
+                drawCircle(color = previewPalette.primary, radius = 1.4.dp.toPx(), center = ledCenter)
+
+                for (d in 0 until 5) {
                     drawCircle(
-                        color = if (d < 4) Color.White.copy(alpha = 0.85f) else Color(0xFF3E3E4E),
-                        radius = 1.4.dp.toPx(),
-                        center = Offset(cardX + 9.dp.toPx() + d * 6.5.dp.toPx(), cardY + cardH * 0.62f)
+                        color = if (d < 3) Color.White.copy(alpha = 0.86f) else Color(0xFF3A3A46),
+                        radius = 1.25.dp.toPx(),
+                        center = Offset(cardX + 8.dp.toPx() + d * 6.dp.toPx(), cardY + cardH * 0.64f)
                     )
                 }
             }
 
             AppVisualTheme.SOLAR_AMBER -> {
-                // Warm solar radiance
+                // Warm dusk solar glow
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(previewPalette.primary.copy(alpha = 0.22f), Color.Transparent),
-                        center = Offset(w * 0.26f, h * 0.5f),
-                        radius = maxOf(w, h) * 0.55f
+                        colors = listOf(previewPalette.primary.copy(alpha = 0.24f), Color.Transparent),
+                        center = Offset(w * 0.28f, h * 0.46f),
+                        radius = maxOf(w, h) * 0.58f
                     ),
-                    radius = maxOf(w, h) * 0.55f,
-                    center = Offset(w * 0.26f, h * 0.5f)
+                    radius = maxOf(w, h) * 0.58f,
+                    center = Offset(w * 0.28f, h * 0.46f)
+                )
+                // Single warm dusk horizon line
+                val duskPath = Path().apply {
+                    moveTo(4.dp.toPx(), h * 0.84f)
+                    cubicTo(w * 0.34f, h * 0.77f, w * 0.68f, h * 0.87f, w - 4.dp.toPx(), h * 0.81f)
+                }
+                drawPath(
+                    path = duskPath,
+                    brush = Brush.horizontalGradient(
+                        listOf(Color.Transparent, previewPalette.primary.copy(alpha = 0.38f), Color.Transparent)
+                    ),
+                    style = Stroke(width = 0.85.dp.toPx(), cap = StrokeCap.Round)
                 )
                 // Mini chronograph tick dial
                 val cx = w * 0.26f
-                val cy = h * 0.5f
-                val r = minOf(w, h) * 0.28f
+                val cy = h * 0.48f
+                val r = minOf(w, h) * 0.27f
                 val ticks = 24
                 for (i in 0 until ticks) {
                     val rad = Math.toRadians(-90.0 + (360.0 / ticks) * i)
                     val isMajor = i % 6 == 0
-                    val inner = r - if (isMajor) 3.2.dp.toPx() else 1.5.dp.toPx()
-                    val outer = r + if (isMajor) 2.2.dp.toPx() else 1.dp.toPx()
+                    val inner = r - if (isMajor) 3.dp.toPx() else 1.4.dp.toPx()
+                    val outer = r + if (isMajor) 2.dp.toPx() else 0.9.dp.toPx()
                     drawLine(
                         color = if (i < 16) previewPalette.primary else previewPalette.borderHighlight,
                         start = Offset(cx + (inner * cos(rad)).toFloat(), cy + (inner * sin(rad)).toFloat()),
                         end = Offset(cx + (outer * cos(rad)).toFloat(), cy + (outer * sin(rad)).toFloat()),
-                        strokeWidth = if (isMajor) 1.5.dp.toPx() else 0.8.dp.toPx(),
+                        strokeWidth = if (isMajor) 1.4.dp.toPx() else 0.8.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                 }
-                // Mini machined instrument panel with corner brackets
+                // Mini machined instrument panel
                 val cardX = w * 0.48f
                 val cardW = w * 0.44f
-                val cardH = h * 0.54f
-                val cardY = (h - cardH) / 2f
+                val cardH = h * 0.50f
+                val cardY = (h - cardH) * 0.46f
                 drawRoundRect(
                     color = previewPalette.surfaceElevated,
                     topLeft = Offset(cardX, cardY),
@@ -1307,20 +1241,10 @@ fun ThemeMiniArtPreview(
                     cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
                     style = Stroke(width = 0.8.dp.toPx())
                 )
-                // Tiny corner registration ticks
-                val b = 4.dp.toPx()
-                val ins = 4.dp.toPx()
-                val bc = previewPalette.primary.copy(alpha = 0.72f)
-                drawLine(bc, Offset(cardX + ins, cardY + ins), Offset(cardX + ins + b, cardY + ins), 1.dp.toPx())
-                drawLine(bc, Offset(cardX + ins, cardY + ins), Offset(cardX + ins, cardY + ins + b), 1.dp.toPx())
-                drawLine(bc, Offset(cardX + cardW - ins - b, cardY + cardH - ins), Offset(cardX + cardW - ins, cardY + cardH - ins), 1.dp.toPx())
-                drawLine(bc, Offset(cardX + cardW - ins, cardY + cardH - ins - b), Offset(cardX + cardW - ins, cardY + cardH - ins), 1.dp.toPx())
-
-                // Golden telemetry bar inside mini card
                 drawRoundRect(
                     color = previewPalette.primary.copy(alpha = 0.88f),
                     topLeft = Offset(cardX + 9.dp.toPx(), cardY + cardH * 0.48f),
-                    size = Size(cardW * 0.58f, 3.dp.toPx()),
+                    size = Size(cardW * 0.58f, 2.8.dp.toPx()),
                     cornerRadius = CornerRadius(1.5.dp.toPx(), 1.5.dp.toPx())
                 )
             }
@@ -1328,7 +1252,7 @@ fun ThemeMiniArtPreview(
 
         // Crisp outer framing stroke
         drawRoundRect(
-            color = if (isSelected) previewPalette.primary.copy(alpha = 0.72f) else previewPalette.borderHighlight.copy(alpha = 0.45f),
+            color = if (isSelected) previewPalette.primary.copy(alpha = 0.74f) else previewPalette.borderHighlight.copy(alpha = 0.45f),
             cornerRadius = corner,
             style = Stroke(width = if (isSelected) 1.4.dp.toPx() else 0.8.dp.toPx())
         )
