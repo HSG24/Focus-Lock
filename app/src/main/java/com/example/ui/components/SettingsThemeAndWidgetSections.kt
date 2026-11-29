@@ -1,16 +1,17 @@
 package com.example.ui.components
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,7 +19,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,21 +30,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.AddToHomeScreen
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.NotificationsOff
-import androidx.compose.material.icons.outlined.PhoneInTalk
-import androidx.compose.material.icons.outlined.PowerSettingsNew
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Visibility
-import androidx.compose.material.icons.outlined.Widgets
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,14 +51,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,11 +69,21 @@ import com.example.data.WidgetCornerStyle
 import com.example.data.WidgetStudioRepository
 import com.example.data.WidgetSurfaceStyle
 import com.example.ui.theme.AppVisualTheme
-import com.example.ui.theme.DotGothic16
 import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
-import java.util.Locale
+import com.example.widget.NothingClockWidgetReceiver
+import com.example.widget.NothingFocusWidgetReceiver
+import com.example.widget.NothingGoalBarWidgetReceiver
+import com.example.widget.NothingHeatmapWidgetReceiver
+import com.example.widget.NothingScheduleWidgetReceiver
+import com.example.widget.NothingStreakRankWidgetReceiver
+import kotlinx.coroutines.delay
+
+enum class SettingsButtonStyle {
+    PRIMARY,
+    SECONDARY
+}
 
 @Composable
 fun ThemedSettingsSectionCard(
@@ -85,13 +92,13 @@ fun ThemedSettingsSectionCard(
     content: @Composable () -> Unit
 ) {
     val palette = LocalFocusTheme.current
-    val cardShape = remember { RoundedCornerShape(28.dp) }
+    val cardShape = remember { RoundedCornerShape(26.dp) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ThemedSectionHeader(
             title = title,
             palette = palette,
             trailing = trailingAction,
-            modifier = Modifier.padding(horizontal = 10.dp)
+            modifier = Modifier.padding(horizontal = 8.dp)
         )
         Column(
             modifier = Modifier
@@ -102,6 +109,287 @@ fun ThemedSettingsSectionCard(
                 )
         ) {
             content()
+        }
+    }
+}
+
+/**
+ * Unified industrial-grade pill button used across every action in Settings for total visual consistency.
+ */
+@Composable
+fun SettingsActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    style: SettingsButtonStyle = SettingsButtonStyle.SECONDARY,
+    enabled: Boolean = true,
+    isLoading: Boolean = false,
+    testTag: String? = null
+) {
+    val palette = LocalFocusTheme.current
+    val haptics = rememberFocusHaptics()
+    val shape = remember { RoundedCornerShape(50) }
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberSpringPressScale(interaction, pressedScale = 0.965f)
+
+    val containerColor = when (style) {
+        SettingsButtonStyle.PRIMARY -> palette.primary
+        SettingsButtonStyle.SECONDARY -> palette.surfaceElevated.copy(alpha = 0.92f)
+    }
+    val contentColor = when (style) {
+        SettingsButtonStyle.PRIMARY -> palette.onPrimary
+        SettingsButtonStyle.SECONDARY -> palette.textPrimary
+    }
+    val iconTint = when (style) {
+        SettingsButtonStyle.PRIMARY -> palette.onPrimary
+        SettingsButtonStyle.SECONDARY -> palette.primary
+    }
+    val borderColor = when (style) {
+        SettingsButtonStyle.PRIMARY -> Color.Transparent
+        SettingsButtonStyle.SECONDARY -> palette.borderHighlight.copy(alpha = 0.65f)
+    }
+
+    val appliedModifier = modifier
+        .fillMaxWidth()
+        .height(48.dp)
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+            alpha = if (enabled) 1f else 0.55f
+        }
+        .clip(shape)
+        .background(containerColor, shape)
+        .then(
+            if (borderColor != Color.Transparent) {
+                Modifier.border(0.85.dp, borderColor, shape)
+            } else {
+                Modifier
+            }
+        )
+        .clickable(
+            enabled = enabled && !isLoading,
+            interactionSource = interaction,
+            indication = null
+        ) {
+            haptics.tap()
+            onClick()
+        }
+        .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+
+    Row(
+        modifier = appliedModifier.padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(16.dp),
+                strokeWidth = 2.dp,
+                color = iconTint
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        } else if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(17.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Clean, minimal Settings navigation row with uniform icon badge, title, concise subtitle,
+ * optional status badge pill, and trailing chevron.
+ */
+@Composable
+fun SettingsNavRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    badgeText: String? = null,
+    badgeColor: Color? = null,
+    testTag: String? = null
+) {
+    val palette = LocalFocusTheme.current
+    val haptics = rememberFocusHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    val isPressed by interaction.collectIsPressedAsState()
+    val rowBg by animateColorAsState(
+        targetValue = if (isPressed) palette.surfaceElevated.copy(alpha = 0.55f) else Color.Transparent,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+        label = "settings_nav_row_bg"
+    )
+    val badgeTint = badgeColor ?: palette.primary
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(rowBg)
+            .clickable(
+                interactionSource = interaction,
+                indication = null
+            ) {
+                haptics.tap()
+                onClick()
+            }
+            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(palette.surfaceElevated),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.primary,
+                modifier = Modifier.size(18.dp)
+            )
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontSize = 14.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                fontSize = 12.sp,
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+
+        if (badgeText != null) {
+            Text(
+                text = badgeText,
+                fontFamily = JetBrainsMono,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = badgeTint,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(badgeTint.copy(alpha = 0.13f))
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
+            )
+        }
+
+        Icon(
+            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+            contentDescription = "Open $title",
+            tint = palette.textSecondary.copy(alpha = 0.7f),
+            modifier = Modifier.size(19.dp)
+        )
+    }
+}
+
+/**
+ * Shared sub-page header with circular back button and display title.
+ */
+@Composable
+fun SettingsSubPageHeader(
+    title: String,
+    subtitle: String? = null,
+    onBack: () -> Unit,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    val palette = LocalFocusTheme.current
+    val haptics = rememberFocusHaptics()
+    val backInteraction = remember { MutableInteractionSource() }
+    val backScale = rememberSpringPressScale(backInteraction, pressedScale = 0.9f)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .graphicsLayer {
+                    scaleX = backScale
+                    scaleY = backScale
+                }
+                .clip(CircleShape)
+                .background(palette.surfaceElevated.copy(alpha = 0.9f))
+                .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.6f), CircleShape)
+                .clickable(
+                    interactionSource = backInteraction,
+                    indication = null
+                ) {
+                    haptics.tap()
+                    onBack()
+                }
+                .testTag("settings_subpage_back_button"),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                contentDescription = "Back to Settings",
+                tint = palette.textPrimary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontFamily = palette.displayFont,
+                fontSize = 20.sp,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 12.sp,
+                    color = palette.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        if (trailing != null) {
+            trailing()
         }
     }
 }
@@ -160,151 +448,157 @@ fun ThemedSettingsSwitchRow(
 }
 
 /**
- * Bespoke 3-theme visual gallery selector showcasing Liquid Glass, Nothing Dot, and Solar Amber
- * with live miniature canvas previews of each theme's unique aesthetic language.
+ * Clean 3-column visual theme picker for Dot, Glass, and Solar Amber.
  */
 @Composable
-fun AppearanceAndThemesSection(
+fun CompactThemeStrip(
     selectedTheme: AppVisualTheme,
-    onSelectTheme: (AppVisualTheme) -> Unit
+    onSelectTheme: (AppVisualTheme) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val palette = LocalFocusTheme.current
     val haptics = rememberFocusHaptics()
-    val tileShape = remember { RoundedCornerShape(22.dp) }
+    val cardShape = remember { RoundedCornerShape(18.dp) }
 
-    ThemedSettingsSectionCard(title = "THEME") {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            AppVisualTheme.entries.forEach { themeOption ->
-                val preview = remember(themeOption) { FocusThemePalette.from(themeOption) }
-                val isSelected = selectedTheme == themeOption
-                val interaction = remember { MutableInteractionSource() }
-                val isTilePressed by interaction.collectIsPressedAsState()
-                val scale = rememberSpringPressScale(interaction, pressedScale = 0.97f)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        AppVisualTheme.entries.forEach { themeOption ->
+            val preview = remember(themeOption) { FocusThemePalette.from(themeOption) }
+            val isSelected = selectedTheme == themeOption
+            val interaction = remember { MutableInteractionSource() }
+            val scale = rememberSpringPressScale(interaction, pressedScale = 0.95f)
+            val borderColor by animateColorAsState(
+                targetValue = if (isSelected) preview.primary else palette.borderHighlight.copy(alpha = 0.45f),
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                label = "theme_tile_border_${themeOption.id}"
+            )
+            val tileBg by animateColorAsState(
+                targetValue = if (isSelected) {
+                    preview.primary.copy(alpha = 0.10f)
+                } else {
+                    palette.surfaceElevated.copy(alpha = 0.52f)
+                },
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                label = "theme_tile_bg_${themeOption.id}"
+            )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .graphicsLayer {
-                            scaleX = scale
-                            scaleY = scale
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .clip(cardShape)
+                    .background(tileBg, cardShape)
+                    .border(
+                        width = if (isSelected) 1.4.dp else 0.8.dp,
+                        color = borderColor,
+                        shape = cardShape
+                    )
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null
+                    ) {
+                        if (!isSelected) {
+                            haptics.segment()
+                            onSelectTheme(themeOption)
                         }
-                        .focusGlassPanel(
-                            shape = tileShape,
-                            palette = palette,
-                            elevated = isSelected,
-                            isPressed = isTilePressed,
-                            highlightAccent = if (isSelected) preview.primary else null,
-                            showOrnaments = false
-                        )
-                        .clickable(
-                            interactionSource = interaction,
-                            indication = null
-                        ) {
-                            if (!isSelected) {
-                                haptics.segment()
-                                onSelectTheme(themeOption)
-                            }
-                        }
-                        .padding(10.dp)
-                        .testTag("theme_option_${themeOption.id}")
-                ) {
+                    }
+                    .padding(8.dp)
+                    .testTag("theme_option_${themeOption.id}")
+            ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
                     ThemeMiniArtPreview(
                         theme = themeOption,
                         isSelected = isSelected,
                         modifier = Modifier
-                            .width(96.dp)
-                            .height(58.dp)
+                            .fillMaxWidth()
+                            .height(54.dp)
                     )
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    if (isSelected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(4.dp)
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .background(preview.primary),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = themeOption.displayName,
-                                fontFamily = preview.displayFont,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = themeOption.badgeTag,
-                                fontFamily = JetBrainsMono,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.8.sp,
-                                color = preview.primary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(preview.primary.copy(alpha = 0.14f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                        Text(
-                            text = themeOption.subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontSize = 11.5.sp,
-                            color = palette.textSecondary,
-                            maxLines = 2,
-                            lineHeight = 15.sp,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isSelected) preview.primary else palette.surfaceElevated
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isSelected) {
                             Icon(
                                 imageVector = Icons.Outlined.Check,
                                 contentDescription = "Selected ${themeOption.displayName}",
                                 tint = preview.onPrimary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(preview.primary.copy(alpha = 0.65f))
+                                modifier = Modifier.size(11.dp)
                             )
                         }
                     }
                 }
+
+                Text(
+                    text = themeOption.displayName,
+                    fontFamily = preview.displayFont,
+                    fontSize = 12.5.sp,
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isSelected) palette.textPrimary else palette.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
     }
 }
 
+private fun receiverClassForWidget(kind: NothingWidgetKind): Class<*> = when (kind) {
+    NothingWidgetKind.GOAL_RING -> NothingFocusWidgetReceiver::class.java
+    NothingWidgetKind.DOT_CLOCK -> NothingClockWidgetReceiver::class.java
+    NothingWidgetKind.HEATMAP_MATRIX -> NothingHeatmapWidgetReceiver::class.java
+    NothingWidgetKind.NEXT_SCHEDULE -> NothingScheduleWidgetReceiver::class.java
+    NothingWidgetKind.GOAL_BAR -> NothingGoalBarWidgetReceiver::class.java
+    NothingWidgetKind.STREAK_RANK -> NothingStreakRankWidgetReceiver::class.java
+}
+
+private enum class WidgetPinFeedback {
+    NONE,
+    REQUESTED,
+    UNSUPPORTED
+}
+
+private fun requestPinWidgetToHomeScreen(context: Context, kind: NothingWidgetKind): WidgetPinFeedback {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+        return WidgetPinFeedback.UNSUPPORTED
+    }
+    return runCatching {
+        val manager = AppWidgetManager.getInstance(context)
+        if (!manager.isRequestPinAppWidgetSupported) {
+            WidgetPinFeedback.UNSUPPORTED
+        } else {
+            val provider = ComponentName(context, receiverClassForWidget(kind))
+            val launched = manager.requestPinAppWidget(provider, null, null)
+            if (launched) WidgetPinFeedback.REQUESTED else WidgetPinFeedback.UNSUPPORTED
+        }
+    }.getOrDefault(WidgetPinFeedback.UNSUPPORTED)
+}
+
 /**
- * Collapsible 6-widget Nothing Home Widget Studio with live previews and per-widget theming.
+ * Clean, minimal Widget Studio sub-page:
+ * - Pick any of the 6 home screen widgets
+ * - Preview it live
+ * - Direct "Add to Home Screen" button for each widget
+ * - Only 3 clean controls: Theme, Style, and Curve (no show/hide clutter)
  */
 @Composable
-fun HomeScreenWidgetSection(
+fun WidgetStudioSubPage(
     settingsState: FocusSettingsState,
     xpState: FocusXpState,
-    onToggleDottedRing: (Boolean) -> Unit,
-    onToggleStudyHours: (Boolean) -> Unit,
-    onToggleGoalPercent: (Boolean) -> Unit,
-    onToggleStreakBadge: (Boolean) -> Unit,
-    onToggleRankXpTag: (Boolean) -> Unit
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val palette = LocalFocusTheme.current
@@ -312,673 +606,266 @@ fun HomeScreenWidgetSection(
     val studioState by WidgetStudioRepository.observe(context).collectAsStateWithLifecycle()
     val scheduleState by FocusScheduleRepository.observe(context).collectAsStateWithLifecycle()
 
-    var expanded by remember { mutableStateOf(false) }
     var selectedKind by remember { mutableStateOf(NothingWidgetKind.GOAL_RING) }
+    var pinFeedback by remember { mutableStateOf(WidgetPinFeedback.NONE) }
     val activeConfig = studioState.configFor(selectedKind)
 
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
-        label = "widget_chevron_rotation"
-    )
+    LaunchedEffect(pinFeedback, selectedKind) {
+        if (pinFeedback != WidgetPinFeedback.NONE) {
+            delay(3600L)
+            pinFeedback = WidgetPinFeedback.NONE
+        }
+    }
 
-    ThemedSettingsSectionCard(title = "HOME WIDGETS (6)") {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
+    ) {
+        // Horizontal selector pills for all 6 widgets
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            NothingWidgetKind.entries.forEach { kind ->
+                val isSelected = kind == selectedKind
+                val chipInteraction = remember { MutableInteractionSource() }
+                val chipScale = rememberSpringPressScale(chipInteraction, pressedScale = 0.94f)
+                val chipBg by animateColorAsState(
+                    targetValue = when {
+                        isSelected && palette.isLiquidGlass -> Color(0xFF262E3E)
+                        isSelected -> palette.primary
+                        else -> palette.surfaceElevated.copy(alpha = 0.85f)
+                    },
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                    label = "widget_kind_bg_${kind.id}"
+                )
+                val chipFg by animateColorAsState(
+                    targetValue = when {
+                        isSelected && palette.isLiquidGlass -> palette.textPrimary
+                        isSelected -> palette.onPrimary
+                        else -> palette.textSecondary
+                    },
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                    label = "widget_kind_fg_${kind.id}"
+                )
+                Row(
+                    modifier = Modifier
+                        .height(40.dp)
+                        .graphicsLayer {
+                            scaleX = chipScale
+                            scaleY = chipScale
+                        }
+                        .clip(RoundedCornerShape(50))
+                        .background(chipBg)
+                        .border(
+                            width = 0.8.dp,
+                            color = if (isSelected) Color.Transparent else palette.borderHighlight.copy(alpha = 0.5f),
+                            shape = RoundedCornerShape(50)
+                        )
+                        .clickable(
+                            interactionSource = chipInteraction,
+                            indication = null
+                        ) {
+                            haptics.segment()
+                            selectedKind = kind
+                            pinFeedback = WidgetPinFeedback.NONE
+                        }
+                        .padding(horizontal = 14.dp)
+                        .testTag("widget_kind_chip_${kind.id}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = kind.shortTitle,
+                        fontSize = 12.5.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = chipFg
+                    )
+                    Text(
+                        text = kind.sizeBadge,
+                        fontFamily = JetBrainsMono,
+                        fontSize = 9.5.sp,
+                        color = chipFg.copy(alpha = 0.72f)
+                    )
+                }
+            }
+        }
+
+        // Live preview card + Direct Add to Home Screen button
+        ThemedSettingsSectionCard(
+            title = "${selectedKind.title.uppercase()} · ${selectedKind.sizeBadge}"
+        ) {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable {
-                        haptics.tap()
-                        expanded = !expanded
-                    }
-                    .padding(horizontal = 16.dp, vertical = 14.dp)
-                    .testTag("widget_studio_toggle"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(palette.surfaceElevated),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Widgets,
-                            contentDescription = null,
-                            tint = palette.primary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "Nothing Widget Studio",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = palette.textPrimary
-                        )
-                        Text(
-                            text = if (expanded) {
-                                "Per-widget App Theme or Nothing Mono styling"
-                            } else {
-                                "6 Nothing-inspired widgets · live previews & options"
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontSize = 12.sp,
-                            color = palette.textSecondary
-                        )
-                    }
-                }
-                Icon(
-                    imageVector = Icons.Outlined.ExpandMore,
-                    contentDescription = if (expanded) "Collapse" else "Expand",
-                    tint = palette.textSecondary,
-                    modifier = Modifier
-                        .size(20.dp)
-                        .graphicsLayer { rotationZ = chevronRotation }
-                )
-            }
-
-            AnimatedVisibility(
-                visible = expanded,
-                enter = fadeIn() + expandVertically(),
-                exit = fadeOut() + shrinkVertically()
-            ) {
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(palette.background.copy(alpha = 0.78f))
+                        .border(
+                            width = 0.8.dp,
+                            color = palette.borderHighlight.copy(alpha = 0.4f),
+                            shape = RoundedCornerShape(24.dp)
+                        )
+                        .padding(vertical = 22.dp, horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    ThemedDivider(palette = palette)
+                    NothingWidgetStudioLivePreview(
+                        kind = selectedKind,
+                        config = activeConfig,
+                        settingsState = settingsState,
+                        xpState = xpState,
+                        schedules = scheduleState.schedules
+                    )
+                }
 
-                    // Horizontal widget selector pills
+                SettingsActionButton(
+                    text = "Add ${selectedKind.shortTitle} to Home Screen",
+                    icon = Icons.Outlined.AddToHomeScreen,
+                    style = SettingsButtonStyle.PRIMARY,
+                    onClick = {
+                        pinFeedback = requestPinWidgetToHomeScreen(context, selectedKind)
+                    },
+                    testTag = "pin_widget_button"
+                )
+
+                AnimatedVisibility(
+                    visible = pinFeedback != WidgetPinFeedback.NONE,
+                    enter = fadeIn(),
+                    exit = fadeOut()
+                ) {
+                    val isOk = pinFeedback == WidgetPinFeedback.REQUESTED
+                    val tint = if (isOk) palette.success else palette.textSecondary
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(tint.copy(alpha = 0.12f))
+                            .padding(horizontal = 12.dp, vertical = 9.dp)
+                            .testTag("pin_widget_feedback"),
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        NothingWidgetKind.entries.forEach { kind ->
-                            val isSelected = kind == selectedKind
-                            val chipBg by animateColorAsState(
-                                targetValue = when {
-                                    isSelected && palette.isLiquidGlass -> Color(0xFF262E3E)
-                                    isSelected -> palette.primary
-                                    else -> palette.surfaceElevated
-                                },
-                                label = "widget_kind_bg_${kind.id}"
-                            )
-                            val chipFg by animateColorAsState(
-                                targetValue = when {
-                                    isSelected && palette.isLiquidGlass -> palette.textPrimary
-                                    isSelected -> palette.onPrimary
-                                    else -> palette.textSecondary
-                                },
-                                label = "widget_kind_fg_${kind.id}"
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(chipBg)
-                                    .clickable {
-                                        haptics.segment()
-                                        selectedKind = kind
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 7.dp)
-                                    .testTag("widget_kind_chip_${kind.id}"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Text(
-                                    text = kind.shortTitle,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = chipFg
-                                )
-                                Text(
-                                    text = kind.sizeBadge,
-                                    fontFamily = JetBrainsMono,
-                                    fontSize = 9.5.sp,
-                                    color = chipFg.copy(alpha = 0.72f)
-                                )
-                            }
-                        }
-                    }
-
-                    // Active widget title + subtitle
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "${selectedKind.title} (${selectedKind.sizeBadge})",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textPrimary
-                        )
-                        Text(
-                            text = selectedKind.subtitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontSize = 11.5.sp,
-                            color = palette.textSecondary
-                        )
-                    }
-
-                    // Live preview stage
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(palette.background.copy(alpha = 0.7f))
-                            .padding(vertical = 18.dp, horizontal = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        NothingWidgetStudioLivePreview(
-                            kind = selectedKind,
-                            config = activeConfig,
-                            settingsState = settingsState,
-                            xpState = xpState,
-                            schedules = scheduleState.schedules
-                        )
-                    }
-
-                    // Per-widget theme mode: Nothing Mono vs App Theme
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "WIDGET THEME",
-                            fontFamily = JetBrainsMono,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.1.sp,
-                            color = palette.textSecondary
-                        )
-                        ElasticMorphingSegmentedPill(
-                            segments = remember {
-                                listOf(
-                                    ElasticPillSegment("Nothing Mono"),
-                                    ElasticPillSegment("App Theme")
-                                )
-                            },
-                            selectedIndex = if (activeConfig.useNothingMono) 0 else 1,
-                            onSelectIndex = { idx ->
-                                haptics.segment()
-                                WidgetStudioRepository.updateWidgetConfig(context, selectedKind) {
-                                    it.copy(useNothingMono = idx == 0)
-                                }
-                            },
-                            height = 40.dp,
-                            fontSize = 12.sp,
-                            useElevatedContainer = true
-                        )
-                    }
-
-                    // Surface & Corner style row
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "SURFACE STYLE",
-                            fontFamily = JetBrainsMono,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.1.sp,
-                            color = palette.textSecondary
-                        )
-                        ElasticMorphingSegmentedPill(
-                            segments = remember {
-                                WidgetSurfaceStyle.entries.map { ElasticPillSegment(it.label) }
-                            },
-                            selectedIndex = WidgetSurfaceStyle.entries.indexOf(activeConfig.surfaceStyle).coerceAtLeast(0),
-                            onSelectIndex = { idx ->
-                                haptics.tick()
-                                val next = WidgetSurfaceStyle.entries.getOrNull(idx) ?: WidgetSurfaceStyle.SOLID
-                                WidgetStudioRepository.updateWidgetConfig(context, selectedKind) {
-                                    it.copy(surfaceStyle = next)
-                                }
-                            },
-                            height = 38.dp,
-                            fontSize = 11.5.sp,
-                            useElevatedContainer = true
-                        )
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "CORNER CURVE",
-                            fontFamily = JetBrainsMono,
-                            fontSize = 10.sp,
-                            letterSpacing = 1.1.sp,
-                            color = palette.textSecondary
-                        )
-                        ElasticMorphingSegmentedPill(
-                            segments = remember {
-                                WidgetCornerStyle.entries.map { ElasticPillSegment(it.label) }
-                            },
-                            selectedIndex = WidgetCornerStyle.entries.indexOf(activeConfig.cornerStyle).coerceAtLeast(0),
-                            onSelectIndex = { idx ->
-                                haptics.tick()
-                                val next = WidgetCornerStyle.entries.getOrNull(idx) ?: WidgetCornerStyle.PILL
-                                WidgetStudioRepository.updateWidgetConfig(context, selectedKind) {
-                                    it.copy(cornerStyle = next)
-                                }
-                            },
-                            height = 38.dp,
-                            fontSize = 11.5.sp,
-                            useElevatedContainer = true
-                        )
-                    }
-
-                    ThemedDivider(palette = palette)
-
-                    ThemedSettingsSwitchRow(
-                        title = "Nothing Status Dot",
-                        subtitle = "Accent indicator dot beside widget label",
-                        checked = activeConfig.showHeaderDots,
-                        onCheckedChange = { checked ->
-                            WidgetStudioRepository.updateWidgetConfig(context, selectedKind) {
-                                it.copy(showHeaderDots = checked)
-                            }
-                        },
-                        testTag = "switch_widget_header_dots"
-                    )
-
-                    ThemedSettingsSwitchRow(
-                        title = "Secondary Metric",
-                        subtitle = "Show extra pill (date, streak, best, repeat or %)",
-                        checked = activeConfig.showSecondaryMetric,
-                        onCheckedChange = { checked ->
-                            WidgetStudioRepository.updateWidgetConfig(context, selectedKind) {
-                                it.copy(showSecondaryMetric = checked)
-                            }
-                        },
-                        testTag = "switch_widget_secondary_metric"
-                    )
-
-                    if (selectedKind == NothingWidgetKind.GOAL_RING ||
-                        selectedKind == NothingWidgetKind.DOT_CLOCK ||
-                        selectedKind == NothingWidgetKind.GOAL_BAR
-                    ) {
-                        ThemedSettingsSwitchRow(
-                            title = "One-Tap Quick Lock",
-                            subtitle = "Tapping the widget starts Focus Lock immediately",
-                            checked = activeConfig.enableQuickLockTap,
-                            onCheckedChange = { checked ->
-                                WidgetStudioRepository.updateWidgetConfig(context, selectedKind) {
-                                    it.copy(enableQuickLockTap = checked)
-                                }
-                            },
-                            testTag = "switch_widget_quick_lock"
-                        )
-                    }
-
-                    if (selectedKind == NothingWidgetKind.DOT_CLOCK ||
-                        selectedKind == NothingWidgetKind.NEXT_SCHEDULE
-                    ) {
-                        ThemedSettingsSwitchRow(
-                            title = "24-Hour Clock",
-                            subtitle = "Display times in 24-hour format",
-                            checked = activeConfig.use24HourClock,
-                            onCheckedChange = { checked ->
-                                WidgetStudioRepository.updateWidgetConfig(context, selectedKind) {
-                                    it.copy(use24HourClock = checked)
-                                }
-                            },
-                            testTag = "switch_widget_24h_clock"
-                        )
-                    }
-
-                    if (selectedKind == NothingWidgetKind.GOAL_RING) {
-                        ThemedDivider(palette = palette)
-
-                        ThemedSettingsSwitchRow(
-                            title = "Dotted Progress Ring",
-                            subtitle = "Circular dot-matrix daily goal ring",
-                            checked = settingsState.widgetShowDottedRing,
-                            onCheckedChange = onToggleDottedRing,
-                            testTag = "switch_widget_dotted_ring"
-                        )
-                        ThemedDivider(palette = palette)
-
-                        ThemedSettingsSwitchRow(
-                            title = "Today's Study Hours",
-                            subtitle = "Display focused hours & minutes",
-                            checked = settingsState.widgetShowStudyHours,
-                            onCheckedChange = onToggleStudyHours,
-                            testTag = "switch_widget_study_hours"
-                        )
-                        ThemedDivider(palette = palette)
-
-                        ThemedSettingsSwitchRow(
-                            title = "Daily Goal Progress %",
-                            subtitle = "Percentage toward daily target",
-                            checked = settingsState.widgetShowGoalPercent,
-                            onCheckedChange = onToggleGoalPercent,
-                            testTag = "switch_widget_goal_percent"
-                        )
-                        ThemedDivider(palette = palette)
-
-                        ThemedSettingsSwitchRow(
-                            title = "Current Streak Badge",
-                            subtitle = "Consecutive study days pill",
-                            checked = settingsState.widgetShowStreakBadge,
-                            onCheckedChange = onToggleStreakBadge,
-                            testTag = "switch_widget_streak_badge"
-                        )
-                        ThemedDivider(palette = palette)
-
-                        ThemedSettingsSwitchRow(
-                            title = "Rank & Focus XP Tag",
-                            subtitle = "Progression tier and XP counter",
-                            checked = settingsState.widgetShowRankXpTag,
-                            onCheckedChange = onToggleRankXpTag,
-                            testTag = "switch_widget_rank_xp"
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun DailyStudyGoalSection(
-    dailyGoalMinutes: Long,
-    onSelectGoalMinutes: (Long) -> Unit,
-    onOpenCustomGoalDialog: () -> Unit
-) {
-    val palette = LocalFocusTheme.current
-    val haptics = rememberFocusHaptics()
-    val selectedHours = (dailyGoalMinutes / 60L).toInt()
-    val chipShape = remember { RoundedCornerShape(50) }
-    val goalFormatted = remember(dailyGoalMinutes) {
-        val h = dailyGoalMinutes / 60L
-        val m = dailyGoalMinutes % 60L
-        when {
-            h > 0L && m > 0L -> "${h}h ${m}m"
-            h > 0L -> "${h}h"
-            else -> "${m}m"
-        }
-    }
-
-    ThemedSettingsSectionCard(title = "DAILY GOAL") {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Schedule,
-                        contentDescription = null,
-                        tint = palette.primary,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Text(
-                        text = "Target · $goalFormatted",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.textPrimary
-                    )
-                }
-
-                Text(
-                    text = "Custom",
-                    fontFamily = JetBrainsMono,
-                    fontSize = 11.5.sp,
-                    color = palette.primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(palette.primaryContainer)
-                        .clickable {
-                            haptics.tap()
-                            onOpenCustomGoalDialog()
-                        }
-                        .padding(horizontal = 11.dp, vertical = 5.dp)
-                        .testTag("settings_daily_goal_row")
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                (1..12).forEach { hours ->
-                    val isSelected = selectedHours == hours && dailyGoalMinutes % 60L == 0L
-                    val chipInteraction = remember { MutableInteractionSource() }
-                    val pressScale = rememberSpringPressScale(chipInteraction, pressedScale = 0.92f)
-                    val selectScale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.04f else 1f,
-                        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
-                        label = "goal_hour_scale_$hours"
-                    )
-                    val chipBg by animateColorAsState(
-                        targetValue = when {
-                            isSelected && palette.isLiquidGlass -> Color(0xFF262E3E)
-                            isSelected -> palette.primary
-                            else -> palette.surfaceElevated
-                        },
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                        label = "goal_hour_bg_$hours"
-                    )
-                    val chipFg by animateColorAsState(
-                        targetValue = when {
-                            isSelected && palette.isLiquidGlass -> palette.textPrimary
-                            isSelected -> palette.onPrimary
-                            else -> palette.textSecondary
-                        },
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                        label = "goal_hour_fg_$hours"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .height(36.dp)
-                            .graphicsLayer {
-                                val s = pressScale * selectScale
-                                scaleX = s
-                                scaleY = s
-                            }
-                            .clip(chipShape)
-                            .background(color = chipBg, shape = chipShape)
-                            .clickable(
-                                interactionSource = chipInteraction,
-                                indication = null
-                            ) {
-                                haptics.tick()
-                                onSelectGoalMinutes(hours * 60L)
-                            }
-                            .padding(horizontal = 14.dp)
-                            .testTag("goal_hour_${hours}h"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "${hours}h",
-                            fontFamily = JetBrainsMono,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = chipFg
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = "+10 XP/min · +100 XP goal bonus · -150 XP missed target",
-                fontFamily = JetBrainsMono,
-                fontSize = 10.5.sp,
-                color = palette.textSecondary.copy(alpha = 0.85f)
-            )
-        }
-    }
-}
-
-@Composable
-fun ProtectionAndBlockersSection(
-    blockNotifications: Boolean,
-    notificationAccessGranted: Boolean,
-    hasBlockedLog: Boolean,
-    blockPowerMenu: Boolean,
-    accessibilityGranted: Boolean,
-    onToggleBlockNotifications: (Boolean) -> Unit,
-    onOpenNotificationAccessSettings: () -> Unit,
-    onOpenLastUnlockSummary: () -> Unit,
-    onToggleBlockPowerMenu: (Boolean) -> Unit,
-    onOpenAccessibilitySettings: () -> Unit
-) {
-    val palette = LocalFocusTheme.current
-    val haptics = rememberFocusHaptics()
-    val pillShape = remember { RoundedCornerShape(50) }
-
-    ThemedSettingsSectionCard(title = "SHIELD & GUARDS") {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            ThemedSettingsSwitchRow(
-                title = "Notification Shield",
-                subtitle = "Silences distractions into an unlock digest (calls & alarms exempt)",
-                checked = blockNotifications,
-                onCheckedChange = onToggleBlockNotifications,
-                testTag = "switch_block_notifications"
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(pillShape)
-                    .clickable {
-                        haptics.tap()
-                        onOpenNotificationAccessSettings()
-                    }
-                    .padding(vertical = 4.dp)
-                    .testTag("notification_access_row"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PhoneInTalk,
-                        contentDescription = null,
-                        tint = if (notificationAccessGranted) palette.success else palette.textSecondary,
-                        modifier = Modifier.size(15.dp)
-                    )
-                    Text(
-                        text = "Notification Access",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textSecondary
-                    )
-                }
-                Text(
-                    text = if (notificationAccessGranted) "Active" else "Enable",
-                    fontFamily = JetBrainsMono,
-                    fontSize = 11.sp,
-                    color = if (notificationAccessGranted) palette.success else palette.primary,
-                    modifier = Modifier
-                        .clip(pillShape)
-                        .background(
-                            color = if (notificationAccessGranted) palette.success.copy(alpha = 0.12f) else palette.primaryContainer,
-                            shape = pillShape
-                        )
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
-
-            if (hasBlockedLog) {
-                Surface(
-                    onClick = {
-                        haptics.tap()
-                        onOpenLastUnlockSummary()
-                    },
-                    shape = RoundedCornerShape(50),
-                    color = palette.surfaceElevated,
-                    contentColor = palette.textPrimary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp)
-                        .testTag("view_unlock_summary_button")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
-                    ) {
                         Icon(
-                            imageVector = Icons.Outlined.Visibility,
+                            imageVector = if (isOk) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
                             contentDescription = null,
-                            tint = palette.primary,
+                            tint = tint,
                             modifier = Modifier.size(16.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("View Last Unlock Summary", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            text = if (isOk) {
+                                "Confirm in the home screen prompt to place this widget."
+                            } else {
+                                "Long-press your home screen, open Widgets, and pick FocusLock."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 12.sp,
+                            color = palette.textPrimary
+                        )
                     }
                 }
             }
+        }
 
-            ThemedDivider(palette = palette)
-
-            ThemedSettingsSwitchRow(
-                title = "Power Menu Guard",
-                subtitle = "Dismisses power & restart dialogs while locked",
-                checked = blockPowerMenu,
-                onCheckedChange = onToggleBlockPowerMenu,
-                testTag = "switch_block_power_menu"
-            )
-
-            Row(
+        // ONLY 3 configurable options: Theme, Style, Curve
+        ThemedSettingsSectionCard(title = "APPEARANCE") {
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(pillShape)
-                    .clickable {
-                        haptics.tap()
-                        onOpenAccessibilitySettings()
-                    }
-                    .padding(vertical = 4.dp)
-                    .testTag("accessibility_guard_row"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.PowerSettingsNew,
-                        contentDescription = null,
-                        tint = if (accessibilityGranted) palette.success else palette.textSecondary,
-                        modifier = Modifier.size(15.dp)
-                    )
+                // 1. Theme
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Accessibility Service",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "THEME",
+                        fontFamily = JetBrainsMono,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.2.sp,
                         color = palette.textSecondary
                     )
+                    ElasticMorphingSegmentedPill(
+                        segments = remember {
+                            listOf(
+                                ElasticPillSegment("Nothing Mono"),
+                                ElasticPillSegment("App Theme")
+                            )
+                        },
+                        selectedIndex = if (activeConfig.useNothingMono) 0 else 1,
+                        onSelectIndex = { idx ->
+                            haptics.segment()
+                            WidgetStudioRepository.updateWidgetConfig(context, selectedKind) {
+                                it.copy(useNothingMono = idx == 0)
+                            }
+                        },
+                        height = 42.dp,
+                        fontSize = 12.5.sp,
+                        useElevatedContainer = true,
+                        modifier = Modifier.testTag("widget_option_theme")
+                    )
                 }
-                Text(
-                    text = if (accessibilityGranted) "Active" else "Enable",
-                    fontFamily = JetBrainsMono,
-                    fontSize = 11.sp,
-                    color = if (accessibilityGranted) palette.success else palette.primary,
-                    modifier = Modifier
-                        .clip(pillShape)
-                        .background(
-                            color = if (accessibilityGranted) palette.success.copy(alpha = 0.12f) else palette.primaryContainer,
-                            shape = pillShape
-                        )
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                )
+
+                // 2. Style
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "STYLE",
+                        fontFamily = JetBrainsMono,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.2.sp,
+                        color = palette.textSecondary
+                    )
+                    ElasticMorphingSegmentedPill(
+                        segments = remember {
+                            WidgetSurfaceStyle.entries.map { ElasticPillSegment(it.label) }
+                        },
+                        selectedIndex = WidgetSurfaceStyle.entries.indexOf(activeConfig.surfaceStyle).coerceAtLeast(0),
+                        onSelectIndex = { idx ->
+                            haptics.tick()
+                            val next = WidgetSurfaceStyle.entries.getOrNull(idx) ?: WidgetSurfaceStyle.SOLID
+                            WidgetStudioRepository.updateWidgetConfig(context, selectedKind) {
+                                it.copy(surfaceStyle = next)
+                            }
+                        },
+                        height = 42.dp,
+                        fontSize = 12.sp,
+                        useElevatedContainer = true,
+                        modifier = Modifier.testTag("widget_option_style")
+                    )
+                }
+
+                // 3. Curve
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "CURVE",
+                        fontFamily = JetBrainsMono,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.2.sp,
+                        color = palette.textSecondary
+                    )
+                    ElasticMorphingSegmentedPill(
+                        segments = remember {
+                            WidgetCornerStyle.entries.map { ElasticPillSegment(it.label) }
+                        },
+                        selectedIndex = WidgetCornerStyle.entries.indexOf(activeConfig.cornerStyle).coerceAtLeast(0),
+                        onSelectIndex = { idx ->
+                            haptics.tick()
+                            val next = WidgetCornerStyle.entries.getOrNull(idx) ?: WidgetCornerStyle.PILL
+                            WidgetStudioRepository.updateWidgetConfig(context, selectedKind) {
+                                it.copy(cornerStyle = next)
+                            }
+                        },
+                        height = 42.dp,
+                        fontSize = 12.sp,
+                        useElevatedContainer = true,
+                        modifier = Modifier.testTag("widget_option_curve")
+                    )
+                }
             }
         }
     }

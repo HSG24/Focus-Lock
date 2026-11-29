@@ -141,13 +141,14 @@ class FocusFinalReleaseTest {
     }
 
     @Test
-    fun whatsNew_containsFreshNewLookHighlightsInRelease21() {
-        assertEquals(21, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
+    fun whatsNew_containsLatestHighlightsInRelease22() {
+        assertEquals(22, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
+        assertEquals(1, FocusWhatsNewCatalog.releases.size)
         val items = FocusWhatsNewCatalog.releases.first().items
-        assertEquals(3, items.size)
-        assertEquals("Redesigned Nothing Dot theme", items[0].title)
-        assertEquals("Refreshed Welcome screen", items[1].title)
-        assertEquals("Cleaner Liquid Glass & Solar Amber", items[2].title)
+        assertEquals(6, items.size)
+        assertEquals("Redesigned Settings & Widgets", items[0].title)
+        assertEquals("New floating navigation bar", items[1].title)
+        assertEquals("Emergency unlock for schedules", items[2].title)
     }
 
     @Test

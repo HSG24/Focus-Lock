@@ -608,7 +608,7 @@ private fun ManualLockedOverview(
 }
 
 @Composable
-private fun ManualUnlockQuizStage(
+internal fun ManualUnlockQuizStage(
     palette: FocusThemePalette,
     question: FocusQuizQuestion,
     questionIndex: Int,
@@ -620,7 +620,8 @@ private fun ManualUnlockQuizStage(
     onBackToLock: () -> Unit,
     onInputChange: (String) -> Unit,
     onWrongAnswer: () -> Unit,
-    onCorrectAnswer: () -> Unit
+    onCorrectAnswer: () -> Unit,
+    warningBannerText: String? = null
 ) {
     val haptics = rememberFocusHaptics()
     val scope = rememberCoroutineScope()
@@ -727,6 +728,27 @@ private fun ManualUnlockQuizStage(
                     .fillMaxWidth()
                     .testTag("quiz_segment_track")
             )
+
+            if (!warningBannerText.isNullOrBlank()) {
+                val warnShape = RoundedCornerShape(50)
+                Box(
+                    modifier = Modifier
+                        .clip(warnShape)
+                        .background(palette.warning.copy(alpha = 0.14f), warnShape)
+                        .border(0.75.dp, palette.warning.copy(alpha = 0.36f), warnShape)
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                        .testTag("quiz_warning_banner")
+                ) {
+                    Text(
+                        text = warningBannerText,
+                        fontFamily = JetBrainsMono,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.warning,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
 
             // Question Monolith Card
             AnimatedContent(

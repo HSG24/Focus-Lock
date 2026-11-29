@@ -61,9 +61,9 @@ class FocusUpgradeTest {
     }
 
     @Test
-    fun xpRepository_awardsMinutesAndDailyBonusOncePerDay() {
+    fun xpRepository_awardsHourlyRateAndDailyBonusOncePerDay() {
         val now = System.currentTimeMillis()
-        // 30 mins -> 300 XP, goal 60 mins (not met yet)
+        // 30 mins -> 5 XP (10 XP/hr), goal 60 mins (not met yet)
         FocusXpRepository.recordCompletedSession(
             context = context,
             sessionStartTimeMs = now,
@@ -71,29 +71,45 @@ class FocusUpgradeTest {
             dailyGoalMinutes = 60L
         )
         var state = FocusXpRepository.getCurrent(context)
-        assertEquals(300, state.totalXp)
+        assertEquals(5, state.totalXp)
         assertEquals(FocusRank.INITIATE, state.rank)
 
-        // Another 35 mins -> +350 XP + 100 bonus = 750 XP (Apprentice)
+        // Another 36 mins -> +6 XP + 100 daily goal bonus = 111 XP
         FocusXpRepository.recordCompletedSession(
             context = context,
             sessionStartTimeMs = now,
-            durationMs = 35 * 60_000L,
+            durationMs = 36 * 60_000L,
             dailyGoalMinutes = 60L
         )
         state = FocusXpRepository.getCurrent(context)
-        assertEquals(750, state.totalXp)
-        assertEquals(FocusRank.APPRENTICE, state.rank)
+        assertEquals(111, state.totalXp)
 
-        // Another 10 mins same day -> +100 XP, no duplicate daily bonus = 850 XP
+        // Another 60 mins same day -> +10 XP, no duplicate daily bonus = 121 XP
         FocusXpRepository.recordCompletedSession(
             context = context,
             sessionStartTimeMs = now,
-            durationMs = 10 * 60_000L,
+            durationMs = 60 * 60_000L,
             dailyGoalMinutes = 60L
         )
         state = FocusXpRepository.getCurrent(context)
-        assertEquals(850, state.totalXp)
+        assertEquals(121, state.totalXp)
+    }
+
+    @Test
+    fun xpRepository_deducts300XpOnEarlyScheduleUnlockAndClampsAtZero() {
+        context.getSharedPreferences("focus_xp_prefs", Context.MODE_PRIVATE).edit()
+            .putInt("total_xp", 450)
+            .commit()
+
+        FocusXpRepository.applyEarlyScheduleUnlockPenalty(context, "Morning Study")
+        var state = FocusXpRepository.getCurrent(context)
+        assertEquals(150, state.totalXp)
+        assertTrue(state.history.any { it.deltaXp == -FocusXpRepository.EARLY_SCHEDULE_UNLOCK_PENALTY_XP })
+
+        // Deducting again clamps cleanly at 0
+        FocusXpRepository.applyEarlyScheduleUnlockPenalty(context, "Evening Study")
+        state = FocusXpRepository.getCurrent(context)
+        assertEquals(0, state.totalXp)
     }
 
     @Test
@@ -358,6 +374,9 @@ class FocusUpgradeTest {
         assertTrue(FocusThemePalette.from(AppVisualTheme.LIQUID_GLASS).isLiquidGlass)
         assertTrue(FocusThemePalette.from(AppVisualTheme.NOTHING_DOT).isNothingDot)
         assertTrue(FocusThemePalette.from(AppVisualTheme.SOLAR_AMBER).isSolarAmber)
+        assertEquals("Dot", AppVisualTheme.NOTHING_DOT.displayName)
+        assertEquals("Glass", AppVisualTheme.LIQUID_GLASS.displayName)
+        assertEquals("Solar Amber", AppVisualTheme.SOLAR_AMBER.displayName)
         // Verify Dark Liquid Glass uses deep obsidian background and opaque surface for crisp dialogs
         val darkGlass = FocusThemePalette.from(AppVisualTheme.LIQUID_GLASS)
         assertTrue(darkGlass.background.red < 0.05f && darkGlass.background.green < 0.05f && darkGlass.background.blue < 0.06f)

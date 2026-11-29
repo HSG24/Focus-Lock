@@ -366,21 +366,16 @@ class MainActivity : ComponentActivity() {
                         selectedIcon = Icons.Filled.Assessment,
                         unselectedIcon = Icons.Outlined.Assessment,
                         testTag = "nav_stats"
-                    ),
-                    PillNavTab(
-                        label = "Settings",
-                        selectedIcon = Icons.Filled.Settings,
-                        unselectedIcon = Icons.Outlined.Settings,
-                        testTag = "nav_settings"
                     )
                 )
             }
 
             val pagerState = rememberPagerState(initialPage = 0) { navTabs.size }
+            var showSettings by remember { mutableStateOf(false) }
 
-            // Subtle haptic tick when swiping between main tabs
+            // Single unified haptic tick whenever the active destination actually changes (never double-fires on tap)
             LaunchedEffect(pagerState) {
-                snapshotFlow { pagerState.settledPage }
+                snapshotFlow { if (showSettings) 3 else pagerState.settledPage }
                     .distinctUntilChanged()
                     .drop(1)
                     .collect {
@@ -388,16 +383,21 @@ class MainActivity : ComponentActivity() {
                     }
             }
 
-            BackHandler(enabled = !showFirstInstallSetup && !showShare && !showBackupRestore && pagerState.currentPage != 0) {
-                view.performClockTickHaptic()
-                coroutineScope.launch {
-                    pagerState.animateScrollToPage(
-                        page = 0,
-                        animationSpec = spring(
-                            dampingRatio = 0.85f,
-                            stiffness = Spring.StiffnessMediumLow
+            BackHandler(
+                enabled = !showFirstInstallSetup && !showShare && !showBackupRestore && (showSettings || pagerState.currentPage != 0)
+            ) {
+                if (showSettings) {
+                    showSettings = false
+                } else {
+                    coroutineScope.launch {
+                        pagerState.animateScrollToPage(
+                            page = 0,
+                            animationSpec = spring(
+                                dampingRatio = 0.85f,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
                         )
-                    )
+                    }
                 }
             }
 
@@ -439,29 +439,49 @@ class MainActivity : ComponentActivity() {
             }
 
             val effectiveSelectedTab = tapTargetPage ?: pagerState.currentPage
-            val isLivePagerMotion = tapTargetPage == null && pagerState.isScrollInProgress
+            val isLivePagerMotion = !showSettings && tapTargetPage == null && pagerState.isScrollInProgress
 
-            val onSelectTab = remember(pagerState, view, coroutineScope) {
+            val onSelectTab = remember(pagerState, coroutineScope) {
                 { targetIndex: Int ->
-                    val currentEffective = tapTargetPage ?: pagerState.currentPage
-                    if (targetIndex != currentEffective) {
-                        view.performClockTickHaptic()
-                        tapTargetPage = targetIndex
+                    val clampedTarget = targetIndex.coerceIn(0, navTabs.lastIndex)
+                    if (showSettings) {
                         coroutineScope.launch {
-                            try {
-                                pagerState.animateScrollToPage(
-                                    page = targetIndex,
-                                    animationSpec = spring(
-                                        dampingRatio = 0.86f,
-                                        stiffness = Spring.StiffnessMediumLow
+                            if (pagerState.currentPage != clampedTarget) {
+                                pagerState.scrollToPage(clampedTarget)
+                            }
+                            tapTargetPage = null
+                            showSettings = false
+                        }
+                    } else {
+                        val currentEffective = tapTargetPage ?: pagerState.currentPage
+                        if (clampedTarget != currentEffective) {
+                            tapTargetPage = clampedTarget
+                            coroutineScope.launch {
+                                try {
+                                    pagerState.animateScrollToPage(
+                                        page = clampedTarget,
+                                        animationSpec = spring(
+                                            dampingRatio = 0.86f,
+                                            stiffness = Spring.StiffnessMediumLow
+                                        )
                                     )
-                                )
-                            } finally {
-                                if (tapTargetPage == targetIndex) {
-                                    tapTargetPage = null
+                                } finally {
+                                    if (tapTargetPage == clampedTarget) {
+                                        tapTargetPage = null
+                                    }
                                 }
                             }
                         }
+                    }
+                    Unit
+                }
+            }
+
+            val onSelectSettings = remember {
+                {
+                    if (!showSettings) {
+                        tapTargetPage = null
+                        showSettings = true
                     }
                 }
             }
@@ -476,6 +496,7 @@ class MainActivity : ComponentActivity() {
                     Box(modifier = Modifier.fillMaxSize()) {
                         HorizontalPager(
                             state = pagerState,
+                            userScrollEnabled = !showSettings,
                             beyondViewportPageCount = 1,
                             flingBehavior = PagerDefaults.flingBehavior(
                                 state = pagerState,
@@ -493,20 +514,49 @@ class MainActivity : ComponentActivity() {
                                 1 -> ScheduleScreen(
                                     settingsState = settingsState
                                 )
-                                2 -> StatsScreen(
+                                else -> StatsScreen(
                                     dailyGoalMinutes = settingsState.dailyGoalMinutes,
                                     onOpenShare = onOpenShareStats
                                 )
-                                else -> SettingsScreen(
-                                    settingsState = settingsState,
-                                    installedVersion = installedVersion,
-                                    updateUiState = updateState,
-                                    onCheckForUpdates = onCheckForUpdates,
-                                    onOpenUpdateSheet = onOpenUpdateSheet,
-                                    onOpenWhatsNew = { showWhatsNewSheet = true },
-                                    onOpenBackupRestore = { showBackupRestore = true }
-                                )
                             }
+                        }
+
+                        AnimatedVisibility(
+                            visible = showSettings,
+                            enter = fadeIn(
+                                animationSpec = spring(
+                                    dampingRatio = 0.88f,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            ) + androidx.compose.animation.slideInHorizontally(
+                                animationSpec = spring(
+                                    dampingRatio = 0.86f,
+                                    stiffness = Spring.StiffnessMediumLow
+                                ),
+                                initialOffsetX = { it / 14 }
+                            ),
+                            exit = fadeOut(
+                                animationSpec = spring(
+                                    dampingRatio = 0.90f,
+                                    stiffness = Spring.StiffnessMedium
+                                )
+                            ) + androidx.compose.animation.slideOutHorizontally(
+                                animationSpec = spring(
+                                    dampingRatio = 0.90f,
+                                    stiffness = Spring.StiffnessMedium
+                                ),
+                                targetOffsetX = { it / 14 }
+                            )
+                        ) {
+                            SettingsScreen(
+                                settingsState = settingsState,
+                                installedVersion = installedVersion,
+                                updateUiState = updateState,
+                                onCheckForUpdates = onCheckForUpdates,
+                                onOpenUpdateSheet = onOpenUpdateSheet,
+                                onOpenWhatsNew = { showWhatsNewSheet = true },
+                                onOpenBackupRestore = { showBackupRestore = true }
+                            )
                         }
 
                         FloatingPillBottomBar(
@@ -514,6 +564,8 @@ class MainActivity : ComponentActivity() {
                             selectedIndex = effectiveSelectedTab,
                             pagerPositionProvider = pagerPositionProvider,
                             onSelectTab = onSelectTab,
+                            isSettingsSelected = showSettings,
+                            onSelectSettings = onSelectSettings,
                             isPagerDragged = isLivePagerMotion,
                             modifier = Modifier.align(Alignment.BottomCenter)
                         )

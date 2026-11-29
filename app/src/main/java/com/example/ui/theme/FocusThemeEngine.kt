@@ -13,13 +13,13 @@ enum class AppVisualTheme(
 ) {
     NOTHING_DOT(
         id = "nothing_dot",
-        displayName = "Nothing Dot",
-        subtitle = "Precision Nothing hardware & red telemetry",
-        badgeTag = "NOTHING OS"
+        displayName = "Dot",
+        subtitle = "Minimal dot matrix & red telemetry",
+        badgeTag = "DOT"
     ),
     LIQUID_GLASS(
         id = "liquid_glass",
-        displayName = "Liquid Glass",
+        displayName = "Glass",
         subtitle = "Smoked obsidian optics & quiet mist horizon",
         badgeTag = "GLASS"
     ),

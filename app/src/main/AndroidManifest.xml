@@ -145,6 +145,7 @@
 
         <receiver
             android:name=".widget.NothingFocusWidgetReceiver"
+            android:label="Focus Goal Ring (2×2)"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

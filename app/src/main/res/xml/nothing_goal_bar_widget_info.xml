@@ -2,6 +2,8 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_goal_bar_description"
     android:initialLayout="@layout/glance_default_loading_layout"
+    android:previewImage="@drawable/preview_widget_goal_bar"
+    android:previewLayout="@layout/widget_preview_goal_bar"
     android:minWidth="250dp"
     android:minHeight="56dp"
     android:minResizeWidth="200dp"

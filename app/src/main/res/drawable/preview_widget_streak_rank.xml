@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp"
+    android:height="180dp"
+    android:viewportWidth="180"
+    android:viewportHeight="180">
+    <path
+        android:fillColor="#FF111115"
+        android:strokeColor="#FF2A2A33"
+        android:strokeWidth="1.5"
+        android:pathData="M30,4 L150,4 A26,26 0 0,1 176,30 L176,150 A26,26 0 0,1 150,176 L30,176 A26,26 0 0,1 4,150 L4,30 A26,26 0 0,1 30,4 Z" />
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M24,22 A3.5,3.5 0 1,0 24,29 A3.5,3.5 0 1,0 24,22 Z" />
+    <!-- Central circular flame emblem -->
+    <path
+        android:fillColor="#FF221417"
+        android:strokeColor="#FFD71921"
+        android:strokeWidth="2.5"
+        android:pathData="M90,34 A42,42 0 1,0 90,118 A42,42 0 1,0 90,34 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M72,68 L108,68 A5,5 0 0,1 108,84 L72,84 A5,5 0 0,1 72,68 Z" />
+    <!-- Rank XP pill -->
+    <path
+        android:fillColor="#FF1F1F26"
+        android:pathData="M36,134 L144,134 A14,14 0 0,1 144,162 L36,162 A14,14 0 0,1 36,134 Z" />
+</vector>

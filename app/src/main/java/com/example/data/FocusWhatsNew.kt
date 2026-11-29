@@ -36,28 +36,43 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 21
+    const val CURRENT_RELEASE_ID = 22
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 21,
+            releaseId = 22,
             versionLabel = "Latest Update",
-            headline = "Fresh new look",
-            summary = "A cleaner, calmer design across every screen.",
+            headline = "Simpler, smoother & smarter",
+            summary = "A cleaner Settings page, a fresh navigation bar, and handy everyday upgrades.",
             items = listOf(
                 WhatsNewItem(
-                    title = "Redesigned Nothing Dot theme",
-                    description = "A brand-new, cleaner Nothing-inspired look across every page of the app.",
+                    title = "Redesigned Settings & Widgets",
+                    description = "Settings is now simpler to browse with matching buttons everywhere. You can also add any widget straight to your home screen and customize just its theme, style, and corners.",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Refreshed Welcome screen",
-                    description = "A simpler, calmer setup screen with a focused spotlight design.",
+                    title = "New floating navigation bar",
+                    description = "Focus, Schedule, and Stats sit in a sleeker pill bar, with Settings tucked into its own floating circle button beside it.",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Cleaner Liquid Glass & Solar Amber",
-                    description = "Removed overlapping background details so every page feels balanced and finished.",
+                    title = "Emergency unlock for schedules",
+                    description = "Need to end a scheduled lock early? You can now answer the 10-question unlock quiz anytime for a 300 XP penalty.",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Tap chart bars in Stats",
+                    description = "Pressing any bar in Stats now shows that exact hour or day's focus time right in the main card, and returns to the total when you unselect it.",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Cleaner Dot & Glass polish",
+                    description = "Shortened theme names to Dot and Glass, removed heavy side frames in Dot with clearer top dots, and rebalanced focus XP to 10 XP per hour.",
+                    category = WhatsNewCategory.FIX
+                ),
+                WhatsNewItem(
+                    title = "Smoother taps & widget previews",
+                    description = "Fixed double vibration when switching tabs and fixed the missing app icon and previews in your phone's widget picker.",
                     category = WhatsNewCategory.FIX
                 )
             )

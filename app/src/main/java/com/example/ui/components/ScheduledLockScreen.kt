@@ -1,8 +1,14 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,8 +36,10 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.LockClock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -40,7 +49,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,9 +77,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AllowedApp
+import com.example.data.FocusQuizEngine
+import com.example.data.FocusQuizQuestion
 import com.example.data.FocusSettingsRepository
+import com.example.data.FocusXpRepository
 import com.example.data.LockAppLayout
 import com.example.data.NotificationBlockerRepository
+import com.example.data.QuizDifficulty
 import com.example.data.ScheduledLockLayoutConfig
 import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.FocusThemePalette
@@ -109,14 +124,26 @@ fun ScheduledLockScreen(
     pillButtonSizeDp: Int = FocusSettingsRepository.DEFAULT_PILL_BUTTON_SIZE_DP,
     iconCache: Map<String, ImageBitmap> = emptyMap(),
     isPreview: Boolean = false,
+    quizDifficulty: QuizDifficulty = QuizDifficulty.DEFAULT,
+    hapticKeypad: Boolean = true,
+    autoClearWrongAnswer: Boolean = true,
     onLaunchApp: ((AllowedApp) -> Unit)? = null,
     onTimerFinished: (() -> Unit)? = null,
+    onEmergencyUnlock: ((elapsedMs: Long) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val palette = LocalFocusTheme.current
+    val haptics = rememberFocusHaptics()
     val lockPalette = remember(palette) { LockPalette.fromFocusTheme(palette) }
     val blockerState by NotificationBlockerRepository.observe(context).collectAsState()
+
+    var showEmergencyQuiz by remember(startTimeMs, endTimeMs) { mutableStateOf(false) }
+    var quizQuestions by remember(startTimeMs, endTimeMs) { mutableStateOf<List<FocusQuizQuestion>>(emptyList()) }
+    var currentQuestionIndex by remember(startTimeMs, endTimeMs) { mutableIntStateOf(0) }
+    var userInput by remember(startTimeMs, endTimeMs) { mutableStateOf("") }
+    var errorMessage by remember(startTimeMs, endTimeMs) { mutableStateOf<String?>(null) }
+    var quizFreezeMs by remember(startTimeMs, endTimeMs) { mutableStateOf<Long?>(null) }
 
     var nowMs by remember(startTimeMs, endTimeMs, isPreview) {
         mutableLongStateOf(
@@ -189,6 +216,57 @@ fun ScheduledLockScreen(
             alpha = if (palette.isLiquidGlass) 0.085f else 0.11f
         )
 
+        AnimatedContent(
+            targetState = showEmergencyQuiz && !isPreview,
+            transitionSpec = {
+                fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+            },
+            label = "scheduled_lock_stage"
+        ) { inQuizStage ->
+            if (inQuizStage) {
+                val activeQuestion = quizQuestions.getOrNull(currentQuestionIndex)
+                if (activeQuestion != null) {
+                    ManualUnlockQuizStage(
+                        palette = palette,
+                        question = activeQuestion,
+                        questionIndex = currentQuestionIndex,
+                        totalQuestions = quizQuestions.size.coerceAtLeast(FocusQuizEngine.QUESTIONS_PER_UNLOCK),
+                        userInput = userInput,
+                        errorMessage = errorMessage,
+                        hapticKeypad = hapticKeypad,
+                        autoClearWrongAnswer = autoClearWrongAnswer,
+                        warningBannerText = "Emergency unlock · -${FocusXpRepository.EARLY_SCHEDULE_UNLOCK_PENALTY_XP} XP if unlocked early",
+                        onBackToLock = {
+                            if (hapticKeypad) haptics.tick()
+                            quizFreezeMs = null
+                            userInput = ""
+                            errorMessage = null
+                            showEmergencyQuiz = false
+                        },
+                        onInputChange = { next ->
+                            userInput = next
+                            if (errorMessage != null) errorMessage = null
+                        },
+                        onWrongAnswer = {
+                            errorMessage = "Not quite — try again"
+                            if (autoClearWrongAnswer) {
+                                userInput = ""
+                            }
+                        },
+                        onCorrectAnswer = {
+                            errorMessage = null
+                            userInput = ""
+                            if (currentQuestionIndex + 1 >= quizQuestions.size) {
+                                val freezeRef = quizFreezeMs ?: System.currentTimeMillis()
+                                val focusedElapsedMs = (freezeRef - startTimeMs).coerceAtLeast(1_000L)
+                                onEmergencyUnlock?.invoke(focusedElapsedMs)
+                            } else {
+                                currentQuestionIndex += 1
+                            }
+                        }
+                    )
+                }
+            } else {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -413,29 +491,98 @@ fun ScheduledLockScreen(
                     }
                 }
 
-                // 4. Quiet Borderless Auto-Unlock Caption
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy((6f * scale).coerceAtLeast(4f).dp),
-                    modifier = Modifier
-                        .padding(top = (2f * scale).dp)
-                        .testTag("scheduled_lock_unlock_footer")
+                // 4. Quiet Borderless Auto-Unlock Caption + Emergency Unlock
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy((10f * scale).coerceAtLeast(6f).dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.LockClock,
-                        contentDescription = null,
-                        tint = palette.textSecondary.copy(alpha = 0.65f),
-                        modifier = Modifier.size((13f * scale).coerceAtLeast(9f).dp)
-                    )
-                    Text(
-                        text = "Unlocks automatically at $endClockText",
-                        fontFamily = JetBrainsMono,
-                        fontSize = (11f * scale).coerceAtLeast(7.8f).sp,
-                        color = palette.textSecondary.copy(alpha = 0.72f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy((6f * scale).coerceAtLeast(4f).dp),
+                        modifier = Modifier
+                            .padding(top = (2f * scale).dp)
+                            .testTag("scheduled_lock_unlock_footer")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.LockClock,
+                            contentDescription = null,
+                            tint = palette.textSecondary.copy(alpha = 0.65f),
+                            modifier = Modifier.size((13f * scale).coerceAtLeast(9f).dp)
+                        )
+                        Text(
+                            text = "Unlocks automatically at $endClockText",
+                            fontFamily = JetBrainsMono,
+                            fontSize = (11f * scale).coerceAtLeast(7.8f).sp,
+                            color = palette.textSecondary.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    if (!isPreview && onEmergencyUnlock != null) {
+                        val emergencyShape = RoundedCornerShape(50)
+                        val emergencyInteraction = remember { MutableInteractionSource() }
+                        val emergencyScale = rememberSpringPressScale(emergencyInteraction, pressedScale = 0.96f)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp),
+                            modifier = Modifier
+                                .graphicsLayer {
+                                    scaleX = emergencyScale
+                                    scaleY = emergencyScale
+                                }
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(emergencyShape)
+                                .focusGlassPanel(
+                                    shape = emergencyShape,
+                                    palette = palette,
+                                    showOrnaments = false
+                                )
+                                .clickable(
+                                    interactionSource = emergencyInteraction,
+                                    indication = null
+                                ) {
+                                    if (hapticKeypad) haptics.tap()
+                                    quizQuestions = FocusQuizEngine.generateQuizSet(
+                                        context = context,
+                                        count = FocusQuizEngine.QUESTIONS_PER_UNLOCK,
+                                        difficulty = quizDifficulty
+                                    )
+                                    currentQuestionIndex = 0
+                                    userInput = ""
+                                    errorMessage = null
+                                    quizFreezeMs = System.currentTimeMillis()
+                                    showEmergencyQuiz = true
+                                }
+                                .padding(horizontal = 18.dp, vertical = 12.dp)
+                                .testTag("scheduled_emergency_unlock_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.LockOpen,
+                                contentDescription = "Emergency Unlock",
+                                tint = palette.warning,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = "Emergency Unlock",
+                                fontFamily = palette.bodyFont,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = "-${FocusXpRepository.EARLY_SCHEDULE_UNLOCK_PENALTY_XP} XP",
+                                fontFamily = JetBrainsMono,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.warning
+                            )
+                        }
+                    }
                 }
+            }
+        }
             }
         }
     }
@@ -452,11 +599,14 @@ fun ScheduledSuccessScreen(
     encouragementMessage: String = "Well done — you stayed locked in and finished your focus block.",
     dailyGoalPercent: Int? = null,
     currentStreak: Int? = null,
+    isEarlyUnlock: Boolean = false,
+    xpPenalty: Int = 0,
     onDismiss: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val palette = LocalFocusTheme.current
     val haptics = rememberFocusHaptics()
+    val statusAccent = if (isEarlyUnlock) palette.warning else palette.success
 
     val durationShort = remember(durationMs) {
         val totalSeconds = (durationMs / 1000L).coerceAtLeast(1L)
@@ -480,7 +630,7 @@ fun ScheduledSuccessScreen(
         ThemeBackdropLayer(palette = palette)
 
         SanctuaryAmbientHalo(
-            accent = palette.success,
+            accent = statusAccent,
             alpha = if (palette.isLiquidGlass) 0.09f else 0.12f
         )
 
@@ -507,16 +657,16 @@ fun ScheduledSuccessScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     StatusPulseDot(
-                        color = palette.success,
+                        color = statusAccent,
                         scale = 1f
                     )
                     Text(
-                        text = "SESSION COMPLETE",
+                        text = if (isEarlyUnlock) "UNLOCKED EARLY" else "SESSION COMPLETE",
                         fontFamily = JetBrainsMono,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 2.sp,
-                        color = palette.success
+                        color = statusAccent
                     )
                 }
 
@@ -527,11 +677,15 @@ fun ScheduledSuccessScreen(
                     contentPaddingHorizontal = 22.dp,
                     contentPaddingVertical = 28.dp,
                     verticalSpacing = 20.dp,
-                    accentRim = palette.success,
+                    accentRim = statusAccent,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     // Theme-Adaptive Completion Halo Emblem
-                    CompletionHaloEmblem(palette = palette)
+                    CompletionHaloEmblem(
+                        palette = palette,
+                        accentColor = statusAccent,
+                        isEarlyUnlock = isEarlyUnlock
+                    )
 
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -539,7 +693,11 @@ fun ScheduledSuccessScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = scheduleName.ifBlank { "Scheduled Focus" },
+                            text = if (isEarlyUnlock) {
+                                "Ended Before Schedule"
+                            } else {
+                                scheduleName.ifBlank { "Scheduled Focus" }
+                            },
                             fontFamily = palette.displayFont,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
@@ -578,9 +736,24 @@ fun ScheduledSuccessScreen(
                             label = "FOCUSED",
                             scale = 1f,
                             palette = palette,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("scheduled_success_duration_tile")
                         )
-                        if (dailyGoalPercent != null) {
+                        if (isEarlyUnlock && xpPenalty > 0) {
+                            SanctuaryBentoTile(
+                                icon = Icons.Outlined.WarningAmber,
+                                iconTint = palette.error,
+                                value = "-$xpPenalty XP",
+                                valueColor = palette.error,
+                                label = "PENALTY",
+                                scale = 1f,
+                                palette = palette,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("scheduled_success_penalty_tile")
+                            )
+                        } else if (dailyGoalPercent != null) {
                             SanctuaryBentoTile(
                                 icon = Icons.Outlined.CheckCircle,
                                 iconTint = palette.success,
@@ -603,7 +776,18 @@ fun ScheduledSuccessScreen(
                                 modifier = Modifier.weight(1f)
                             )
                         }
-                        if (currentStreak != null) {
+                        if (isEarlyUnlock && dailyGoalPercent != null) {
+                            SanctuaryBentoTile(
+                                icon = Icons.Outlined.Flag,
+                                iconTint = if (dailyGoalPercent >= 100) palette.success else palette.primary,
+                                value = "$dailyGoalPercent%",
+                                valueColor = if (dailyGoalPercent >= 100) palette.success else palette.textPrimary,
+                                label = "GOAL",
+                                scale = 1f,
+                                palette = palette,
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else if (currentStreak != null) {
                             SanctuaryBentoTile(
                                 icon = Icons.Outlined.LocalFireDepartment,
                                 iconTint = palette.warning,
@@ -863,7 +1047,11 @@ private fun SessionWindowStrip(
 }
 
 @Composable
-private fun CompletionHaloEmblem(palette: FocusThemePalette) {
+private fun CompletionHaloEmblem(
+    palette: FocusThemePalette,
+    accentColor: Color = palette.success,
+    isEarlyUnlock: Boolean = false
+) {
     Box(
         modifier = Modifier.size(96.dp),
         contentAlignment = Alignment.Center
@@ -881,7 +1069,7 @@ private fun CompletionHaloEmblem(palette: FocusThemePalette) {
                         val x = cx + (outerR * cos(rad)).toFloat()
                         val y = cy + (outerR * sin(rad)).toFloat()
                         drawCircle(
-                            color = palette.success.copy(alpha = if (i % 2 == 0) 0.78f else 0.30f),
+                            color = accentColor.copy(alpha = if (i % 2 == 0) 0.78f else 0.30f),
                             radius = if (i % 2 == 0) 2.3.dp.toPx() else 1.4.dp.toPx(),
                             center = Offset(x, y)
                         )
@@ -896,7 +1084,7 @@ private fun CompletionHaloEmblem(palette: FocusThemePalette) {
                         val inner = outerR - if (isMajor) 4.dp.toPx() else 2.dp.toPx()
                         val outer = outerR + if (isMajor) 2.dp.toPx() else 1.dp.toPx()
                         drawLine(
-                            color = palette.success.copy(alpha = if (isMajor) 0.78f else 0.32f),
+                            color = accentColor.copy(alpha = if (isMajor) 0.78f else 0.32f),
                             start = Offset(cx + (inner * cos(rad)).toFloat(), cy + (inner * sin(rad)).toFloat()),
                             end = Offset(cx + (outer * cos(rad)).toFloat(), cy + (outer * sin(rad)).toFloat()),
                             strokeWidth = if (isMajor) 1.6.dp.toPx() else 1.dp.toPx(),
@@ -907,16 +1095,16 @@ private fun CompletionHaloEmblem(palette: FocusThemePalette) {
 
                 AppVisualTheme.LIQUID_GLASS -> {
                     drawCircle(
-                        color = palette.success.copy(alpha = 0.14f),
+                        color = accentColor.copy(alpha = 0.14f),
                         radius = outerR,
                         center = Offset(cx, cy)
                     )
                     drawCircle(
                         brush = Brush.sweepGradient(
                             colors = listOf(
-                                palette.success.copy(alpha = 0.25f),
-                                palette.success.copy(alpha = 0.78f),
-                                palette.success.copy(alpha = 0.25f)
+                                accentColor.copy(alpha = 0.25f),
+                                accentColor.copy(alpha = 0.78f),
+                                accentColor.copy(alpha = 0.25f)
                             )
                         ),
                         radius = outerR,
@@ -931,12 +1119,12 @@ private fun CompletionHaloEmblem(palette: FocusThemePalette) {
             modifier = Modifier
                 .size(58.dp)
                 .clip(CircleShape)
-                .background(palette.success),
+                .background(accentColor),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Filled.Check,
-                contentDescription = "Session complete",
+                imageVector = if (isEarlyUnlock) Icons.Outlined.LockOpen else Icons.Filled.Check,
+                contentDescription = if (isEarlyUnlock) "Unlocked early" else "Session complete",
                 tint = palette.background,
                 modifier = Modifier.size(30.dp)
             )

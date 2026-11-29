@@ -114,13 +114,11 @@ fun ThemeScenicBackdropOverlay(
 }
 
 /**
- * NOTHING DOT — Precision Nothing OS Hardware Minimal.
+ * DOT — Clean Minimal Dot-Matrix Atmosphere.
  *
- * 1. Quiet uniform micro-dot field strictly confined to the top edge fade (and bottom edge
- *    fade when [showLowerHorizon] is true), leaving the entire middle reading corridor pure OLED black.
- * 2. Ultra-clean architectural Glyph light rail segments hugging the outer viewport margins
- *    (safely outside foreground card padding) with razor-thin registration ticks.
- * 3. Subtle lower technical horizon rule centered on a single surgical Nothing Red calibration LED.
+ * Pure uniform micro-dot edge fade along the upper viewport (clearly visible yet airy and
+ * unobtrusive) with a quiet matching bottom fade on non-utility pages — zero frame lines,
+ * side rails, or corner brackets.
  */
 private fun DrawScope.drawNothingHardwareFraming(
     palette: FocusThemePalette,
@@ -131,25 +129,26 @@ private fun DrawScope.drawNothingHardwareFraming(
     val w = size.width
     val h = size.height
 
-    // 1. Uniform precision micro-dot matrix along quiet top edge only (strictly single-pitch grid)
-    val pitch = 15.dp.toPx()
-    val dotR = 0.8.dp.toPx()
+    // 1. Crisp uniform micro-dot matrix along the top edge (cleanly visible, zero frame lines)
+    val pitch = 14.dp.toPx()
+    val dotR = 1.05.dp.toPx()
     val cols = ((w - pitch) / pitch).toInt().coerceAtLeast(1)
     val xStart = (w - (cols - 1) * pitch) * 0.5f
 
-    val topBandH = h * (if (variant == ScenicPageVariant.LOCK) 0.12f else 0.16f)
+    val topBandH = h * (if (variant == ScenicPageVariant.LOCK) 0.145f else 0.195f)
     val topRows = (topBandH / pitch).toInt().coerceAtLeast(1)
+    val topPeakAlpha = 0.175f + breath * 0.025f
     for (r in 0..topRows) {
-        val y = pitch * 0.7f + r * pitch
+        val y = pitch * 0.65f + r * pitch
         if (y > topBandH) break
         val vFade = (1f - (y / topBandH)).coerceIn(0f, 1f)
-        val alpha = vFade * vFade * 0.085f
-        if (alpha < 0.006f) continue
+        // Smooth eased falloff so top rows are clearly readable while fading softly into pure OLED black
+        val alpha = vFade * kotlin.math.sqrt(vFade) * topPeakAlpha
+        if (alpha < 0.008f) continue
         for (c in 0 until cols) {
             val x = xStart + c * pitch
-            // Gentle horizontal edge taper so corner framing rails remain ultra crisp
             val nx = ((x / w) - 0.5f) * 2f
-            val hFade = (1f - nx * nx * 0.35f).coerceIn(0.45f, 1f)
+            val hFade = (1f - nx * nx * 0.24f).coerceIn(0.58f, 1f)
             drawCircle(
                 color = palette.textPrimary.copy(alpha = alpha * hFade),
                 radius = dotR,
@@ -158,158 +157,29 @@ private fun DrawScope.drawNothingHardwareFraming(
         }
     }
 
-    // 2. Precision Glyph outer margin rails (placed at 10dp from screen edge, safely clear of 22-28dp card padding)
-    val railInset = 9.dp.toPx()
-    val strokeW = 0.9.dp.toPx()
-    val glyphAlpha = 0.14f + breath * 0.055f
-    val glyphColor = palette.textPrimary.copy(alpha = glyphAlpha)
-    val faintTickColor = palette.textPrimary.copy(alpha = 0.09f)
-
-    // Upper corner precision L-ticks tucked cleanly below status bar safe zone
-    val topBracketY = h * (if (variant == ScenicPageVariant.LOCK) 0.09f else 0.125f)
-    val bracketLen = 10.dp.toPx()
-    // Top-left subtle tick
-    drawLine(
-        color = glyphColor,
-        start = Offset(railInset, topBracketY),
-        end = Offset(railInset, topBracketY + bracketLen),
-        strokeWidth = strokeW,
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = faintTickColor,
-        start = Offset(railInset, topBracketY),
-        end = Offset(railInset + 5.dp.toPx(), topBracketY),
-        strokeWidth = strokeW,
-        cap = StrokeCap.Round
-    )
-    // Top-right subtle tick
-    drawLine(
-        color = glyphColor,
-        start = Offset(w - railInset, topBracketY),
-        end = Offset(w - railInset, topBracketY + bracketLen),
-        strokeWidth = strokeW,
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = faintTickColor,
-        start = Offset(w - railInset, topBracketY),
-        end = Offset(w - railInset - 5.dp.toPx(), topBracketY),
-        strokeWidth = strokeW,
-        cap = StrokeCap.Round
-    )
-
-    // Hero & Lock screens receive symmetrical centered Glyph light bar rails along the quiet side margins;
-    // Utility screens receive a quieter, shorter upper-mid side segment so reading density stays effortless.
-    val isHeroStage = variant == ScenicPageVariant.HOME || variant == ScenicPageVariant.LOCK
-    val railStartY = if (isHeroStage) h * 0.34f else h * 0.28f
-    val railEndY = if (isHeroStage) h * 0.56f else h * 0.40f
-    val railBrush = Brush.verticalGradient(
-        0.0f to Color.Transparent,
-        0.22f to glyphColor,
-        0.78f to glyphColor,
-        1.0f to Color.Transparent,
-        startY = railStartY,
-        endY = railEndY
-    )
-    // Left & right Glyph vertical light bar
-    drawLine(
-        brush = railBrush,
-        start = Offset(railInset, railStartY),
-        end = Offset(railInset, railEndY),
-        strokeWidth = 1.1.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        brush = railBrush,
-        start = Offset(w - railInset, railStartY),
-        end = Offset(w - railInset, railEndY),
-        strokeWidth = 1.1.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-
-    // Tiny millimeter calibration notches centered on each Glyph rail
-    val midRailY = (railStartY + railEndY) * 0.5f
-    val notchLen = 3.5.dp.toPx()
-    drawLine(
-        color = palette.primary.copy(alpha = 0.55f + breath * 0.25f),
-        start = Offset(railInset, midRailY),
-        end = Offset(railInset + notchLen, midRailY),
-        strokeWidth = 1.1.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-    drawLine(
-        color = palette.textPrimary.copy(alpha = 0.24f),
-        start = Offset(w - railInset - notchLen, midRailY),
-        end = Offset(w - railInset, midRailY),
-        strokeWidth = 1.1.dp.toPx(),
-        cap = StrokeCap.Round
-    )
-
-    // 3. Lower uniform micro-dot ground fade + surgical technical horizon rule (omitted on Stats & Settings)
+    // 2. Subtle matching lower micro-dot ground fade (omitted on Stats & Settings)
     if (showLowerHorizon) {
-        val bottomBandTop = h * 0.855f
+        val bottomBandTop = h * 0.85f
         val bottomBandH = h - bottomBandTop
         val bottomRows = (bottomBandH / pitch).toInt().coerceAtLeast(1)
+        val bottomPeakAlpha = 0.105f + breath * 0.015f
         for (r in 0..bottomRows) {
             val y = h - pitch * 0.65f - r * pitch
             if (y < bottomBandTop) break
             val vFade = ((y - bottomBandTop) / bottomBandH).coerceIn(0f, 1f)
-            val alpha = vFade * vFade * 0.075f
-            if (alpha < 0.006f) continue
+            val alpha = vFade * vFade * bottomPeakAlpha
+            if (alpha < 0.008f) continue
             for (c in 0 until cols) {
                 val x = xStart + c * pitch
                 val nx = ((x / w) - 0.5f) * 2f
-                val hFade = (1f - nx * nx * 0.35f).coerceIn(0.45f, 1f)
+                val hFade = (1f - nx * nx * 0.28f).coerceIn(0.52f, 1f)
                 drawCircle(
                     color = palette.textPrimary.copy(alpha = alpha * hFade),
-                    radius = dotR,
+                    radius = dotR * 0.92f,
                     center = Offset(x, y)
                 )
             }
         }
-
-        // Razor-clean lower hardware horizon rule centered on a surgical Nothing Red micro-LED
-        val ruleY = h * (if (variant == ScenicPageVariant.LOCK) 0.93f else 0.915f)
-        val cx = w * 0.5f
-        val centerGap = 14.dp.toPx()
-
-        drawLine(
-            brush = Brush.horizontalGradient(
-                0.0f to Color.Transparent,
-                0.35f to palette.textPrimary.copy(alpha = 0.11f),
-                1.0f to palette.textPrimary.copy(alpha = 0.20f),
-                startX = railInset,
-                endX = (cx - centerGap).coerceAtLeast(railInset + 1f)
-            ),
-            start = Offset(railInset, ruleY),
-            end = Offset(cx - centerGap, ruleY),
-            strokeWidth = 0.75.dp.toPx()
-        )
-        drawLine(
-            brush = Brush.horizontalGradient(
-                0.0f to palette.textPrimary.copy(alpha = 0.20f),
-                0.65f to palette.textPrimary.copy(alpha = 0.11f),
-                1.0f to Color.Transparent,
-                startX = (cx + centerGap).coerceAtLeast(1f),
-                endX = (w - railInset).coerceAtLeast(cx + centerGap + 1f)
-            ),
-            start = Offset(cx + centerGap, ruleY),
-            end = Offset(w - railInset, ruleY),
-            strokeWidth = 0.75.dp.toPx()
-        )
-
-        // Surgical Nothing Red center calibration LED
-        drawCircle(
-            color = palette.primary.copy(alpha = 0.20f + breath * 0.14f),
-            radius = 5.5.dp.toPx(),
-            center = Offset(cx, ruleY)
-        )
-        drawCircle(
-            color = palette.primary.copy(alpha = 0.85f + breath * 0.15f),
-            radius = 1.9.dp.toPx(),
-            center = Offset(cx, ruleY)
-        )
     }
 }
 

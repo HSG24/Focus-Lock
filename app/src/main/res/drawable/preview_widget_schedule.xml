@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="160dp"
+    android:viewportWidth="320"
+    android:viewportHeight="160">
+    <path
+        android:fillColor="#FF111115"
+        android:strokeColor="#FF2A2A33"
+        android:strokeWidth="1.5"
+        android:pathData="M28,4 L292,4 A24,24 0 0,1 316,28 L316,132 A24,24 0 0,1 292,156 L28,156 A24,24 0 0,1 4,132 L4,28 A24,24 0 0,1 28,4 Z" />
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M26,24 A3.5,3.5 0 1,0 26,31 A3.5,3.5 0 1,0 26,24 Z" />
+    <path
+        android:fillColor="#FF9C9CA6"
+        android:pathData="M38,24 L126,24 A3,3 0 0,1 126,30 L38,30 A3,3 0 0,1 38,24 Z" />
+    <!-- Title bar -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M26,56 L204,56 A5,5 0 0,1 204,66 L26,66 A5,5 0 0,1 26,56 Z" />
+    <!-- Time range subtitle -->
+    <path
+        android:fillColor="#FF9C9CA6"
+        android:pathData="M26,78 L164,78 A3.5,3.5 0 0,1 164,85 L26,85 A3.5,3.5 0 0,1 26,78 Z" />
+    <!-- Countdown badge -->
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M26,110 L132,110 A14,14 0 0,1 132,138 L26,138 A14,14 0 0,1 26,110 Z" />
+    <path
+        android:fillColor="#FF1E1E26"
+        android:pathData="M144,110 L236,110 A14,14 0 0,1 236,138 L144,138 A14,14 0 0,1 144,110 Z" />
+</vector>

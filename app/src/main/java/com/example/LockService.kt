@@ -215,7 +215,9 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private data class ScheduledSuccessPayload(
         val scheduleName: String,
         val durationMs: Long,
-        val encouragementMessage: String
+        val encouragementMessage: String,
+        val isEarlyUnlock: Boolean = false,
+        val xpPenalty: Int = 0
     )
 
     private val isStoppingLock = AtomicBoolean(false)
@@ -775,6 +777,8 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                             encouragementMessage = successPayload!!.encouragementMessage,
                             dailyGoalPercent = dailyPct,
                             currentStreak = xpState.currentStreak,
+                            isEarlyUnlock = successPayload!!.isEarlyUnlock,
+                            xpPenalty = successPayload!!.xpPenalty,
                             onDismiss = { stopLock() }
                         )
                     } else if (minimized) {
@@ -803,8 +807,12 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                             pillButtonSizeDp = settingsState.minimalPillButtonSizeDp,
                             iconCache = iconCache,
                             isPreview = false,
+                            quizDifficulty = settingsState.quizDifficulty,
+                            hapticKeypad = settingsState.hapticKeypad,
+                            autoClearWrongAnswer = settingsState.autoClearWrongPin,
                             onLaunchApp = { app -> launchAllowedApp(app) },
-                            onTimerFinished = { handleScheduledTimerFinished() }
+                            onTimerFinished = { handleScheduledTimerFinished() },
+                            onEmergencyUnlock = { focusedMs -> handleScheduledEmergencyUnlock(focusedMs) }
                         )
                     } else {
                         val goalMs = settingsState.dailyGoalMinutes.coerceAtLeast(1L) * 60_000L
@@ -1109,6 +1117,40 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         }
     }
 
+    private fun handleScheduledEmergencyUnlock(focusedDurationMs: Long) {
+        if (!isHandlingScheduledCompletion.compareAndSet(false, true)) return
+
+        scheduleEndWatchJob?.cancel()
+        scheduleEndWatchJob = null
+        stopMonitoringForegroundApp()
+
+        val nowMs = System.currentTimeMillis()
+        val finishedScheduleId = activeScheduleId
+        val finishedScheduleName = activeScheduleName.ifBlank { "Scheduled Focus" }
+        val recordedDurationMs = focusedDurationMs.coerceAtLeast(1_000L)
+
+        finishedScheduleId?.let { id ->
+            FocusScheduleRepository.markOneTimeCompleted(applicationContext, id)
+        }
+
+        // Persist the elapsed focused time first, then apply the -300 XP early unlock penalty
+        finalizeSessionDataOnce(nowMs, overrideDurationMs = recordedDurationMs)
+        FocusXpRepository.applyEarlyScheduleUnlockPenalty(
+            context = applicationContext,
+            scheduleName = finishedScheduleName
+        )
+        NothingFocusWidgetUpdater.scheduleUpdateAll(applicationContext)
+
+        val payload = ScheduledSuccessPayload(
+            scheduleName = finishedScheduleName,
+            durationMs = recordedDurationMs,
+            encouragementMessage = "You unlocked $finishedScheduleName before its scheduled end time. Your focused time has been saved, and ${FocusXpRepository.EARLY_SCHEDULE_UNLOCK_PENALTY_XP} XP was deducted.",
+            isEarlyUnlock = true,
+            xpPenalty = FocusXpRepository.EARLY_SCHEDULE_UNLOCK_PENALTY_XP
+        )
+        presentSuccessOverlay(payload)
+    }
+
     private fun pickScheduledSuccessMessage(durationMs: Long): String {
         val mins = durationMs / 60_000L
         return when {
@@ -1170,8 +1212,12 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             nm?.notify(
                 1,
                 buildServiceNotification(
-                    title = "Scheduled Focus Complete",
-                    text = "${payload.scheduleName} finished · Tap Done to dismiss."
+                    title = if (payload.isEarlyUnlock) "Scheduled Lock Ended Early" else "Scheduled Focus Complete",
+                    text = if (payload.isEarlyUnlock) {
+                        "${payload.scheduleName} unlocked early (-${payload.xpPenalty} XP) · Tap Done to dismiss."
+                    } else {
+                        "${payload.scheduleName} finished · Tap Done to dismiss."
+                    }
                 )
             )
         }

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp"
+    android:height="180dp"
+    android:viewportWidth="180"
+    android:viewportHeight="180">
+    <!-- Obsidian rounded widget card -->
+    <path
+        android:fillColor="#FF111115"
+        android:strokeColor="#FF2A2A33"
+        android:strokeWidth="1.5"
+        android:pathData="M30,4 L150,4 A26,26 0 0,1 176,30 L176,150 A26,26 0 0,1 150,176 L30,176 A26,26 0 0,1 4,150 L4,30 A26,26 0 0,1 30,4 Z" />
+    <!-- Nothing Red status dot top-left -->
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M24,22 A3.5,3.5 0 1,0 24,29 A3.5,3.5 0 1,0 24,22 Z" />
+    <!-- Inactive dotted ring track -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF2E2E38"
+        android:strokeWidth="7"
+        android:pathData="M90,34 A56,56 0 1,0 90,146 A56,56 0 1,0 90,34 Z" />
+    <!-- Active Nothing Red progress arc (~72%) -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFD71921"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:pathData="M90,34 A56,56 0 1,1 36,104" />
+    <!-- Crisp center time bar indicators -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M62,82 L118,82 A4,4 0 0,1 118,90 L62,90 A4,4 0 0,1 62,82 Z" />
+    <path
+        android:fillColor="#FF9C9CA6"
+        android:pathData="M74,97 L106,97 A3,3 0 0,1 106,103 L74,103 A3,3 0 0,1 74,97 Z" />
+    <!-- Bottom metric pill -->
+    <path
+        android:fillColor="#FF1F1F26"
+        android:pathData="M56,152 L124,152 A7,7 0 0,1 124,166 L56,166 A7,7 0 0,1 56,152 Z" />
+</vector>

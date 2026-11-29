@@ -401,7 +401,7 @@ fun RankXpBottomSheet(
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "+10 XP/min • +100 goal bonus",
+                        text = "+10 XP/hr • +100 goal bonus",
                         fontFamily = JetBrainsMono,
                         fontSize = 10.5.sp,
                         color = palette.textSecondary
@@ -892,27 +892,51 @@ fun UnifiedHeroInfographicCard(
                         .padding(end = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = when (report.timeframe) {
+                    val heroCaption = if (selectedBucket != null) {
+                        selectedBucket.tooltipTitle
+                    } else {
+                        when (report.timeframe) {
                             StatsTimeframe.DAY -> "Focus time"
                             StatsTimeframe.WEEK -> "Weekly focus"
                             StatsTimeframe.MONTH -> "Monthly focus"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.textSecondary
-                    )
+                        }
+                    }
+                    val heroDurationMs = selectedBucket?.durationMs ?: report.totalFocusMs
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (selectedBucket != null) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.primary)
+                            )
+                        }
+                        Text(
+                            text = heroCaption,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontSize = 12.5.sp,
+                            fontWeight = if (selectedBucket != null) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (selectedBucket != null) palette.primary else palette.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("hero_focus_caption")
+                        )
+                    }
 
                     RollingMetricText(
-                        text = FocusStatsRepository.formatDurationHero(report.totalFocusMs),
+                        text = FocusStatsRepository.formatDurationHero(heroDurationMs),
                         style = TextStyle(
                             fontFamily = palette.numeralFont,
                             fontSize = 38.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = (-0.8).sp
                         ),
-                        color = palette.textPrimary
+                        color = palette.textPrimary,
+                        modifier = Modifier.testTag("hero_focus_time_value")
                     )
                 }
 

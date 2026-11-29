@@ -3,15 +3,23 @@ package com.example.ui.screens
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,21 +40,23 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -60,8 +70,6 @@ import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -102,34 +110,41 @@ import com.example.data.UpdateUiState
 import com.example.service.FocusNotificationBlockerService
 import com.example.service.FocusPowerBlockerAccessibilityService
 import com.example.ui.components.AllowedAppIconBadge
-import com.example.ui.components.AppearanceAndThemesSection
-import com.example.ui.components.DailyStudyGoalSection
+import com.example.ui.components.CompactThemeStrip
 import com.example.ui.components.ElasticMorphingSegmentedPill
 import com.example.ui.components.ElasticPillSegment
-import com.example.ui.components.FocusLockEmblem
-import com.example.ui.components.HomeScreenWidgetSection
 import com.example.ui.components.LockAllowedAppsSection
 import com.example.ui.components.LockAppsTrayMetrics
 import com.example.ui.components.LockPalette
-import com.example.ui.components.ProtectionAndBlockersSection
 import com.example.ui.components.ScenicPageVariant
+import com.example.ui.components.SettingsActionButton
+import com.example.ui.components.SettingsButtonStyle
+import com.example.ui.components.SettingsNavRow
+import com.example.ui.components.SettingsSubPageHeader
 import com.example.ui.components.ThemeBackdropLayer
 import com.example.ui.components.ThemeScenicBackdropOverlay
 import com.example.ui.components.ThemedDivider
 import com.example.ui.components.ThemedSettingsSectionCard
 import com.example.ui.components.ThemedSettingsSwitchRow
 import com.example.ui.components.WhatsNewBottomSheet
+import com.example.ui.components.WidgetStudioSubPage
 import com.example.ui.components.performClockTickHaptic
 import com.example.ui.components.performKeyTapHaptic
 import com.example.ui.components.rememberFocusHaptics
-import com.example.ui.components.rememberSpringPressScale
 import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class SettingsSubPage {
+    HUB,
+    WIDGET_STUDIO,
+    APPS_AND_LAYOUT,
+    LOCK_BEHAVIOR,
+    PERMISSIONS
+}
+
 @Composable
 fun SettingsScreen(
     settingsState: FocusSettingsState,
@@ -152,6 +167,7 @@ fun SettingsScreen(
     val xpState by FocusXpRepository.observe(context).collectAsStateWithLifecycle()
     val blockerState by NotificationBlockerRepository.observe(context).collectAsStateWithLifecycle()
 
+    var activeSubPage by remember { mutableStateOf(SettingsSubPage.HUB) }
     var showAddAppDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
     var showLocalWhatsNewSheet by remember { mutableStateOf(false) }
@@ -164,6 +180,10 @@ fun SettingsScreen(
     var hasUsagePermission by remember { mutableStateOf(true) }
     var hasNotificationAccess by remember { mutableStateOf(false) }
     var hasAccessibilityGuard by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = activeSubPage != SettingsSubPage.HUB) {
+        activeSubPage = SettingsSubPage.HUB
+    }
 
     LaunchedEffect(Unit) {
         hasOverlayPermission = FocusSettingsRepository.canDrawOverlaysAsync(context)
@@ -189,6 +209,30 @@ fun SettingsScreen(
 
     LaunchedEffect(settingsState.allowedApps) {
         FocusSettingsRepository.preloadAppIcons(context, settingsState.allowedApps)
+    }
+
+    val goalFormatted = remember(settingsState.dailyGoalMinutes) {
+        val h = settingsState.dailyGoalMinutes / 60L
+        val m = settingsState.dailyGoalMinutes % 60L
+        when {
+            h > 0L && m > 0L -> "${h}h ${m}m"
+            h > 0L -> "${h}h"
+            else -> "${m}m"
+        }
+    }
+
+    val readyPermissionsCount = remember(
+        hasOverlayPermission,
+        hasUsagePermission,
+        hasNotificationAccess,
+        hasAccessibilityGuard
+    ) {
+        listOf(
+            hasOverlayPermission,
+            hasUsagePermission,
+            hasNotificationAccess,
+            hasAccessibilityGuard
+        ).count { it }
     }
 
     val onSelectTheme = remember(context, view) {
@@ -229,9 +273,8 @@ fun SettingsScreen(
             }
         }
     }
-    val onOpenGoalDialog = remember(haptics, settingsState.dailyGoalMinutes) {
+    val onOpenGoalDialog = remember(settingsState.dailyGoalMinutes) {
         {
-            haptics.tap()
             goalInputText = settingsState.dailyGoalMinutes.toString()
             showGoalDialog = true
         }
@@ -338,160 +381,324 @@ fun SettingsScreen(
             palette = palette
         )
 
-        Column(
+        AnimatedContent(
+            targetState = activeSubPage,
+            transitionSpec = {
+                val enteringSubPage = targetState != SettingsSubPage.HUB
+                if (enteringSubPage) {
+                    (slideInHorizontally(tween(240)) { it / 5 } + fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(220)) { -it / 6 } + fadeOut(tween(180)))
+                } else {
+                    (slideInHorizontally(tween(240)) { -it / 5 } + fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(220)) { it / 5 } + fadeOut(tween(180)))
+                }
+            },
+            label = "settings_subpage_transition",
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 22.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Settings",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontFamily = palette.displayFont,
-                    fontSize = 22.sp,
-                    color = palette.textPrimary
-                )
-            }
+        ) { page ->
+            when (page) {
+                SettingsSubPage.HUB -> {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 22.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "Settings",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontFamily = palette.displayFont,
+                                fontSize = 23.sp,
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = "v$installedVersion",
+                                fontFamily = JetBrainsMono,
+                                fontSize = 11.sp,
+                                color = palette.textSecondary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(palette.surfaceElevated.copy(alpha = 0.85f))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
 
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 116.dp),
-                verticalArrangement = Arrangement.spacedBy(22.dp)
-            ) {
-                AppearanceAndThemesSection(
-                    selectedTheme = settingsState.appTheme,
-                    onSelectTheme = onSelectTheme
-                )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 118.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp)
+                        ) {
+                            // 1. APPEARANCE
+                            ThemedSettingsSectionCard(title = "APPEARANCE") {
+                                CompactThemeStrip(
+                                    selectedTheme = settingsState.appTheme,
+                                    onSelectTheme = onSelectTheme
+                                )
+                                ThemedDivider(
+                                    palette = palette,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                                SettingsNavRow(
+                                    icon = Icons.Outlined.Widgets,
+                                    title = "Home Screen Widgets",
+                                    subtitle = "Customize style & add directly to home",
+                                    badgeText = "6",
+                                    onClick = { activeSubPage = SettingsSubPage.WIDGET_STUDIO },
+                                    testTag = "settings_nav_widget_studio"
+                                )
+                            }
 
-                HomeScreenWidgetSection(
-                    settingsState = settingsState,
-                    xpState = xpState,
-                    onToggleDottedRing = { enabled ->
-                        view.performClockTickHaptic()
-                        FocusSettingsRepository.setWidgetShowDottedRing(context, enabled)
-                    },
-                    onToggleStudyHours = { enabled ->
-                        view.performClockTickHaptic()
-                        FocusSettingsRepository.setWidgetShowStudyHours(context, enabled)
-                    },
-                    onToggleGoalPercent = { enabled ->
-                        view.performClockTickHaptic()
-                        FocusSettingsRepository.setWidgetShowGoalPercent(context, enabled)
-                    },
-                    onToggleStreakBadge = { enabled ->
-                        view.performClockTickHaptic()
-                        FocusSettingsRepository.setWidgetShowStreakBadge(context, enabled)
-                    },
-                    onToggleRankXpTag = { enabled ->
-                        view.performClockTickHaptic()
-                        FocusSettingsRepository.setWidgetShowRankXpTag(context, enabled)
-                    }
-                )
+                            // 2. FOCUS
+                            ThemedSettingsSectionCard(title = "FOCUS") {
+                                SettingsNavRow(
+                                    icon = Icons.Outlined.Flag,
+                                    title = "Daily Focus Goal",
+                                    subtitle = "+10 XP/hr · +100 goal bonus",
+                                    badgeText = goalFormatted,
+                                    onClick = onOpenGoalDialog,
+                                    testTag = "settings_daily_goal_row"
+                                )
+                                ThemedDivider(
+                                    palette = palette,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                                SettingsNavRow(
+                                    icon = Icons.Outlined.Apps,
+                                    title = "Allowed Apps & Layout",
+                                    subtitle = "${settingsState.allowedApps.size} apps · ${settingsState.lockAppLayout.title}",
+                                    onClick = { activeSubPage = SettingsSubPage.APPS_AND_LAYOUT },
+                                    testTag = "settings_nav_apps_layout"
+                                )
+                                ThemedDivider(
+                                    palette = palette,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                                SettingsNavRow(
+                                    icon = Icons.Outlined.Tune,
+                                    title = "Lock & Quiz Behavior",
+                                    subtitle = "${settingsState.quizDifficulty.label} quiz · ${settingsState.appSwitchGraceSeconds}s grace",
+                                    onClick = { activeSubPage = SettingsSubPage.LOCK_BEHAVIOR },
+                                    testTag = "settings_nav_lock_behavior"
+                                )
+                            }
 
-                DailyStudyGoalSection(
-                    dailyGoalMinutes = settingsState.dailyGoalMinutes,
-                    onSelectGoalMinutes = { mins ->
-                        view.performClockTickHaptic()
-                        FocusSettingsRepository.setDailyGoalMinutes(context, mins)
-                    },
-                    onOpenCustomGoalDialog = onOpenGoalDialog
-                )
+                            // 3. PROTECTION
+                            ThemedSettingsSectionCard(title = "PROTECTION") {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    ThemedSettingsSwitchRow(
+                                        title = "Notification Shield",
+                                        subtitle = "Silence alerts while locked (calls & alarms stay on)",
+                                        checked = settingsState.blockNotificationsDuringLock,
+                                        onCheckedChange = { enabled ->
+                                            FocusSettingsRepository.setBlockNotificationsDuringLock(context, enabled)
+                                        },
+                                        testTag = "switch_block_notifications"
+                                    )
 
-                ProtectionAndBlockersSection(
-                    blockNotifications = settingsState.blockNotificationsDuringLock,
-                    notificationAccessGranted = hasNotificationAccess,
-                    hasBlockedLog = blockerState.lastSessionSummary.isNotEmpty(),
-                    blockPowerMenu = settingsState.blockPowerMenuDuringLock,
-                    accessibilityGranted = hasAccessibilityGuard,
-                    onToggleBlockNotifications = { enabled ->
-                        view.performClockTickHaptic()
-                        FocusSettingsRepository.setBlockNotificationsDuringLock(context, enabled)
-                    },
-                    onOpenNotificationAccessSettings = onOpenNotificationListenerSettings,
-                    onOpenLastUnlockSummary = {
-                        view.performKeyTapHaptic()
-                        NotificationBlockerRepository.openLastSummarySheet(context)
-                    },
-                    onToggleBlockPowerMenu = { enabled ->
-                        view.performClockTickHaptic()
-                        FocusSettingsRepository.setBlockPowerMenuDuringLock(context, enabled)
-                    },
-                    onOpenAccessibilitySettings = onOpenAccessibilitySettings
-                )
+                                    if (blockerState.lastSessionSummary.isNotEmpty()) {
+                                        SettingsActionButton(
+                                            text = "View Last Unlock Digest",
+                                            icon = Icons.Outlined.Visibility,
+                                            style = SettingsButtonStyle.SECONDARY,
+                                            onClick = { NotificationBlockerRepository.openLastSummarySheet(context) },
+                                            testTag = "view_unlock_summary_button"
+                                        )
+                                    }
 
-                AllowedAppsSection(
-                    allowedApps = settingsState.allowedApps,
-                    iconCache = iconCache,
-                    onResetDefaults = onResetDefaults,
-                    onRemoveApp = onRemoveApp,
-                    onOpenAddApp = onOpenAddApp
-                )
+                                    ThemedDivider(palette = palette)
 
-                LockScreenLayoutSection(
-                    allowedApps = settingsState.allowedApps,
-                    selectedLayout = settingsState.lockAppLayout,
-                    pillButtonSizeDp = settingsState.minimalPillButtonSizeDp,
-                    iconCache = iconCache,
-                    onSelectLayout = onSelectLayout,
-                    onSelectPillSize = onSelectPillSize
-                )
+                                    ThemedSettingsSwitchRow(
+                                        title = "Power Menu Guard",
+                                        subtitle = "Dismisses power & restart dialogs while locked",
+                                        checked = settingsState.blockPowerMenuDuringLock,
+                                        onCheckedChange = { enabled ->
+                                            FocusSettingsRepository.setBlockPowerMenuDuringLock(context, enabled)
+                                        },
+                                        testTag = "switch_block_power_menu"
+                                    )
+                                }
 
-                FocusBehaviorSection(
-                    showSessionTimer = settingsState.showSessionTimer,
-                    hapticKeypad = settingsState.hapticKeypad,
-                    autoClearWrongPin = settingsState.autoClearWrongPin,
-                    quizDifficulty = settingsState.quizDifficulty,
-                    appSwitchGraceSeconds = settingsState.appSwitchGraceSeconds,
-                    onToggleSessionTimer = onToggleSessionTimer,
-                    onToggleHapticKeypad = onToggleHapticKeypad,
-                    onToggleAutoClearWrongPin = onToggleAutoClearWrongPin,
-                    onSelectQuizDifficulty = onSelectQuizDifficulty,
-                    onSelectGraceSeconds = onSelectGraceSeconds
-                )
+                                ThemedDivider(
+                                    palette = palette,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
 
-                BackupRestoreSettingsSection(
-                    onOpenBackupRestore = {
-                        view.performKeyTapHaptic()
-                        if (onOpenBackupRestore != null) {
-                            onOpenBackupRestore()
-                        } else {
-                            showLocalBackupScreen = true
+                                SettingsNavRow(
+                                    icon = Icons.Outlined.Shield,
+                                    title = "System Permissions",
+                                    subtitle = "Overlay, usage, notifications & power guard",
+                                    badgeText = if (readyPermissionsCount == 4) "All Ready" else "$readyPermissionsCount/4",
+                                    badgeColor = if (readyPermissionsCount == 4) palette.success else palette.primary,
+                                    onClick = { activeSubPage = SettingsSubPage.PERMISSIONS },
+                                    testTag = "settings_nav_permissions"
+                                )
+                            }
+
+                            // 4. APP & DATA
+                            ThemedSettingsSectionCard(title = "APP & DATA") {
+                                SettingsNavRow(
+                                    icon = Icons.Outlined.Restore,
+                                    title = "Backup & Restore",
+                                    subtitle = "Save or restore settings, stats & schedules",
+                                    onClick = {
+                                        if (onOpenBackupRestore != null) {
+                                            onOpenBackupRestore()
+                                        } else {
+                                            showLocalBackupScreen = true
+                                        }
+                                    },
+                                    testTag = "open_backup_restore_button"
+                                )
+                                ThemedDivider(
+                                    palette = palette,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                                SettingsNavRow(
+                                    icon = Icons.Outlined.AutoAwesome,
+                                    title = "What's New",
+                                    subtitle = "Highlights from the latest update",
+                                    onClick = {
+                                        if (onOpenWhatsNew != null) {
+                                            onOpenWhatsNew()
+                                        } else {
+                                            showLocalWhatsNewSheet = true
+                                        }
+                                    },
+                                    testTag = "whats_new_settings_button"
+                                )
+                                ThemedDivider(
+                                    palette = palette,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+
+                                AppUpdatesFooter(
+                                    updateUiState = updateUiState,
+                                    onCheckForUpdates = onCheckForUpdates,
+                                    onOpenUpdateSheet = onOpenUpdateSheet
+                                )
+                            }
                         }
                     }
-                )
+                }
 
-                AppUpdatesSection(
-                    installedVersion = installedVersion,
-                    updateUiState = updateUiState,
-                    onCheckForUpdates = onCheckForUpdates,
-                    onOpenUpdateSheet = onOpenUpdateSheet,
-                    onOpenWhatsNew = {
-                        view.performKeyTapHaptic()
-                        if (onOpenWhatsNew != null) {
-                            onOpenWhatsNew()
-                        } else {
-                            showLocalWhatsNewSheet = true
+                SettingsSubPage.WIDGET_STUDIO -> {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        SettingsSubPageHeader(
+                            title = "Home Widgets",
+                            subtitle = "Preview, style & add to home screen",
+                            onBack = { activeSubPage = SettingsSubPage.HUB }
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 118.dp)
+                        ) {
+                            WidgetStudioSubPage(
+                                settingsState = settingsState,
+                                xpState = xpState
+                            )
                         }
                     }
-                )
+                }
 
-                PermissionsSection(
-                    hasOverlayPermission = hasOverlayPermission,
-                    hasUsagePermission = hasUsagePermission,
-                    hasNotificationAccess = hasNotificationAccess,
-                    hasAccessibilityGuard = hasAccessibilityGuard,
-                    onOpenOverlaySettings = onOpenOverlaySettings,
-                    onOpenUsageSettings = onOpenUsageSettings,
-                    onOpenNotificationSettings = onOpenNotificationListenerSettings,
-                    onOpenAccessibilitySettings = onOpenAccessibilitySettings
-                )
+                SettingsSubPage.APPS_AND_LAYOUT -> {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        SettingsSubPageHeader(
+                            title = "Apps & Layout",
+                            subtitle = "Lock screen essentials & tray style",
+                            onBack = { activeSubPage = SettingsSubPage.HUB }
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 118.dp),
+                            verticalArrangement = Arrangement.spacedBy(20.dp)
+                        ) {
+                            AllowedAppsSection(
+                                allowedApps = settingsState.allowedApps,
+                                iconCache = iconCache,
+                                onResetDefaults = onResetDefaults,
+                                onRemoveApp = onRemoveApp,
+                                onOpenAddApp = onOpenAddApp
+                            )
+                            LockScreenLayoutSection(
+                                allowedApps = settingsState.allowedApps,
+                                selectedLayout = settingsState.lockAppLayout,
+                                pillButtonSizeDp = settingsState.minimalPillButtonSizeDp,
+                                iconCache = iconCache,
+                                onSelectLayout = onSelectLayout,
+                                onSelectPillSize = onSelectPillSize
+                            )
+                        }
+                    }
+                }
+
+                SettingsSubPage.LOCK_BEHAVIOR -> {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        SettingsSubPageHeader(
+                            title = "Lock & Quiz",
+                            subtitle = "Timer, challenge difficulty & haptics",
+                            onBack = { activeSubPage = SettingsSubPage.HUB }
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 118.dp)
+                        ) {
+                            FocusBehaviorSection(
+                                showSessionTimer = settingsState.showSessionTimer,
+                                hapticKeypad = settingsState.hapticKeypad,
+                                autoClearWrongPin = settingsState.autoClearWrongPin,
+                                quizDifficulty = settingsState.quizDifficulty,
+                                appSwitchGraceSeconds = settingsState.appSwitchGraceSeconds,
+                                onToggleSessionTimer = onToggleSessionTimer,
+                                onToggleHapticKeypad = onToggleHapticKeypad,
+                                onToggleAutoClearWrongPin = onToggleAutoClearWrongPin,
+                                onSelectQuizDifficulty = onSelectQuizDifficulty,
+                                onSelectGraceSeconds = onSelectGraceSeconds
+                            )
+                        }
+                    }
+                }
+
+                SettingsSubPage.PERMISSIONS -> {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        SettingsSubPageHeader(
+                            title = "Permissions",
+                            subtitle = "$readyPermissionsCount of 4 active",
+                            onBack = { activeSubPage = SettingsSubPage.HUB }
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 118.dp)
+                        ) {
+                            PermissionsSection(
+                                hasOverlayPermission = hasOverlayPermission,
+                                hasUsagePermission = hasUsagePermission,
+                                hasNotificationAccess = hasNotificationAccess,
+                                hasAccessibilityGuard = hasAccessibilityGuard,
+                                onOpenOverlaySettings = onOpenOverlaySettings,
+                                onOpenUsageSettings = onOpenUsageSettings,
+                                onOpenNotificationSettings = onOpenNotificationListenerSettings,
+                                onOpenAccessibilitySettings = onOpenAccessibilitySettings
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -539,6 +746,79 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun AppUpdatesFooter(
+    updateUiState: UpdateUiState,
+    onCheckForUpdates: () -> Unit,
+    onOpenUpdateSheet: () -> Unit
+) {
+    val palette = LocalFocusTheme.current
+    val pillShape = remember { RoundedCornerShape(50) }
+    val isChecking = updateUiState is UpdateUiState.Checking
+    val hasUpdate = updateUiState is UpdateUiState.UpdateAvailable
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        when (updateUiState) {
+            is UpdateUiState.UpToDate -> {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(pillShape)
+                        .background(palette.success.copy(alpha = 0.12f), pillShape)
+                        .padding(horizontal = 14.dp, vertical = 9.dp)
+                        .testTag("latest_version_banner"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = palette.success,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(
+                        text = "You are using the latest version",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.textPrimary
+                    )
+                }
+            }
+            is UpdateUiState.Error -> {
+                Text(
+                    text = updateUiState.message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontSize = 12.sp,
+                    color = palette.primary
+                )
+            }
+            else -> Unit
+        }
+
+        SettingsActionButton(
+            text = when {
+                isChecking -> "Checking for Updates..."
+                hasUpdate -> "View Update (${(updateUiState as UpdateUiState.UpdateAvailable).release.tagName})"
+                else -> "Check for Updates"
+            },
+            icon = Icons.Outlined.Refresh,
+            style = if (hasUpdate) SettingsButtonStyle.PRIMARY else SettingsButtonStyle.SECONDARY,
+            isLoading = isChecking,
+            enabled = !isChecking,
+            onClick = {
+                if (hasUpdate) onOpenUpdateSheet() else onCheckForUpdates()
+            },
+            testTag = "check_updates_button"
+        )
+    }
+}
+
+@Composable
 private fun AllowedAppsSection(
     allowedApps: List<AllowedApp>,
     iconCache: Map<String, ImageBitmap>,
@@ -549,25 +829,7 @@ private fun AllowedAppsSection(
     val palette = LocalFocusTheme.current
     val iconShape = CircleShape
 
-    ThemedSettingsSectionCard(
-        title = "ALLOWED APPS IN LOCK MODE",
-        trailingAction = {
-            TextButton(
-                onClick = onResetDefaults,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                modifier = Modifier.testTag("reset_apps_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.RestartAlt,
-                    contentDescription = null,
-                    tint = palette.primary,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text("Defaults", fontSize = 12.sp, color = palette.primary)
-            }
-        }
-    ) {
+    ThemedSettingsSectionCard(title = "ALLOWED APPS (${allowedApps.size})") {
         Column(modifier = Modifier.fillMaxWidth()) {
             if (allowedApps.isEmpty()) {
                 Column(
@@ -584,7 +846,7 @@ private fun AllowedAppsSection(
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "No apps allowed during focus sessions. Add essential apps below.",
+                        text = "No apps allowed during focus sessions.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = palette.textSecondary
                     )
@@ -640,7 +902,7 @@ private fun AllowedAppsSection(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(if (palette.isLiquidGlass) Color(0xFF0C0F15) else palette.surface)
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
@@ -664,11 +926,7 @@ private fun AllowedAppsSection(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = if (app.isPreset) {
-                                            "Built-in essential · Swipe left to remove"
-                                        } else {
-                                            app.packageName
-                                        },
+                                        text = if (app.isPreset) "Essential · Swipe to remove" else app.packageName,
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontSize = 11.sp,
                                         color = palette.textSecondary,
@@ -693,7 +951,7 @@ private fun AllowedAppsSection(
                         if (index < allowedApps.lastIndex) {
                             ThemedDivider(
                                 palette = palette,
-                                modifier = Modifier.padding(horizontal = 14.dp)
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             )
                         }
                     }
@@ -702,28 +960,25 @@ private fun AllowedAppsSection(
 
             ThemedDivider(palette = palette)
 
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-                    .clickable(onClick = onOpenAddApp)
-                    .padding(horizontal = 14.dp, vertical = 14.dp)
-                    .testTag("add_allowed_app_button"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Add,
-                    contentDescription = null,
-                    tint = palette.primary,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
+                SettingsActionButton(
                     text = "Add Allowed App",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontSize = 13.sp,
-                    color = palette.primary
+                    icon = Icons.Outlined.Add,
+                    style = SettingsButtonStyle.PRIMARY,
+                    onClick = onOpenAddApp,
+                    testTag = "add_allowed_app_button"
+                )
+                SettingsActionButton(
+                    text = "Reset to Defaults",
+                    icon = Icons.Outlined.RestartAlt,
+                    style = SettingsButtonStyle.SECONDARY,
+                    onClick = onResetDefaults,
+                    testTag = "reset_apps_button"
                 )
             }
         }
@@ -741,8 +996,8 @@ private fun LockScreenLayoutSection(
 ) {
     val context = LocalContext.current
     val palette = LocalFocusTheme.current
-    val previewShape = remember { RoundedCornerShape(24.dp) }
-    val optionShape = remember { RoundedCornerShape(22.dp) }
+    val previewShape = remember { RoundedCornerShape(22.dp) }
+    val optionShape = remember { RoundedCornerShape(20.dp) }
     val noopPreviewClick = remember<((AllowedApp) -> Unit)> { {} }
     val previewPalette = remember(palette) { LockPalette.fromFocusTheme(palette) }
     val previewApps = remember(allowedApps) {
@@ -750,23 +1005,23 @@ private fun LockScreenLayoutSection(
     }
     var measuredPillRows by remember(previewApps.size, pillButtonSizeDp) { mutableIntStateOf(1) }
 
-    // Exact lock-screen tray width on this device so pill wrapping matches reality 1:1
     val realLockTrayWidthDp = remember(context) {
         val dm = context.resources.displayMetrics
         val screenWidthDp = dm.widthPixels / dm.density.coerceAtLeast(1f)
         LockAppsTrayMetrics.computeLockTrayContentWidthDp(screenWidthDp)
     }
 
-    ThemedSettingsSectionCard(title = "LOCK SCREEN APPS LAYOUT") {
+    ThemedSettingsSectionCard(title = "LOCK SCREEN TRAY") {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(previewShape)
                     .background(previewPalette.background, previewShape)
+                    .border(0.8.dp, palette.borderHighlight.copy(alpha = 0.4f), previewShape)
                     .padding(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -777,7 +1032,7 @@ private fun LockScreenLayoutSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "LIVE 1:1 PREVIEW",
+                        text = "LIVE PREVIEW",
                         fontFamily = JetBrainsMono,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -812,7 +1067,6 @@ private fun LockScreenLayoutSection(
                     }
                 }
 
-                // Render PILL_ROW at exact realLockTrayWidthDp and scale uniformly only if card is narrower
                 if (selectedLayout == LockAppLayout.PILL_ROW) {
                     BoxWithConstraints(
                         modifier = Modifier.fillMaxWidth(),
@@ -998,14 +1252,14 @@ private fun FocusBehaviorSection(
 ) {
     val palette = LocalFocusTheme.current
 
-    ThemedSettingsSectionCard(title = "FOCUS & LOCK BEHAVIOR") {
+    ThemedSettingsSectionCard(title = "LOCK & QUIZ BEHAVIOR") {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             ThemedSettingsSwitchRow(
                 title = "Live Session Timer",
-                subtitle = "Display elapsed focus time on the lock screen",
+                subtitle = "Show elapsed focus time on the lock screen",
                 checked = showSessionTimer,
                 onCheckedChange = onToggleSessionTimer,
                 testTag = "switch_session_timer"
@@ -1014,8 +1268,8 @@ private fun FocusBehaviorSection(
             ThemedDivider(palette = palette)
 
             ThemedSettingsSwitchRow(
-                title = "Keypad Haptic Feedback",
-                subtitle = "Subtle tactile pulse during the unlock challenge",
+                title = "Keypad Haptics",
+                subtitle = "Subtle tactile pulse during unlock questions",
                 checked = hapticKeypad,
                 onCheckedChange = onToggleHapticKeypad,
                 testTag = "switch_haptic_keypad"
@@ -1025,7 +1279,7 @@ private fun FocusBehaviorSection(
 
             ThemedSettingsSwitchRow(
                 title = "Auto-Clear Wrong Answer",
-                subtitle = "Reset input automatically after an incorrect attempt",
+                subtitle = "Clear input automatically after a mistake",
                 checked = autoClearWrongPin,
                 onCheckedChange = onToggleAutoClearWrongPin,
                 testTag = "switch_auto_clear_pin"
@@ -1038,7 +1292,7 @@ private fun FocusBehaviorSection(
                     Text(
                         text = "Question Difficulty",
                         style = MaterialTheme.typography.titleMedium,
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         color = palette.textPrimary
                     )
                     Text(
@@ -1082,7 +1336,7 @@ private fun FocusBehaviorSection(
                     Text(
                         text = "App Launch Grace Period",
                         style = MaterialTheme.typography.titleMedium,
-                        fontSize = 15.sp,
+                        fontSize = 14.5.sp,
                         color = palette.textPrimary
                     )
                     Text(
@@ -1117,296 +1371,6 @@ private fun FocusBehaviorSection(
 }
 
 @Composable
-private fun BackupRestoreSettingsSection(
-    onOpenBackupRestore: () -> Unit
-) {
-    val palette = LocalFocusTheme.current
-    val pillShape = remember { RoundedCornerShape(50) }
-
-    ThemedSettingsSectionCard(title = "DATA & BACKUP") {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(palette.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Restore,
-                        contentDescription = "Backup & Restore",
-                        tint = palette.primary,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Export & Import Backup",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontSize = 15.sp,
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = "Save or restore all settings, stats, XP, schedules & quiz history",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontSize = 12.sp,
-                        color = palette.textSecondary
-                    )
-                }
-            }
-
-            Button(
-                onClick = onOpenBackupRestore,
-                shape = pillShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primaryContainer,
-                    contentColor = palette.textPrimary
-                ),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .testTag("open_backup_restore_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Restore,
-                    contentDescription = null,
-                    tint = palette.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "Open Backup & Restore",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AppUpdatesSection(
-    installedVersion: String,
-    updateUiState: UpdateUiState,
-    onCheckForUpdates: () -> Unit,
-    onOpenUpdateSheet: () -> Unit,
-    onOpenWhatsNew: () -> Unit
-) {
-    val palette = LocalFocusTheme.current
-    val view = LocalView.current
-    val pillShape = remember { RoundedCornerShape(50) }
-
-    ThemedSettingsSectionCard(title = "APP UPDATES") {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(palette.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.SystemUpdate,
-                            contentDescription = "Updates",
-                            tint = palette.primary,
-                            modifier = Modifier.size(19.dp)
-                        )
-                    }
-                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            text = "Focus Lock Releases",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontSize = 15.sp,
-                            color = palette.textPrimary
-                        )
-                        Text(
-                            text = "Installed: v$installedVersion",
-                            fontFamily = JetBrainsMono,
-                            fontSize = 12.sp,
-                            color = palette.textSecondary
-                        )
-                    }
-                }
-
-                when (updateUiState) {
-                    is UpdateUiState.UpToDate -> {
-                        Text(
-                            text = "Latest",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.success,
-                            modifier = Modifier
-                                .clip(pillShape)
-                                .background(palette.success.copy(alpha = 0.14f), pillShape)
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    is UpdateUiState.UpdateAvailable -> {
-                        Text(
-                            text = updateUiState.release.tagName,
-                            fontFamily = JetBrainsMono,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.primary,
-                            modifier = Modifier
-                                .clip(pillShape)
-                                .background(palette.primaryContainer, pillShape)
-                                .clickable { onOpenUpdateSheet() }
-                                .padding(horizontal = 10.dp, vertical = 4.dp)
-                        )
-                    }
-                    else -> Unit
-                }
-            }
-
-            when (updateUiState) {
-                is UpdateUiState.UpToDate -> {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(pillShape)
-                            .background(palette.success.copy(alpha = 0.12f), pillShape)
-                            .padding(horizontal = 14.dp, vertical = 9.dp)
-                            .testTag("latest_version_banner"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.CheckCircle,
-                            contentDescription = null,
-                            tint = palette.success,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = "You are using the latest version",
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = palette.textPrimary
-                        )
-                    }
-                }
-                is UpdateUiState.Error -> {
-                    Text(
-                        text = updateUiState.message,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontSize = 12.sp,
-                        color = palette.primary
-                    )
-                }
-                else -> Unit
-            }
-
-            val isChecking = updateUiState is UpdateUiState.Checking
-            val btnInteraction = remember { MutableInteractionSource() }
-            val btnScale = rememberSpringPressScale(btnInteraction)
-
-            Button(
-                onClick = {
-                    view.performKeyTapHaptic()
-                    if (updateUiState is UpdateUiState.UpdateAvailable) {
-                        onOpenUpdateSheet()
-                    } else {
-                        onCheckForUpdates()
-                    }
-                },
-                enabled = !isChecking,
-                interactionSource = btnInteraction,
-                shape = pillShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.surfaceElevated,
-                    contentColor = palette.textPrimary
-                ),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .graphicsLayer {
-                        scaleX = btnScale
-                        scaleY = btnScale
-                    }
-                    .testTag("check_updates_button")
-            ) {
-                if (isChecking) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(17.dp),
-                        strokeWidth = 2.dp,
-                        color = palette.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Checking GitHub...", fontSize = 13.sp)
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.Refresh,
-                        contentDescription = null,
-                        tint = palette.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (updateUiState is UpdateUiState.UpdateAvailable) {
-                            "View Update (${updateUiState.release.tagName})"
-                        } else {
-                            "Check for Updates"
-                        },
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-
-            Button(
-                onClick = onOpenWhatsNew,
-                shape = pillShape,
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primaryContainer,
-                    contentColor = palette.textPrimary
-                ),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .testTag("whats_new_settings_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.AutoAwesome,
-                    contentDescription = null,
-                    tint = palette.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = "What's New",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-        }
-    }
-}
-
-@Composable
 private fun PermissionsSection(
     hasOverlayPermission: Boolean,
     hasUsagePermission: Boolean,
@@ -1418,31 +1382,35 @@ private fun PermissionsSection(
     onOpenAccessibilitySettings: () -> Unit
 ) {
     val palette = LocalFocusTheme.current
-    ThemedSettingsSectionCard(title = "PERMISSIONS") {
+    ThemedSettingsSectionCard(title = "SYSTEM ACCESS") {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             PermissionStatusRow(
                 title = "Display Over Other Apps",
+                subtitle = "Required to show the focus lock screen",
                 granted = hasOverlayPermission,
                 onClick = onOpenOverlaySettings
             )
             ThemedDivider(palette = palette)
             PermissionStatusRow(
                 title = "Usage Access Monitoring",
+                subtitle = "Detects switching away from allowed apps",
                 granted = hasUsagePermission,
                 onClick = onOpenUsageSettings
             )
             ThemedDivider(palette = palette)
             PermissionStatusRow(
                 title = "Notification Listener Access",
+                subtitle = "Powers Notification Shield while locked",
                 granted = hasNotificationAccess,
                 onClick = onOpenNotificationSettings
             )
             ThemedDivider(palette = palette)
             PermissionStatusRow(
                 title = "Accessibility Power Guard",
+                subtitle = "Blocks power & restart dialogs during focus",
                 granted = hasAccessibilityGuard,
                 onClick = onOpenAccessibilitySettings
             )
@@ -1463,53 +1431,49 @@ private fun DailyGoalDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(30.dp),
+        shape = RoundedCornerShape(28.dp),
         containerColor = palette.surface,
         titleContentColor = palette.textPrimary,
         textContentColor = palette.textSecondary,
         title = { Text("Daily Focus Goal", fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
-                    text = "Choose a preset or enter custom minutes:",
+                    text = "Pick a daily target or enter custom minutes.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = palette.textSecondary
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(60L, 120L, 240L, 360L).forEach { preset ->
-                        val isChosen = goalInputText == preset.toString()
+                    (1..12).forEach { hours ->
+                        val minutes = hours * 60L
+                        val isChosen = goalInputText == minutes.toString()
                         Box(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(38.dp)
+                                .height(36.dp)
                                 .clip(chipShape)
                                 .background(
-                                    color = if (isChosen) {
-                                        if (palette.isLiquidGlass) Color(0xFF283040) else palette.primaryContainer
-                                    } else {
-                                        palette.surfaceElevated
-                                    },
+                                    color = if (isChosen) palette.primary else palette.surfaceElevated,
                                     shape = chipShape
                                 )
                                 .clickable {
                                     view.performClockTickHaptic()
-                                    onGoalInputChange(preset.toString())
-                                },
+                                    onGoalInputChange(minutes.toString())
+                                }
+                                .padding(horizontal = 14.dp)
+                                .testTag("goal_hour_${hours}h"),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "${preset / 60}h",
+                                text = "${hours}h",
                                 fontFamily = JetBrainsMono,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isChosen) {
-                                    if (palette.isLiquidGlass) palette.textPrimary else palette.primary
-                                } else {
-                                    palette.textPrimary
-                                }
+                                color = if (isChosen) palette.onPrimary else palette.textPrimary
                             )
                         }
                     }
@@ -1526,19 +1490,21 @@ private fun DailyGoalDialog(
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Text(
+                    text = "+10 XP/hr · +100 XP goal bonus · -150 XP missed · -300 XP early unlock",
+                    fontFamily = JetBrainsMono,
+                    fontSize = 10.sp,
+                    color = palette.textSecondary.copy(alpha = 0.85f)
+                )
             }
         },
         confirmButton = {
-            Button(
+            SettingsActionButton(
+                text = "Save Goal",
+                style = SettingsButtonStyle.PRIMARY,
                 onClick = onSave,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primary,
-                    contentColor = palette.onPrimary
-                )
-            ) {
-                Text("Save")
-            }
+                modifier = Modifier.width(126.dp)
+            )
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
@@ -1551,6 +1517,7 @@ private fun DailyGoalDialog(
 @Composable
 private fun PermissionStatusRow(
     title: String,
+    subtitle: String,
     granted: Boolean,
     onClick: () -> Unit
 ) {
@@ -1559,7 +1526,7 @@ private fun PermissionStatusRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(pillShape)
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1567,26 +1534,37 @@ private fun PermissionStatusRow(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f)
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 10.dp)
         ) {
             Icon(
                 imageVector = Icons.Outlined.VerifiedUser,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(19.dp),
                 tint = if (granted) palette.success else palette.primary
             )
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontSize = 14.sp,
-                color = palette.textPrimary
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontSize = 14.sp,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontSize = 11.5.sp,
+                    color = palette.textSecondary
+                )
+            }
         }
         Text(
-            text = if (granted) "Granted" else "Configure",
-            style = MaterialTheme.typography.labelMedium,
+            text = if (granted) "Active" else "Enable",
+            fontFamily = JetBrainsMono,
             fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             color = if (granted) palette.success else palette.primary,
             modifier = Modifier
                 .clip(pillShape)
@@ -1636,7 +1614,7 @@ private fun AddAllowedAppDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(30.dp),
+        shape = RoundedCornerShape(28.dp),
         containerColor = palette.surface,
         titleContentColor = palette.textPrimary,
         textContentColor = palette.textSecondary,
@@ -1701,7 +1679,7 @@ private fun AddAllowedAppDialog(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(22.dp))
+                                        .clip(RoundedCornerShape(20.dp))
                                         .clickable { onAddApp(preset) }
                                         .padding(horizontal = 8.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1765,7 +1743,7 @@ private fun AddAllowedAppDialog(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(22.dp))
+                                        .clip(RoundedCornerShape(20.dp))
                                         .clickable { onAddApp(previewAllowedApp) }
                                         .padding(horizontal = 8.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,

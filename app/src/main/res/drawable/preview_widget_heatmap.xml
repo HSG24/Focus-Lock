@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="160dp"
+    android:viewportWidth="320"
+    android:viewportHeight="160">
+    <path
+        android:fillColor="#FF111115"
+        android:strokeColor="#FF2A2A33"
+        android:strokeWidth="1.5"
+        android:pathData="M28,4 L292,4 A24,24 0 0,1 316,28 L316,132 A24,24 0 0,1 292,156 L28,156 A24,24 0 0,1 4,132 L4,28 A24,24 0 0,1 28,4 Z" />
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M26,24 A3.5,3.5 0 1,0 26,31 A3.5,3.5 0 1,0 26,24 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M38,24 L138,24 A3,3 0 0,1 138,30 L38,30 A3,3 0 0,1 38,24 Z" />
+    <!-- Consistency dot matrix rows -->
+    <path
+        android:fillColor="#FF2E2E38"
+        android:pathData="M28,50 h16 v16 h-16 z M52,50 h16 v16 h-16 z M76,50 h16 v16 h-16 z M100,50 h16 v16 h-16 z M124,50 h16 v16 h-16 z M148,50 h16 v16 h-16 z M172,50 h16 v16 h-16 z M196,50 h16 v16 h-16 z M220,50 h16 v16 h-16 z M244,50 h16 v16 h-16 z M268,50 h16 v16 h-16 z" />
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M52,50 h16 v16 h-16 z M100,50 h16 v16 h-16 z M148,50 h16 v16 h-16 z M196,50 h16 v16 h-16 z M244,50 h16 v16 h-16 z M268,50 h16 v16 h-16 z" />
+    <path
+        android:fillColor="#FF2E2E38"
+        android:pathData="M28,76 h16 v16 h-16 z M52,76 h16 v16 h-16 z M76,76 h16 v16 h-16 z M100,76 h16 v16 h-16 z M124,76 h16 v16 h-16 z M148,76 h16 v16 h-16 z M172,76 h16 v16 h-16 z M196,76 h16 v16 h-16 z M220,76 h16 v16 h-16 z M244,76 h16 v16 h-16 z M268,76 h16 v16 h-16 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M28,76 h16 v16 h-16 z M76,76 h16 v16 h-16 z M124,76 h16 v16 h-16 z M172,76 h16 v16 h-16 z M220,76 h16 v16 h-16 z M268,76 h16 v16 h-16 z" />
+    <path
+        android:fillColor="#FF2E2E38"
+        android:pathData="M28,102 h16 v16 h-16 z M52,102 h16 v16 h-16 z M76,102 h16 v16 h-16 z M100,102 h16 v16 h-16 z M124,102 h16 v16 h-16 z M148,102 h16 v16 h-16 z M172,102 h16 v16 h-16 z M196,102 h16 v16 h-16 z M220,102 h16 v16 h-16 z M244,102 h16 v16 h-16 z M268,102 h16 v16 h-16 z" />
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M76,102 h16 v16 h-16 z M124,102 h16 v16 h-16 z M172,102 h16 v16 h-16 z M244,102 h16 v16 h-16 z M268,102 h16 v16 h-16 z" />
+</vector>

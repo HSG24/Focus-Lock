@@ -76,9 +76,10 @@ object FocusXpRepository {
     private const val KEY_DAILY_FOCUS_MS_MAP = "daily_focus_ms_map_json"
     private const val KEY_CACHED_STREAK = "cached_streak"
 
-    const val XP_PER_MINUTE = 10
+    const val XP_PER_HOUR = 10
     const val DAILY_GOAL_BONUS_XP = 100
     const val MISSED_GOAL_PENALTY_XP = 150
+    const val EARLY_SCHEDULE_UNLOCK_PENALTY_XP = 300
 
     @Volatile
     private var _state: MutableStateFlow<FocusXpState>? = null
@@ -157,9 +158,16 @@ object FocusXpRepository {
         val now = System.currentTimeMillis()
 
         val completedMinutes = (durationMs / 60_000L).toInt().coerceAtLeast(0)
-        val earnedXp = completedMinutes * XP_PER_MINUTE
+        val earnedXp = ((durationMs * XP_PER_HOUR) / 3_600_000L).toInt().coerceAtLeast(0)
         if (earnedXp > 0) {
             totalXp += earnedXp
+            val hrs = completedMinutes / 60
+            val remMins = completedMinutes % 60
+            val durationLabel = when {
+                hrs > 0 && remMins > 0 -> "${hrs}h ${remMins}m"
+                hrs > 0 -> "${hrs}h"
+                else -> "${completedMinutes}m"
+            }
             history.add(
                 0,
                 XpHistoryEntry(
@@ -167,7 +175,7 @@ object FocusXpRepository {
                     timestampMs = now,
                     dateKey = dateKey,
                     deltaXp = earnedXp,
-                    reason = "Focused ${completedMinutes}m (+${XP_PER_MINUTE} XP/min)",
+                    reason = "Focused $durationLabel (+${XP_PER_HOUR} XP/hr)",
                     resultingTotalXp = totalXp
                 )
             )
@@ -203,6 +211,48 @@ object FocusXpRepository {
             .apply()
 
         _state?.value = readState(prefs)
+    }
+
+    /**
+     * Deducts [EARLY_SCHEDULE_UNLOCK_PENALTY_XP] (300 XP) when the user emergency-unlocks
+     * a scheduled focus lock before its scheduled end time, clamping total XP cleanly at 0.
+     */
+    @Synchronized
+    fun applyEarlyScheduleUnlockPenalty(
+        context: Context,
+        scheduleName: String
+    ): Int {
+        val appContext = context.applicationContext
+        val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        ensureTrackingStartInitialized(prefs)
+
+        val now = System.currentTimeMillis()
+        val dateKey = dateKeyForMs(now)
+        val currentXp = prefs.getInt(KEY_TOTAL_XP, 0).coerceAtLeast(0)
+        val newXp = (currentXp - EARLY_SCHEDULE_UNLOCK_PENALTY_XP).coerceAtLeast(0)
+        val actualDelta = newXp - currentXp
+        val history = readHistory(prefs.getString(KEY_HISTORY_JSON, "[]")).toMutableList()
+        val label = scheduleName.ifBlank { "Scheduled Focus" }
+
+        history.add(
+            0,
+            XpHistoryEntry(
+                id = UUID.randomUUID().toString(),
+                timestampMs = now,
+                dateKey = dateKey,
+                deltaXp = actualDelta,
+                reason = "Unlocked $label early (-$EARLY_SCHEDULE_UNLOCK_PENALTY_XP XP)",
+                resultingTotalXp = newXp
+            )
+        )
+
+        prefs.edit()
+            .putInt(KEY_TOTAL_XP, newXp)
+            .putString(KEY_HISTORY_JSON, serializeHistory(history.take(60)))
+            .apply()
+
+        _state?.value = readState(prefs)
+        return actualDelta
     }
 
     @Synchronized

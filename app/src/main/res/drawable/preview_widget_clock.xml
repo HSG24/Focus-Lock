@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="180dp"
+    android:height="180dp"
+    android:viewportWidth="180"
+    android:viewportHeight="180">
+    <path
+        android:fillColor="#FF111115"
+        android:strokeColor="#FF2A2A33"
+        android:strokeWidth="1.5"
+        android:pathData="M30,4 L150,4 A26,26 0 0,1 176,30 L176,150 A26,26 0 0,1 150,176 L30,176 A26,26 0 0,1 4,150 L4,30 A26,26 0 0,1 30,4 Z" />
+    <!-- Status dot + header bar -->
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M24,24 A3.5,3.5 0 1,0 24,31 A3.5,3.5 0 1,0 24,24 Z" />
+    <path
+        android:fillColor="#FF9C9CA6"
+        android:pathData="M34,25 L82,25 A2.5,2.5 0 0,1 82,30 L34,30 A2.5,2.5 0 0,1 34,25 Z" />
+    <!-- Bold clock digits blocks -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M26,64 L78,64 A6,6 0 0,1 78,104 L26,104 A6,6 0 0,1 26,64 Z" />
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M87,73 A4,4 0 1,0 87,81 A4,4 0 1,0 87,73 Z" />
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M87,89 A4,4 0 1,0 87,97 A4,4 0 1,0 87,89 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M102,64 L154,64 A6,6 0 0,1 154,104 L102,104 A6,6 0 0,1 102,64 Z" />
+    <!-- Quick lock pill bottom -->
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M24,132 L156,132 A15,15 0 0,1 156,162 L24,162 A15,15 0 0,1 24,132 Z" />
+</vector>

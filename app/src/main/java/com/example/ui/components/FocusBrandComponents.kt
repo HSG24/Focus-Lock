@@ -24,6 +24,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -264,8 +267,14 @@ data class PillNavTab(
 )
 
 /**
- * Minimal floating navigation pill with iOS-style elastic edge-stretching indicator
- * and directional icon/label glide on both tab taps and horizontal swipes/scrubbing.
+ * Split iOS-style floating navigation bar:
+ * - Left: Compact 3-tab floating pill (Focus, Schedule, Stats) with elastic rubber-band
+ *   indicator synced to pager swipe gestures.
+ * - Right: Detached icon-only circular Settings button separated by a crisp gap.
+ *
+ * Switching between the 3-tab pill and the Settings circle triggers a smooth magnetic
+ * pull animation where the pill's right edge stretches subtly toward the Settings circle
+ * while the Settings circle glides leftward toward the pill before settling cleanly apart.
  */
 @Composable
 fun FloatingPillBottomBar(
@@ -273,11 +282,12 @@ fun FloatingPillBottomBar(
     selectedIndex: Int,
     pagerPositionProvider: () -> Float,
     onSelectTab: (Int) -> Unit,
+    isSettingsSelected: Boolean = false,
+    onSelectSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     isPagerDragged: Boolean = false
 ) {
     val palette = LocalFocusTheme.current
-    val haptics = rememberFocusHaptics()
     val pillShape = remember { RoundedCornerShape(50) }
     val indicatorShape = remember { RoundedCornerShape(50) }
     val tabCount = tabs.size.coerceAtLeast(1)
@@ -290,20 +300,80 @@ fun FloatingPillBottomBar(
     val leftEdge = remember { Animatable(selectedIndex.toFloat()) }
     val rightEdge = remember { Animatable((selectedIndex + 1).toFloat()) }
 
+    // Smooth blend between the 3-tab pill (0f) and the detached Settings circle (1f)
+    val settingsProgress by animateFloatAsState(
+        targetValue = if (isSettingsSelected) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.80f,
+            stiffness = 380f
+        ),
+        label = "settings_nav_blend"
+    )
+
+    // Magnetic liquid pull pulse when crossing the gap between main pill and Settings circle
+    val magneticPull = remember { Animatable(0f) }
+    var hasInitializedSettingsState by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(isSettingsSelected) {
+        if (!hasInitializedSettingsState) {
+            hasInitializedSettingsState = true
+            return@LaunchedEffect
+        }
+        magneticPull.snapTo(0f)
+        magneticPull.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.72f,
+                stiffness = 620f
+            )
+        )
+        magneticPull.animateTo(
+            targetValue = 0f,
+            animationSpec = spring(
+                dampingRatio = 0.78f,
+                stiffness = 320f
+            )
+        )
+    }
+
+    val settingsGearRotation by animateFloatAsState(
+        targetValue = if (isSettingsSelected) 48f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.76f,
+            stiffness = 340f
+        ),
+        label = "settings_gear_rotation"
+    )
+
     fun computeLiveDragSpan(pagerPos: Float): Pair<Float, Float> {
         val clamped = pagerPos.coerceIn(0f, maxIdx)
         val frac = clamped - kotlin.math.floor(clamped)
-        val swipeStretch = kotlin.math.sin(frac * Math.PI).toFloat() * 0.30f
+        val swipeStretch = kotlin.math.sin(frac * Math.PI).toFloat() * 0.28f
         val halfStretch = swipeStretch * 0.5f
         val l = (clamped - halfStretch).coerceIn(0f, maxIdx)
         val r = (clamped + 1f + halfStretch).coerceIn(l + 0.85f, tabCount.toFloat())
         return l to r
     }
 
-    LaunchedEffect(selectedIndex, isPagerDragged) {
-        if (isPagerDragged) {
-            // While the user's finger is actively dragging the pager, keep leftEdge/rightEdge
-            // snapped to the live drag position so releasing smoothly morphs forward with zero jump-back.
+    LaunchedEffect(selectedIndex, isPagerDragged, isSettingsSelected) {
+        if (isSettingsSelected) {
+            // Pull active span gracefully toward the right edge as focus hands off to Settings
+            val targetRight = tabCount.toFloat()
+            val targetLeft = (tabCount - 1).coerceAtLeast(0).toFloat()
+            coroutineScope {
+                launch {
+                    rightEdge.animateTo(
+                        targetRight,
+                        spring(dampingRatio = 0.82f, stiffness = 460f)
+                    )
+                }
+                launch {
+                    leftEdge.animateTo(
+                        targetLeft,
+                        spring(dampingRatio = 0.86f, stiffness = 300f)
+                    )
+                }
+            }
+        } else if (isPagerDragged) {
             snapshotFlow { pagerPositionProvider().coerceIn(0f, maxIdx) }.collect { pos ->
                 val (l, r) = computeLiveDragSpan(pos)
                 leftEdge.snapTo(l)
@@ -322,21 +392,18 @@ fun FloatingPillBottomBar(
 
             when {
                 movingRight && !movingLeft -> {
-                    // Moving right: right edge surges ahead first, left edge stretches smoothly behind
                     coroutineScope {
                         launch { rightEdge.animateTo(targetRight, leadSpring) }
                         launch { leftEdge.animateTo(targetLeft, trailSpring) }
                     }
                 }
                 movingLeft && !movingRight -> {
-                    // Moving left: left edge surges ahead first, right edge stretches smoothly behind
                     coroutineScope {
                         launch { leftEdge.animateTo(targetLeft, leadSpring) }
                         launch { rightEdge.animateTo(targetRight, trailSpring) }
                     }
                 }
                 else -> {
-                    // Settling cleanly into the target slot (e.g., after a cancelled drag)
                     coroutineScope {
                         launch { leftEdge.animateTo(targetLeft, leadSpring) }
                         launch { rightEdge.animateTo(targetRight, leadSpring) }
@@ -346,14 +413,8 @@ fun FloatingPillBottomBar(
         }
     }
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        val pillBgModifier = when {
+    val surfaceBgModifier = remember(palette) {
+        when {
             palette.isLiquidGlass -> Modifier.focusGlassPanel(
                 shape = pillShape,
                 palette = palette,
@@ -398,51 +459,209 @@ fun FloatingPillBottomBar(
                     }
                 }
         }
+    }
 
-        Box(
-            modifier = Modifier
-                .widthIn(max = 396.dp)
-                .fillMaxWidth()
-                .height(52.dp)
-                .then(pillBgModifier)
-                .pointerInput(tabCount) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { offset ->
-                            lastScrubbedIndex = currentSelected
-                            val width = size.width.toFloat().coerceAtLeast(1f)
-                            val idx = ((offset.x / width) * tabCount).toInt().coerceIn(0, tabCount - 1)
-                            if (idx != lastScrubbedIndex) {
-                                lastScrubbedIndex = idx
-                                haptics.tick()
-                                currentOnSelect(idx)
-                            }
-                        },
-                        onHorizontalDrag = { change, _ ->
-                            change.consume()
-                            val width = size.width.toFloat().coerceAtLeast(1f)
-                            val idx = ((change.position.x / width) * tabCount).toInt().coerceIn(0, tabCount - 1)
-                            if (idx != lastScrubbedIndex) {
-                                lastScrubbedIndex = idx
-                                haptics.tick()
-                                currentOnSelect(idx)
-                            }
-                        }
-                    )
-                }
-                .padding(4.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        val pull = magneticPull.value
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.testTag("split_floating_nav_container")
         ) {
-            fun computePillSpan(): Pair<Float, Float> {
-                return if (isPagerDragged) {
-                    computeLiveDragSpan(pagerPositionProvider())
-                } else {
-                    val l = leftEdge.value.coerceIn(0f, maxIdx)
-                    val r = rightEdge.value.coerceIn(l + 0.85f, tabCount.toFloat())
-                    l to r
+            // 1. Compact 3-Tab Pill (Focus, Schedule, Stats) — right end pulls slightly toward Settings during switch
+            Box(
+                modifier = Modifier
+                    .widthIn(min = 224.dp, max = 252.dp)
+                    .height(50.dp)
+                    .graphicsLayer {
+                        // Right end stretches & eases subtly rightward toward the Settings circle during transition
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                        scaleX = 1f + pull * 0.022f
+                        scaleY = 1f - pull * 0.014f
+                        translationX = pull * 3.5.dp.toPx()
+                    }
+                    .then(surfaceBgModifier)
+                    .pointerInput(tabCount) {
+                        detectHorizontalDragGestures(
+                            onDragStart = { offset ->
+                                lastScrubbedIndex = currentSelected
+                                val width = size.width.toFloat().coerceAtLeast(1f)
+                                val idx = ((offset.x / width) * tabCount).toInt().coerceIn(0, tabCount - 1)
+                                if (idx != lastScrubbedIndex) {
+                                    lastScrubbedIndex = idx
+                                    currentOnSelect(idx)
+                                }
+                            },
+                            onHorizontalDrag = { change, _ ->
+                                change.consume()
+                                val width = size.width.toFloat().coerceAtLeast(1f)
+                                val idx = ((change.position.x / width) * tabCount).toInt().coerceIn(0, tabCount - 1)
+                                if (idx != lastScrubbedIndex) {
+                                    lastScrubbedIndex = idx
+                                    currentOnSelect(idx)
+                                }
+                            }
+                        )
+                    }
+                    .padding(4.dp)
+                    .testTag("main_nav_pill")
+            ) {
+                fun computePillSpan(): Pair<Float, Float> {
+                    return if (isPagerDragged && !isSettingsSelected) {
+                        computeLiveDragSpan(pagerPositionProvider())
+                    } else {
+                        val l = leftEdge.value.coerceIn(0f, maxIdx)
+                        val r = rightEdge.value.coerceIn(l + 0.85f, tabCount.toFloat())
+                        l to r
+                    }
+                }
+
+                Box(modifier = Modifier.fillMaxSize()) {
+                    // Elastic morphing pill indicator drawn on GPU canvas (glides & fades smoothly when handing off to Settings)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .drawWithCache {
+                                val liquidBrushColors = listOf(Color(0xFF2E384B), Color(0xFF1A202D))
+                                val solarBrushColors = listOf(Color(0xFFFFC947), Color(0xFFFFA014))
+                                onDrawBehind {
+                                    val pillAlpha = (1f - settingsProgress).coerceIn(0f, 1f)
+                                    if (pillAlpha <= 0.01f) return@onDrawBehind
+
+                                    val (spanL, spanR) = computePillSpan()
+                                    val slotW = size.width / tabCount.toFloat()
+                                    val stretchExcess = ((spanR - spanL) - 1f).coerceAtLeast(0f)
+                                    val handoffShiftX = settingsProgress * 14.dp.toPx()
+                                    val vInset = (size.height * (stretchExcess * 0.09f + settingsProgress * 0.14f))
+                                        .coerceIn(0f, size.height * 0.24f)
+                                    val pillX = spanL * slotW + handoffShiftX
+                                    val rawW = ((spanR - spanL) * slotW * (1f - settingsProgress * 0.22f))
+                                    val pillW = rawW.coerceAtLeast(1f)
+                                    val pillH = (size.height - vInset * 2f).coerceAtLeast(1f)
+                                    val corner = CornerRadius(pillH / 2f, pillH / 2f)
+
+                                    when {
+                                        palette.isLiquidGlass -> {
+                                            drawRoundRect(
+                                                brush = Brush.verticalGradient(
+                                                    colors = liquidBrushColors,
+                                                    startY = vInset,
+                                                    endY = vInset + pillH
+                                                ),
+                                                topLeft = Offset(pillX, vInset),
+                                                size = Size(pillW, pillH),
+                                                cornerRadius = corner,
+                                                alpha = pillAlpha
+                                            )
+                                            drawRoundRect(
+                                                brush = Brush.verticalGradient(
+                                                    0.0f to Color.White.copy(alpha = 0.28f),
+                                                    0.5f to Color.Transparent,
+                                                    1.0f to Color.White.copy(alpha = 0.08f),
+                                                    startY = vInset,
+                                                    endY = vInset + pillH
+                                                ),
+                                                topLeft = Offset(pillX, vInset),
+                                                size = Size(pillW, pillH),
+                                                cornerRadius = corner,
+                                                style = Stroke(width = 0.75.dp.toPx()),
+                                                alpha = pillAlpha
+                                            )
+                                        }
+                                        palette.isSolarAmber -> {
+                                            drawRoundRect(
+                                                brush = Brush.verticalGradient(
+                                                    colors = solarBrushColors,
+                                                    startY = vInset,
+                                                    endY = vInset + pillH
+                                                ),
+                                                topLeft = Offset(pillX, vInset),
+                                                size = Size(pillW, pillH),
+                                                cornerRadius = corner,
+                                                alpha = pillAlpha
+                                            )
+                                        }
+                                        else -> {
+                                            drawRoundRect(
+                                                color = palette.primary,
+                                                topLeft = Offset(pillX, vInset),
+                                                size = Size(pillW, pillH),
+                                                cornerRadius = corner,
+                                                alpha = pillAlpha
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        tabs.forEachIndexed { index, tab ->
+                            val isActiveMainTab = !isSettingsSelected && selectedIndex == index
+                            PillTabItem(
+                                tab = tab,
+                                index = index,
+                                isSelected = isActiveMainTab,
+                                spanProvider = { computePillSpan() },
+                                indicatorShape = indicatorShape,
+                                selectedColor = if (palette.isLiquidGlass) palette.textPrimary else palette.onPrimary,
+                                unselectedColor = palette.textSecondary,
+                                onClick = { onSelectTab(index) },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                        }
+                    }
                 }
             }
 
-            Box(modifier = Modifier.fillMaxSize()) {
-                // Elastic morphing pill indicator drawn on GPU canvas
+            // 2. Detached Circular Icon-Only Settings Button — shifts leftward toward the pill during switch
+            val settingsInteraction = remember { MutableInteractionSource() }
+            val settingsPressScale = rememberSpringPressScale(settingsInteraction, pressedScale = 0.90f)
+            val settingsIconTint by animateColorAsState(
+                targetValue = when {
+                    isSettingsSelected && palette.isLiquidGlass -> palette.textPrimary
+                    isSettingsSelected -> palette.onPrimary
+                    else -> palette.textSecondary
+                },
+                animationSpec = spring(
+                    dampingRatio = 0.85f,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "settings_circle_icon_tint"
+            )
+
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .graphicsLayer {
+                        // Settings circle glides leftward toward the main nav pill with subtle liquid stretch during switch
+                        translationX = -pull * 6.dp.toPx()
+                        scaleX = settingsPressScale * (1f + pull * 0.075f)
+                        scaleY = settingsPressScale * (1f - pull * 0.045f)
+                    }
+                    .then(surfaceBgModifier)
+                    .clickable(
+                        interactionSource = settingsInteraction,
+                        indication = null,
+                        onClick = onSelectSettings
+                    )
+                    .padding(4.dp)
+                    .testTag("nav_settings"),
+                contentAlignment = Alignment.Center
+            ) {
+                // Expanding active circle fill inside the detached Settings orb
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -450,59 +669,49 @@ fun FloatingPillBottomBar(
                             val liquidBrushColors = listOf(Color(0xFF2E384B), Color(0xFF1A202D))
                             val solarBrushColors = listOf(Color(0xFFFFC947), Color(0xFFFFA014))
                             onDrawBehind {
-                                val (spanL, spanR) = computePillSpan()
-                                val slotW = size.width / tabCount.toFloat()
-                                val stretchExcess = ((spanR - spanL) - 1f).coerceAtLeast(0f)
-                                val vInset = (size.height * stretchExcess * 0.09f).coerceIn(0f, size.height * 0.12f)
-                                val pillX = spanL * slotW
-                                val pillW = ((spanR - spanL) * slotW).coerceAtLeast(1f)
-                                val pillH = (size.height - vInset * 2f).coerceAtLeast(1f)
-                                val corner = CornerRadius(pillH / 2f, pillH / 2f)
+                                val alpha = settingsProgress.coerceIn(0f, 1f)
+                                if (alpha <= 0.01f) return@onDrawBehind
+
+                                val radius = (size.minDimension * 0.5f) * (0.68f + 0.32f * alpha)
+                                // Starts slightly left (toward main pill) and glides smoothly to center
+                                val cx = size.width * 0.5f - (1f - alpha) * 6.dp.toPx()
+                                val cy = size.height * 0.5f
+                                val center = Offset(cx, cy)
 
                                 when {
                                     palette.isLiquidGlass -> {
-                                        drawRoundRect(
-                                            brush = Brush.verticalGradient(
-                                                colors = liquidBrushColors,
-                                                startY = vInset,
-                                                endY = vInset + pillH
-                                            ),
-                                            topLeft = Offset(pillX, vInset),
-                                            size = Size(pillW, pillH),
-                                            cornerRadius = corner
+                                        drawCircle(
+                                            brush = Brush.verticalGradient(liquidBrushColors),
+                                            radius = radius,
+                                            center = center,
+                                            alpha = alpha
                                         )
-                                        drawRoundRect(
+                                        drawCircle(
                                             brush = Brush.verticalGradient(
                                                 0.0f to Color.White.copy(alpha = 0.28f),
                                                 0.5f to Color.Transparent,
-                                                1.0f to Color.White.copy(alpha = 0.08f),
-                                                startY = vInset,
-                                                endY = vInset + pillH
+                                                1.0f to Color.White.copy(alpha = 0.08f)
                                             ),
-                                            topLeft = Offset(pillX, vInset),
-                                            size = Size(pillW, pillH),
-                                            cornerRadius = corner,
-                                            style = Stroke(width = 0.75.dp.toPx())
+                                            radius = radius,
+                                            center = center,
+                                            style = Stroke(width = 0.75.dp.toPx()),
+                                            alpha = alpha
                                         )
                                     }
                                     palette.isSolarAmber -> {
-                                        drawRoundRect(
-                                            brush = Brush.verticalGradient(
-                                                colors = solarBrushColors,
-                                                startY = vInset,
-                                                endY = vInset + pillH
-                                            ),
-                                            topLeft = Offset(pillX, vInset),
-                                            size = Size(pillW, pillH),
-                                            cornerRadius = corner
+                                        drawCircle(
+                                            brush = Brush.verticalGradient(solarBrushColors),
+                                            radius = radius,
+                                            center = center,
+                                            alpha = alpha
                                         )
                                     }
                                     else -> {
-                                        drawRoundRect(
+                                        drawCircle(
                                             color = palette.primary,
-                                            topLeft = Offset(pillX, vInset),
-                                            size = Size(pillW, pillH),
-                                            cornerRadius = corner
+                                            radius = radius,
+                                            center = center,
+                                            alpha = alpha
                                         )
                                     }
                                 }
@@ -510,26 +719,21 @@ fun FloatingPillBottomBar(
                         }
                 )
 
-                Row(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    tabs.forEachIndexed { index, tab ->
-                        PillTabItem(
-                            tab = tab,
-                            index = index,
-                            isSelected = selectedIndex == index,
-                            spanProvider = { computePillSpan() },
-                            indicatorShape = indicatorShape,
-                            selectedColor = if (palette.isLiquidGlass) palette.textPrimary else palette.onPrimary,
-                            unselectedColor = palette.textSecondary,
-                            onClick = { onSelectTab(index) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                        )
-                    }
-                }
+                Icon(
+                    imageVector = if (isSettingsSelected) {
+                        androidx.compose.material.icons.Icons.Filled.Settings
+                    } else {
+                        androidx.compose.material.icons.Icons.Outlined.Settings
+                    },
+                    contentDescription = "Settings",
+                    tint = settingsIconTint,
+                    modifier = Modifier
+                        .size(19.dp)
+                        .graphicsLayer {
+                            rotationZ = settingsGearRotation
+                            translationX = -pull * 1.5.dp.toPx()
+                        }
+                )
             }
         }
     }
@@ -578,8 +782,7 @@ private fun PillTabItem(
                     delta < -0.02f -> -1f
                     else -> 0f
                 }
-                // Outgoing & incoming button icon+text glide subtly toward the elastic pill edge
-                translationX = dir * stretch * proximity * 8.dp.toPx()
+                translationX = dir * stretch * proximity * 6.dp.toPx()
                 val bounceScale = pressScale * (1f + if (isSelected) stretch * 0.045f else -stretch * proximity * 0.02f)
                 scaleX = bounceScale
                 scaleY = bounceScale
@@ -592,13 +795,13 @@ private fun PillTabItem(
             imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
             contentDescription = tab.label,
             tint = contentColor,
-            modifier = Modifier.size(16.dp)
+            modifier = Modifier.size(15.dp)
         )
-        Box(modifier = Modifier.width(4.dp))
+        Box(modifier = Modifier.width(3.5.dp))
         Text(
             text = tab.label,
             style = MaterialTheme.typography.labelMedium,
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             color = contentColor,
             maxLines = 1,

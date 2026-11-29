@@ -344,6 +344,10 @@ class StatsRepositoryAndUiTest {
             }
         }
 
+        // Open Apps & Layout sub-page from redesigned Settings hub
+        composeRule.onNodeWithTag("settings_nav_apps_layout").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
         // Bento Grid option is absent; Minimal Pills + Pill Button Size slider are displayed
         composeRule.onNodeWithText("Bento Grid").assertDoesNotExist()
         composeRule.onNodeWithTag("pill_size_control_card").performScrollTo().assertIsDisplayed()
@@ -460,10 +464,9 @@ class StatsRepositoryAndUiTest {
         composeRule.onNodeWithText("v1.0.5").assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_section_new").assertIsDisplayed()
         composeRule.onNodeWithText("NEW").assertIsDisplayed()
-        composeRule.onNodeWithText("Nothing Dot Theme").assertIsDisplayed()
-        composeRule.onNodeWithText("Three Distinct Themes").assertIsDisplayed()
-        composeRule.onNodeWithText("Visual Theme Picker").assertIsDisplayed()
-        composeRule.onNodeWithTag("whats_new_section_fixes").assertDoesNotExist()
+        composeRule.onNodeWithText("Redesigned Settings & Widgets").assertIsDisplayed()
+        composeRule.onNodeWithText("New floating navigation bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("whats_new_section_fixes").assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_previous_toggle").assertDoesNotExist()
 
         composeRule.onNodeWithTag("whats_new_got_it_button").performClick()
