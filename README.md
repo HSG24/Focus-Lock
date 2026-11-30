@@ -21,11 +21,11 @@
 ## Table of Contents
 
 - [Why Focus Lock?](#why-focus-lock)
+- [Getting Started (For Users)](#getting-started-for-users)
 - [Features at a Glance](#features-at-a-glance)
 - [Visual Themes & Home Screen Widgets](#visual-themes--home-screen-widgets)
 - [Security, Privacy & Anti-Bypass Design](#security-privacy--anti-bypass-design)
 - [Permissions Explained Simply](#permissions-explained-simply)
-- [Getting Started (For Users)](#getting-started-for-users)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
 - [Building from Source](#building-from-source)
@@ -41,6 +41,15 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
 - **Keeps essentials accessible** so you can still open Phone, Camera/Lens, or apps you explicitly allow.
 - **Runs on autopilot** with scheduled lock windows that start and end at exact times.
 - **Respects your privacy** by keeping your data on your device with no sign-up required.
+
+---
+
+## Getting Started (For Users)
+
+1. Download the latest signed APK from the **[Releases](../../releases/latest)** page and install it on Android 7.0 (API 24) or newer.
+2. Open **Focus Lock** and complete the quick setup checklist to grant **Display over other apps**, **Usage Access**, and (if using schedules) **Alarms & reminders**.
+3. *(Optional)* Enable **Notification Shield** and **Power Guard** in **Settings** for extra distraction protection.
+4. Pick your favorite theme (**Dot**, **Glass**, or **Solar Amber**), choose your allowed essential apps, and slide **Focus Lock** to start your first session.
 
 ---
 
@@ -137,15 +146,6 @@ Focus Lock only asks for permissions needed to keep the lock screen working prop
 | **Install unknown apps** (`REQUEST_INSTALL_PACKAGES`) | Lets you install APK updates downloaded from the in-app updater | Only for in-app updates |
 | **Notification Access** *(Service)* | Silences distracting notifications during lock sessions and saves a local recap | Optional |
 | **Accessibility Service** *(Power Guard)* | Blocks the system power/restart menu during active locks to prevent bypassing | Optional |
-
----
-
-## Getting Started (For Users)
-
-1. Download the latest signed APK from the **[Releases](../../releases/latest)** page and install it on Android 7.0 (API 24) or newer.
-2. Open **Focus Lock** and complete the quick setup checklist to grant **Display over other apps**, **Usage Access**, and (if using schedules) **Alarms & reminders**.
-3. *(Optional)* Enable **Notification Shield** and **Power Guard** in **Settings** for extra distraction protection.
-4. Pick your favorite theme (**Dot**, **Glass**, or **Solar Amber**), choose your allowed essential apps, and slide **Focus Lock** to start your first session.
 
 ---
 
