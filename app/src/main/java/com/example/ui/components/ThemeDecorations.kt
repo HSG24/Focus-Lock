@@ -1090,13 +1090,19 @@ fun ThemeMiniArtPreview(
                 for (r in 0..rows) {
                     val y = 3.dp.toPx() + r * dotPitch
                     val fade = (1f - (y / (h * 0.30f))).coerceIn(0f, 1f)
-                    val a = fade * fade * 0.24f
+                    val a = fade * fade * 0.42f
                     if (a < 0.02f) continue
                     for (c in 0 until cols) {
+                        val cxDot = x0 + c * dotPitch
                         drawCircle(
-                            color = Color.White.copy(alpha = a),
+                            color = previewPalette.primary.copy(alpha = a * 0.35f),
+                            radius = dotR * 2.3f,
+                            center = Offset(cxDot, y)
+                        )
+                        drawCircle(
+                            color = previewPalette.primarySecondary.copy(alpha = a),
                             radius = dotR,
-                            center = Offset(x0 + c * dotPitch, y)
+                            center = Offset(cxDot, y)
                         )
                     }
                 }

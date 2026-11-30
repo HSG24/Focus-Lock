@@ -137,22 +137,31 @@ private fun DrawScope.drawNothingHardwareFraming(
 
     val topBandH = h * (if (variant == ScenicPageVariant.LOCK) 0.155f else 0.235f)
     val topRows = (topBandH / pitch).toInt().coerceAtLeast(1)
-    val topPeakAlpha = 0.18f + breath * 0.025f
+    val topPeakAlpha = 0.34f + breath * 0.06f
+    val haloRadius = dotR * 2.7f
     for (r in 0..topRows) {
         val y = pitch * 0.65f + r * pitch
         if (y > topBandH) break
         val t = (1f - (y / topBandH)).coerceIn(0f, 1f)
-        // Smoothstep falloff so the overhead micro-dots stay cleanly visible across the header
-        // and fade softly to zero right above the 12-o'clock red dot above the Focus clock.
+        // Smoothstep falloff so the overhead glowing red micro-dots stay cleanly visible across
+        // the header and fade softly to zero right above the 12-o'clock red dot above the Focus clock.
         val vFade = t * t * (3f - 2f * t)
         val alpha = vFade * topPeakAlpha
-        if (alpha < 0.008f) continue
+        if (alpha < 0.01f) continue
         for (c in 0 until cols) {
             val x = xStart + c * pitch
             val nx = ((x / w) - 0.5f) * 2f
             val hFade = (1f - nx * nx * 0.20f).coerceIn(0.62f, 1f)
+            val dotAlpha = alpha * hFade
+            // Soft outer red LED glow halo
             drawCircle(
-                color = palette.textPrimary.copy(alpha = alpha * hFade),
+                color = palette.primary.copy(alpha = dotAlpha * 0.30f),
+                radius = haloRadius,
+                center = Offset(x, y)
+            )
+            // Crisp glowing red micro-dot core
+            drawCircle(
+                color = palette.primarySecondary.copy(alpha = dotAlpha),
                 radius = dotR,
                 center = Offset(x, y)
             )
