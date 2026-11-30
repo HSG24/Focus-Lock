@@ -169,16 +169,23 @@ fun BackupRestoreScreen(
         }
     }
 
+    val scrollState = rememberScrollState()
+    val scrollOffsetProvider = remember(scrollState) { { scrollState.value.toFloat() } }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(palette.background)
             .testTag("backup_restore_screen")
     ) {
-        ThemeBackdropLayer(palette = palette)
+        ThemeBackdropLayer(
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
+        )
         ThemeScenicBackdropOverlay(
             variant = ScenicPageVariant.BACKUP,
-            palette = palette
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
         )
 
         Column(
@@ -186,8 +193,11 @@ fun BackupRestoreScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .verticalScroll(scrollState)
+                .padding(bottom = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top bar
+            // Top bar (scrolls with page)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -231,11 +241,8 @@ fun BackupRestoreScreen(
 
             Column(
                 modifier = Modifier
-                    .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(bottom = 32.dp),
+                    .padding(horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Column(

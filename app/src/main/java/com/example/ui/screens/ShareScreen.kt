@@ -17,6 +17,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -31,11 +32,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -65,15 +70,12 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
@@ -120,6 +122,7 @@ import com.example.ui.components.focusGlassPanel
 import com.example.ui.components.performFocusConfirm
 import com.example.ui.components.performFocusReject
 import com.example.ui.components.rememberFocusHaptics
+import com.example.ui.components.rememberLazyListScrollOffsetProvider
 import com.example.ui.components.rememberSpringPressScale
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
@@ -246,139 +249,116 @@ fun ShareScreen(
 
     BackHandler(onBack = handleStepBack)
 
+    val chooseModeScrollState = rememberScrollState()
+    val configureScrollState = rememberScrollState()
+    val linkReadyScrollState = rememberScrollState()
+    val yourLinksListState = rememberLazyListState()
+    val recapScrollState = rememberScrollState()
+    val yourLinksScrollOffsetProvider = rememberLazyListScrollOffsetProvider(yourLinksListState)
+
+    LaunchedEffect(currentStep) {
+        when (currentStep) {
+            ShareStep.CHOOSE_MODE -> Unit
+            ShareStep.CONFIGURE -> configureScrollState.scrollTo(0)
+            ShareStep.LINK_READY -> linkReadyScrollState.scrollTo(0)
+            ShareStep.YOUR_LINKS -> yourLinksListState.scrollToItem(0)
+            ShareStep.RECAP_CARD -> recapScrollState.scrollTo(0)
+        }
+    }
+
+    val scrollOffsetProvider = remember(
+        chooseModeScrollState,
+        configureScrollState,
+        linkReadyScrollState,
+        recapScrollState,
+        yourLinksScrollOffsetProvider
+    ) {
+        {
+            when (currentStep) {
+                ShareStep.CHOOSE_MODE -> chooseModeScrollState.value.toFloat()
+                ShareStep.CONFIGURE -> configureScrollState.value.toFloat()
+                ShareStep.LINK_READY -> linkReadyScrollState.value.toFloat()
+                ShareStep.YOUR_LINKS -> yourLinksScrollOffsetProvider()
+                ShareStep.RECAP_CARD -> recapScrollState.value.toFloat()
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(palette.background)
     ) {
-        ThemeBackdropLayer(palette = palette)
+        ThemeBackdropLayer(
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
+        )
         ThemeScenicBackdropOverlay(
             variant = ScenicPageVariant.SHARE,
-            palette = palette
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
         )
 
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = when (currentStep) {
-                                ShareStep.CHOOSE_MODE -> "Share"
-                                ShareStep.CONFIGURE -> if (selectedMode == ShareMode.LIVE) "Live Share" else "Range Share"
-                                ShareStep.LINK_READY -> "Link Ready"
-                                ShareStep.YOUR_LINKS -> "Your Links"
-                                ShareStep.RECAP_CARD -> "Recap Card"
-                            },
-                            fontFamily = palette.displayFont,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.textPrimary
-                        )
+        AnimatedContent(
+            targetState = currentStep,
+            transitionSpec = {
+                val forward = targetState.depth >= initialState.depth
+                val dir = if (forward) 1 else -1
+                (slideInHorizontally(
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                ) { w -> (w * 0.16f * dir).toInt() } + fadeIn(
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                )) togetherWith (slideOutHorizontally(
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)
+                ) { w -> (-w * 0.12f * dir).toInt() } + fadeOut(
+                    animationSpec = spring(stiffness = Spring.StiffnessMedium)
+                ))
+            },
+            label = "share_step_transition",
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) { step ->
+            val stepTitle = when (step) {
+                ShareStep.CHOOSE_MODE -> "Share"
+                ShareStep.CONFIGURE -> if (selectedMode == ShareMode.LIVE) "Live Share" else "Range Share"
+                ShareStep.LINK_READY -> "Link Ready"
+                ShareStep.YOUR_LINKS -> "Your Links"
+                ShareStep.RECAP_CARD -> "Recap Card"
+            }
+            val topBar: @Composable () -> Unit = {
+                ShareScrollableTopBar(
+                    title = stepTitle,
+                    showRefreshAction = step == ShareStep.YOUR_LINKS,
+                    isLoadingLinks = isLoadingLinks,
+                    onBack = {
+                        haptics.tick()
+                        handleStepBack()
                     },
-                    navigationIcon = {
-                        ShareCircleIconButton(
-                            icon = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            onClick = {
-                                haptics.tick()
-                                handleStepBack()
-                            },
-                            modifier = Modifier
-                                .padding(start = 8.dp)
-                                .testTag("share_back_button")
-                        )
+                    onRefreshLinks = {
+                        haptics.tick()
+                        refreshSharedLinks()
                     },
-                    actions = {
-                        if (currentStep == ShareStep.YOUR_LINKS) {
-                            ShareCircleIconButton(
-                                icon = Icons.Outlined.Refresh,
-                                contentDescription = "Refresh Links",
-                                enabled = !isLoadingLinks,
-                                onClick = {
-                                    haptics.tick()
-                                    refreshSharedLinks()
-                                },
-                                modifier = Modifier
-                                    .padding(end = 8.dp)
-                                    .testTag("refresh_your_links_button")
-                            )
-                        } else {
-                            val pillInteraction = remember { MutableInteractionSource() }
-                            val pillScale = rememberSpringPressScale(pillInteraction, pressedScale = 0.94f)
-                            Box(
-                                modifier = Modifier
-                                    .padding(end = 14.dp)
-                                    .heightIn(min = 48.dp)
-                                    .graphicsLayer {
-                                        scaleX = pillScale
-                                        scaleY = pillScale
-                                    }
-                                    .clickable(
-                                        interactionSource = pillInteraction,
-                                        indication = null
-                                    ) {
-                                        haptics.segment()
-                                        errorMessage = null
-                                        currentStep = ShareStep.YOUR_LINKS
-                                    }
-                                    .testTag("your_links_topbar_button"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier
-                                        .focusGlassPanel(shape = RoundedCornerShape(50), palette = palette)
-                                        .padding(horizontal = 13.dp, vertical = 8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Link,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(15.dp),
-                                        tint = palette.primary
-                                    )
-                                    Text(
-                                        text = "Links",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = palette.textPrimary
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent)
+                    onOpenYourLinks = {
+                        haptics.segment()
+                        errorMessage = null
+                        currentStep = ShareStep.YOUR_LINKS
+                    }
                 )
             }
-        ) { innerPadding ->
-            AnimatedContent(
-                targetState = currentStep,
-                transitionSpec = {
-                    val forward = targetState.depth >= initialState.depth
-                    val dir = if (forward) 1 else -1
-                    (slideInHorizontally(
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
-                    ) { w -> (w * 0.16f * dir).toInt() } + fadeIn(
-                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                    )) togetherWith (slideOutHorizontally(
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)
-                    ) { w -> (-w * 0.12f * dir).toInt() } + fadeOut(
-                        animationSpec = spring(stiffness = Spring.StiffnessMedium)
-                    ))
-                },
-                label = "share_step_transition",
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) { step ->
-                when (step) {
-                    ShareStep.CHOOSE_MODE -> {
+
+            when (step) {
+                ShareStep.CHOOSE_MODE -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(chooseModeScrollState)
+                    ) {
+                        topBar()
                         Column(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
+                                .fillMaxWidth()
                                 .padding(horizontal = 20.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -500,6 +480,7 @@ fun ShareScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                         }
                     }
+                }
 
                     ShareStep.CONFIGURE -> {
                         val previewSummary = remember(
@@ -519,10 +500,15 @@ fun ShareScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(horizontal = 20.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                                .verticalScroll(configureScrollState)
                         ) {
+                            topBar()
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
                             if (selectedMode == ShareMode.LIVE) {
                                 LiveShareConfigSection(
                                     useCustomDate = liveUseCustomDate,
@@ -650,6 +636,7 @@ fun ShareScreen(
                             }
 
                             Spacer(modifier = Modifier.height(12.dp))
+                            }
                         }
                     }
 
@@ -662,6 +649,8 @@ fun ShareScreen(
                                 isStopped = linkStoppedInResult,
                                 isStopping = isStoppingLive,
                                 errorMessage = errorMessage,
+                                scrollState = linkReadyScrollState,
+                                headerContent = topBar,
                                 onCopyLink = {
                                     haptics.confirm()
                                     copyUrlToClipboard(context, result.url)
@@ -706,6 +695,8 @@ fun ShareScreen(
                             errorMessage = linksErrorMessage,
                             busyLinkId = busyLinkId,
                             copiedLinkId = copiedLinkId,
+                            listState = yourLinksListState,
+                            headerContent = topBar,
                             onRetry = refreshSharedLinks,
                             onCopyLink = { item ->
                                 haptics.confirm()
@@ -744,12 +735,13 @@ fun ShareScreen(
                         ShareRecapCardStudio(
                             allSessions = allSessions,
                             xpState = xpState,
-                            dailyGoalMinutes = settingsState.dailyGoalMinutes
+                            dailyGoalMinutes = settingsState.dailyGoalMinutes,
+                            scrollState = recapScrollState,
+                            headerContent = topBar
                         )
                     }
                 }
             }
-        }
     }
 
     val pendingDelete = linkPendingDelete
@@ -1593,12 +1585,101 @@ private fun PreviewMiniStatPill(
 }
 
 @Composable
+private fun ShareScrollableTopBar(
+    title: String,
+    showRefreshAction: Boolean,
+    isLoadingLinks: Boolean,
+    onBack: () -> Unit,
+    onRefreshLinks: () -> Unit,
+    onOpenYourLinks: () -> Unit
+) {
+    val palette = LocalFocusTheme.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        ShareCircleIconButton(
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "Back",
+            onClick = onBack,
+            modifier = Modifier.testTag("share_back_button")
+        )
+
+        Text(
+            text = title,
+            fontFamily = palette.displayFont,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+
+        if (showRefreshAction) {
+            ShareCircleIconButton(
+                icon = Icons.Outlined.Refresh,
+                contentDescription = "Refresh Links",
+                enabled = !isLoadingLinks,
+                onClick = onRefreshLinks,
+                modifier = Modifier.testTag("refresh_your_links_button")
+            )
+        } else {
+            val pillInteraction = remember { MutableInteractionSource() }
+            val pillScale = rememberSpringPressScale(pillInteraction, pressedScale = 0.94f)
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .graphicsLayer {
+                        scaleX = pillScale
+                        scaleY = pillScale
+                    }
+                    .clickable(
+                        interactionSource = pillInteraction,
+                        indication = null,
+                        onClick = onOpenYourLinks
+                    )
+                    .testTag("your_links_topbar_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .focusGlassPanel(shape = RoundedCornerShape(50), palette = palette)
+                        .padding(horizontal = 13.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Link,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp),
+                        tint = palette.primary
+                    )
+                    Text(
+                        text = "Your Links",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textPrimary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun LinkReadySection(
     result: ShareLinkResult,
     isCopied: Boolean,
     isStopped: Boolean,
     isStopping: Boolean,
     errorMessage: String?,
+    scrollState: ScrollState,
+    headerContent: @Composable () -> Unit,
     onCopyLink: () -> Unit,
     onOpenBrowser: () -> Unit,
     onSystemShare: () -> Unit,
@@ -1613,10 +1694,15 @@ private fun LinkReadySection(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .verticalScroll(scrollState)
     ) {
+        headerContent()
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1856,6 +1942,7 @@ private fun LinkReadySection(
                 color = palette.textSecondary
             )
         }
+        }
     }
 }
 
@@ -1872,6 +1959,8 @@ private fun YourLinksSection(
     errorMessage: String?,
     busyLinkId: String?,
     copiedLinkId: String?,
+    listState: LazyListState,
+    headerContent: @Composable () -> Unit,
     onRetry: () -> Unit,
     onCopyLink: (SharedLinkItem) -> Unit,
     onViewLink: (SharedLinkItem) -> Unit,
@@ -1891,13 +1980,20 @@ private fun YourLinksSection(
     val view = LocalView.current
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item(key = "your_links_header", contentType = "header") {
+            headerContent()
+        }
+
         if (errorMessage != null) {
             item(key = "links_error", contentType = "error_banner") {
-                ErrorBanner(message = errorMessage)
+                Box(modifier = Modifier.padding(horizontal = 20.dp)) {
+                    ErrorBanner(message = errorMessage)
+                }
             }
         }
 
@@ -1921,6 +2017,7 @@ private fun YourLinksSection(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
                         .focusGlassPanel(shape = RoundedCornerShape(30.dp), palette = palette)
                 ) {
                     Column(
@@ -1982,7 +2079,8 @@ private fun YourLinksSection(
                     },
                     height = 40.dp,
                     fontSize = 11.5.sp,
-                    fontFamily = palette.displayFont
+                    fontFamily = palette.displayFont,
+                    modifier = Modifier.padding(horizontal = 20.dp)
                 )
             }
 
@@ -1991,6 +2089,7 @@ private fun YourLinksSection(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
                             .focusGlassPanel(shape = RoundedCornerShape(26.dp), palette = palette)
                     ) {
                         Text(
@@ -2026,6 +2125,7 @@ private fun YourLinksSection(
                     )
                     SwipeToDismissBox(
                         state = swipeState,
+                        modifier = Modifier.padding(horizontal = 20.dp),
                         backgroundContent = {
                             val direction = swipeState.dismissDirection
                             val isCopy = direction == SwipeToDismissBoxValue.StartToEnd

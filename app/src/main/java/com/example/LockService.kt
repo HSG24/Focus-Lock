@@ -114,7 +114,6 @@ import com.example.ui.components.LockPalette
 import com.example.ui.components.ManualLockScreen
 import com.example.ui.components.ScheduledLockScreen
 import com.example.ui.components.ScheduledSuccessScreen
-import com.example.ui.components.ThemeBackdropLayer
 import com.example.ui.components.ThemedTimerRing
 import com.example.ui.components.focusGlassPanel
 import com.example.ui.components.performFocusGestureEnd

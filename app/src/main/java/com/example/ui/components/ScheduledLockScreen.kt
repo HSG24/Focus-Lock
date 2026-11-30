@@ -198,16 +198,30 @@ fun ScheduledLockScreen(
     }
     val percentDone = (progressFraction * 100f).roundToInt().coerceIn(0, 100)
 
+    val scrollState = rememberScrollState()
+    val quizScrollState = rememberScrollState()
+    val scrollOffsetProvider = remember(scrollState, quizScrollState) {
+        {
+            if (isPreview) 0f
+            else if (showEmergencyQuiz) quizScrollState.value.toFloat()
+            else scrollState.value.toFloat()
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(palette.background)
             .testTag(if (isPreview) "scheduled_lock_preview_canvas" else "scheduled_lock_screen_root")
     ) {
-        ThemeBackdropLayer(palette = palette)
+        ThemeBackdropLayer(
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
+        )
         ThemeScenicBackdropOverlay(
             variant = ScenicPageVariant.LOCK,
-            palette = palette
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
         )
 
         // Soft centered focal aura behind the monolith to anchor depth
@@ -236,6 +250,7 @@ fun ScheduledLockScreen(
                         hapticKeypad = hapticKeypad,
                         autoClearWrongAnswer = autoClearWrongAnswer,
                         warningBannerText = "Emergency unlock · -${FocusXpRepository.EARLY_SCHEDULE_UNLOCK_PENALTY_XP} XP if unlocked early",
+                        scrollState = quizScrollState,
                         onBackToLock = {
                             if (hapticKeypad) haptics.tick()
                             quizFreezeMs = null
@@ -277,7 +292,7 @@ fun ScheduledLockScreen(
                         Modifier
                             .statusBarsPadding()
                             .navigationBarsPadding()
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(scrollState)
                             .padding(horizontal = 22.dp, vertical = 20.dp)
                     }
                 ),
@@ -599,13 +614,18 @@ fun ScheduledSuccessScreen(
         }
     }
 
+    val scrollState = rememberScrollState()
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(palette.background)
             .testTag("scheduled_success_screen")
     ) {
-        ThemeBackdropLayer(palette = palette)
+        ThemeBackdropLayer(
+            palette = palette,
+            scrollOffsetProvider = { scrollState.value.toFloat() }
+        )
 
         SanctuaryAmbientHalo(
             accent = statusAccent,
@@ -617,7 +637,7 @@ fun ScheduledSuccessScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(horizontal = 22.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center

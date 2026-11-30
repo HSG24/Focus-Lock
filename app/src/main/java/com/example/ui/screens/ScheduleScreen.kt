@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -106,6 +107,7 @@ import com.example.ui.components.ThemeBackdropLayer
 import com.example.ui.components.ThemeScenicBackdropOverlay
 import com.example.ui.components.focusGlassPanel
 import com.example.ui.components.rememberFocusHaptics
+import com.example.ui.components.rememberLazyListScrollOffsetProvider
 import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
@@ -151,6 +153,8 @@ fun ScheduleScreen(
     val nextWindow = remember(scheduleState.schedules) {
         FocusScheduleRepository.findNextUpcomingWindow(scheduleState.schedules)
     }
+    val listState = rememberLazyListState()
+    val scrollOffsetProvider = rememberLazyListScrollOffsetProvider(listState)
 
     Box(
         modifier = modifier
@@ -159,10 +163,14 @@ fun ScheduleScreen(
             .navigationBarsPadding()
             .testTag("schedule_screen_root")
     ) {
-        ThemeBackdropLayer(palette = palette)
+        ThemeBackdropLayer(
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
+        )
         ThemeScenicBackdropOverlay(
             variant = ScenicPageVariant.SCHEDULE,
-            palette = palette
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
         )
 
         Column(
@@ -170,72 +178,75 @@ fun ScheduleScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // Minimal Header
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 22.dp, end = 18.dp, top = 12.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = "Schedule",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontFamily = palette.displayFont,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = if (nextWindow != null) {
-                            val rel = FocusScheduleRepository.formatRelativeCountdown(nextWindow.startTimeMs)
-                            if (nextWindow.isCurrentlyActive) "Active · ${nextWindow.schedule.name}"
-                            else "Next · ${nextWindow.schedule.name} in $rel"
-                        } else {
-                            "Automated strict countdown locks"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontSize = 12.sp,
-                        color = palette.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(palette.primary)
-                        .clickable {
-                            haptics.tap()
-                            editingSchedule = null
-                            showCreateDialog = true
-                        }
-                        .padding(horizontal = 14.dp, vertical = 9.dp)
-                        .testTag("add_schedule_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = "New Schedule",
-                        tint = palette.onPrimary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "New",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.onPrimary
-                    )
-                }
-            }
-
             SchedulesListContent(
+                listState = listState,
+                headerContent = {
+                    // Minimal Header (scrolls with page)
+                    Row(
+                        modifier = Modifier
+                            .widthIn(max = 600.dp)
+                            .fillMaxWidth()
+                            .padding(start = 2.dp, top = 4.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "Schedule",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontFamily = palette.displayFont,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.textPrimary
+                            )
+                            Text(
+                                text = if (nextWindow != null) {
+                                    val rel = FocusScheduleRepository.formatRelativeCountdown(nextWindow.startTimeMs)
+                                    if (nextWindow.isCurrentlyActive) "Active · ${nextWindow.schedule.name}"
+                                    else "Next · ${nextWindow.schedule.name} in $rel"
+                                } else {
+                                    "Automated strict countdown locks"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontSize = 12.sp,
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.primary)
+                                .clickable {
+                                    haptics.tap()
+                                    editingSchedule = null
+                                    showCreateDialog = true
+                                }
+                                .padding(horizontal = 14.dp, vertical = 9.dp)
+                                .testTag("add_schedule_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "New Schedule",
+                                tint = palette.onPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "New",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.onPrimary
+                            )
+                        }
+                    }
+                },
                 schedules = scheduleState.schedules,
                 needsOverlayPermission = !hasOverlayPermission,
                 needsExactAlarmPermission = !hasExactAlarmPermission,
@@ -302,6 +313,8 @@ fun ScheduleScreen(
 
 @Composable
 private fun SchedulesListContent(
+    listState: LazyListState,
+    headerContent: @Composable () -> Unit,
     schedules: List<FocusSchedule>,
     needsOverlayPermission: Boolean,
     needsExactAlarmPermission: Boolean,
@@ -318,11 +331,16 @@ private fun SchedulesListContent(
     val pillShape = remember { RoundedCornerShape(50) }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item(key = "schedule_header", contentType = "header") {
+            headerContent()
+        }
+
         // One-tap permission pills when required for reliable on-time background locking
         if (needsOverlayPermission) {
             item(key = "schedule_overlay_permission_pill") {

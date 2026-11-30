@@ -29,12 +29,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -190,6 +192,13 @@ fun FirstInstallSetupScreen(
         }
     }
 
+    val scrollState = rememberScrollState()
+    val scrollOffsetProvider = remember(scrollState) { { scrollState.value.toFloat() } }
+
+    LaunchedEffect(step) {
+        scrollState.scrollTo(0)
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -198,7 +207,8 @@ fun FirstInstallSetupScreen(
     ) {
         SetupEditorialSpotlightBackdrop(
             step = step,
-            palette = palette
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
         )
 
         Column(
@@ -210,64 +220,75 @@ fun FirstInstallSetupScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Top progress bar & step navigation
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 420.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                if (step > 0) {
-                    IconButton(
-                        onClick = {
-                            haptics.tick()
-                            step -= 1
-                        },
-                        modifier = Modifier
-                            .size(44.dp)
-                            .testTag("setup_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Previous step",
-                            tint = palette.textPrimary
-                        )
-                    }
-                } else {
-                    Spacer(modifier = Modifier.size(44.dp))
-                }
-
-                // Clean editorial progress indicator
-                ThemedProgressSegments(
-                    total = TOTAL_SETUP_STEPS,
-                    completed = step,
-                    activeIndex = step,
-                    palette = palette,
-                    modifier = Modifier
-                        .width(124.dp)
-                        .testTag("setup_step_dots")
-                )
-
-                Text(
-                    text = "${step + 1}/$TOTAL_SETUP_STEPS",
-                    fontFamily = JetBrainsMono,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textSecondary,
-                    modifier = Modifier.width(44.dp),
-                    textAlign = TextAlign.End
-                )
-            }
-
-            // Center scrollable content
-            Box(
+            // Scrollable top progress bar + center step content
+            BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                contentAlignment = Alignment.Center
             ) {
+                val stepContentMinHeight = (maxHeight - 52.dp).coerceAtLeast(0.dp)
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Top progress bar & step navigation (scrolls with page)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 420.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        if (step > 0) {
+                            IconButton(
+                                onClick = {
+                                    haptics.tick()
+                                    step -= 1
+                                },
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .testTag("setup_back_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Previous step",
+                                    tint = palette.textPrimary
+                                )
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.size(44.dp))
+                        }
+
+                        // Clean editorial progress indicator
+                        ThemedProgressSegments(
+                            total = TOTAL_SETUP_STEPS,
+                            completed = step,
+                            activeIndex = step,
+                            palette = palette,
+                            modifier = Modifier
+                                .width(124.dp)
+                                .testTag("setup_step_dots")
+                        )
+
+                        Text(
+                            text = "${step + 1}/$TOTAL_SETUP_STEPS",
+                            fontFamily = JetBrainsMono,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.textSecondary,
+                            modifier = Modifier.width(44.dp),
+                            textAlign = TextAlign.End
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = stepContentMinHeight),
+                        contentAlignment = Alignment.Center
+                    ) {
                 AnimatedContent(
                     targetState = step,
                     transitionSpec = {
@@ -337,6 +358,8 @@ fun FirstInstallSetupScreen(
                             )
                         }
                     }
+                }
+                }
                 }
             }
 
@@ -443,7 +466,8 @@ fun FirstInstallSetupScreen(
 @Composable
 private fun SetupEditorialSpotlightBackdrop(
     step: Int,
-    palette: FocusThemePalette
+    palette: FocusThemePalette,
+    scrollOffsetProvider: () -> Float = { 0f }
 ) {
     val transition = rememberInfiniteTransition(label = "setup_editorial_spotlight")
     val breath by transition.animateFloat(
@@ -481,42 +505,48 @@ private fun SetupEditorialSpotlightBackdrop(
         // Pitch-obsidian architectural base
         drawRect(color = Color(0xFF040406))
 
-        // 1. Soft descending overhead editorial spotlight cone
+        val scrollOffsetPx = scrollOffsetProvider().coerceAtLeast(0f)
+
+        // 1. Soft descending overhead editorial spotlight cone (scrolls with page)
         val conePath = Path().apply {
-            moveTo(w * 0.34f, 0f)
-            lineTo(w * 0.66f, 0f)
-            lineTo(w * 0.94f, h * 0.56f)
-            lineTo(w * 0.06f, h * 0.56f)
+            moveTo(w * 0.34f, -scrollOffsetPx)
+            lineTo(w * 0.66f, -scrollOffsetPx)
+            lineTo(w * 0.94f, h * 0.56f - scrollOffsetPx)
+            lineTo(w * 0.06f, h * 0.56f - scrollOffsetPx)
             close()
         }
-        drawPath(
-            path = conePath,
-            brush = Brush.verticalGradient(
-                0.0f to Color.White.copy(alpha = 0.085f + breath * 0.022f),
-                0.38f to stageTint.copy(alpha = 0.042f + breath * 0.014f),
-                0.82f to stageTint.copy(alpha = 0.010f),
-                1.0f to Color.Transparent,
-                startY = 0f,
-                endY = h * 0.56f
+        if (h * 0.56f - scrollOffsetPx > 0f) {
+            drawPath(
+                path = conePath,
+                brush = Brush.verticalGradient(
+                    0.0f to Color.White.copy(alpha = 0.085f + breath * 0.022f),
+                    0.38f to stageTint.copy(alpha = 0.042f + breath * 0.014f),
+                    0.82f to stageTint.copy(alpha = 0.010f),
+                    1.0f to Color.Transparent,
+                    startY = -scrollOffsetPx,
+                    endY = h * 0.56f - scrollOffsetPx
+                )
             )
-        )
+        }
 
         // 2. Centered radial illumination pool behind the emblem / hero stage
-        val stageCenter = Offset(w * 0.5f, h * (if (step == 0) 0.255f else 0.18f))
+        val stageCenter = Offset(w * 0.5f, h * (if (step == 0) 0.255f else 0.18f) - scrollOffsetPx)
         val poolRadius = (minOf(w, h) * 0.68f).coerceAtLeast(1f)
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    stageTint.copy(alpha = (if (step == 0) 0.13f else 0.105f) + breath * 0.03f),
-                    stageTint.copy(alpha = 0.035f),
-                    Color.Transparent
+        if (stageCenter.y + poolRadius > 0f) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        stageTint.copy(alpha = (if (step == 0) 0.13f else 0.105f) + breath * 0.03f),
+                        stageTint.copy(alpha = 0.035f),
+                        Color.Transparent
+                    ),
+                    center = stageCenter,
+                    radius = poolRadius
                 ),
-                center = stageCenter,
-                radius = poolRadius
-            ),
-            radius = poolRadius,
-            center = stageCenter
-        )
+                radius = poolRadius,
+                center = stageCenter
+            )
+        }
 
         // Warm subtle solar-eclipse echo right behind the emblem on Step 0
         if (apertureVisibility > 0.01f) {

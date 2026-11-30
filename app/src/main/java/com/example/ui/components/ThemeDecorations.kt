@@ -52,7 +52,8 @@ import kotlin.math.sin
 fun ThemeBackdropLayer(
     modifier: Modifier = Modifier,
     palette: FocusThemePalette = LocalFocusTheme.current,
-    showBottomDecorations: Boolean = true
+    showBottomDecorations: Boolean = true,
+    scrollOffsetProvider: () -> Float = { 0f }
 ) {
     val transition = rememberInfiniteTransition(label = "theme_backdrop_ambient")
 
@@ -73,25 +74,28 @@ fun ThemeBackdropLayer(
                 val h = size.height
                 drawRect(color = palette.background)
 
+                val scrollOffsetPx = scrollOffsetProvider().coerceAtLeast(0f)
                 val shiftX = (driftPhase - 0.5f) * w * 0.07f
                 val shiftY = (driftPhase - 0.5f) * h * 0.035f
 
-                // Expressive upper pearl-slate optical light bloom
-                val upperCenter = Offset(w * 0.34f + shiftX, h * 0.13f + shiftY)
+                // Expressive upper pearl-slate optical light bloom (scrolls with page)
+                val upperCenter = Offset(w * 0.34f + shiftX, h * 0.13f + shiftY - scrollOffsetPx)
                 val upperRadius = (maxOf(w, h) * 0.62f).coerceAtLeast(1f)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0x2493A9CA),
-                            Color(0x0E4A5A75),
-                            Color.Transparent
+                if (upperCenter.y + upperRadius > 0f) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color(0x2493A9CA),
+                                Color(0x0E4A5A75),
+                                Color.Transparent
+                            ),
+                            center = upperCenter,
+                            radius = upperRadius
                         ),
-                        center = upperCenter,
-                        radius = upperRadius
-                    ),
-                    radius = upperRadius,
-                    center = upperCenter
-                )
+                        radius = upperRadius,
+                        center = upperCenter
+                    )
+                }
 
                 // Soft counter-balanced mid-right smoked-silver sheen
                 val midCenter = Offset(w * 0.84f - shiftX * 0.7f, h * 0.48f - shiftY)
@@ -154,22 +158,26 @@ fun ThemeBackdropLayer(
                 val h = size.height
                 drawRect(color = palette.background)
 
-                // Expressive warm dusk solar bloom crowning upper atmosphere
-                val upperCenter = Offset(w * 0.5f, h * 0.14f)
+                val scrollOffsetPx = scrollOffsetProvider().coerceAtLeast(0f)
+
+                // Expressive warm dusk solar bloom crowning upper atmosphere (scrolls with page)
+                val upperCenter = Offset(w * 0.5f, h * 0.14f - scrollOffsetPx)
                 val upperRadius = (maxOf(w, h) * 0.62f).coerceAtLeast(1f)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            palette.primary.copy(alpha = 0.145f + solarBreath * 0.04f),
-                            palette.primaryDeep.copy(alpha = 0.055f),
-                            Color.Transparent
+                if (upperCenter.y + upperRadius > 0f) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                palette.primary.copy(alpha = 0.145f + solarBreath * 0.04f),
+                                palette.primaryDeep.copy(alpha = 0.055f),
+                                Color.Transparent
+                            ),
+                            center = upperCenter,
+                            radius = upperRadius
                         ),
-                        center = upperCenter,
-                        radius = upperRadius
-                    ),
-                    radius = upperRadius,
-                    center = upperCenter
-                )
+                        radius = upperRadius,
+                        center = upperCenter
+                    )
+                }
 
                 // Soft warm ambient warmth along lower horizon
                 if (showBottomDecorations) {

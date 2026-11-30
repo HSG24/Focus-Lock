@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -219,76 +220,88 @@ fun FocusHomeScreen(
         (context as? ComponentActivity)?.moveTaskToBack(true)
     }
 
+    val scrollState = rememberScrollState()
+    val scrollOffsetProvider = remember(scrollState) { { scrollState.value.toFloat() } }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(palette.background)
     ) {
-        ThemeBackdropLayer(palette = palette)
+        ThemeBackdropLayer(
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
+        )
         ThemeScenicBackdropOverlay(
             variant = ScenicPageVariant.HOME,
-            palette = palette
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
         )
 
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
         ) {
-            // Minimal, airy header (no duplicate emblem, no hard bar divider)
-            Row(
+            val heroMinHeight = (maxHeight - 80.dp).coerceAtLeast(0.dp)
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
             ) {
+                // Minimal, airy header (scrolls with page)
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    FocusLockEmblem(
-                        size = 24.dp,
-                        showAmbientGlow = false
-                    )
-                    Text(
-                        text = "FOCUS LOCK",
-                        fontFamily = palette.displayFont,
-                        fontSize = 15.sp,
-                        letterSpacing = 1.6.sp,
-                        color = palette.textPrimary
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        haptics.tap()
-                        onOpenShare()
-                    },
                     modifier = Modifier
-                        .size(48.dp)
-                        .testTag("home_share_button")
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Share,
-                        contentDescription = "Share Stats",
-                        tint = palette.textSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FocusLockEmblem(
+                            size = 24.dp,
+                            showAmbientGlow = false
+                        )
+                        Text(
+                            text = "FOCUS LOCK",
+                            fontFamily = palette.displayFont,
+                            fontSize = 15.sp,
+                            letterSpacing = 1.6.sp,
+                            color = palette.textPrimary
+                        )
+                    }
 
-            // Centered serene hero sanctuary
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp)
-                    .padding(bottom = 104.dp),
-                contentAlignment = Alignment.Center
-            ) {
+                    IconButton(
+                        onClick = {
+                            haptics.tap()
+                            onOpenShare()
+                        },
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("home_share_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Share,
+                            contentDescription = "Share Stats",
+                            tint = palette.textSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                // Centered serene hero sanctuary
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = heroMinHeight)
+                        .padding(horizontal = 28.dp)
+                        .padding(bottom = 104.dp),
+                    contentAlignment = Alignment.Center
+                ) {
                 Column(
                     modifier = Modifier
                         .widthIn(max = 400.dp)
@@ -455,6 +468,7 @@ fun FocusHomeScreen(
                     }
                 }
             }
+        }
         }
 
         if (showRankSheet) {

@@ -18,6 +18,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -179,16 +180,32 @@ fun ManualLockScreen(
         label = "manual_lock_halo_accent"
     )
 
+    val lockedScrollState = rememberScrollState()
+    val quizScrollState = rememberScrollState()
+    val scrollOffsetProvider = remember(lockedScrollState, quizScrollState) {
+        {
+            when (stage) {
+                ManualLockStage.LOCKED -> lockedScrollState.value.toFloat()
+                ManualLockStage.QUIZ -> quizScrollState.value.toFloat()
+                ManualLockStage.UNLOCKING -> 0f
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(palette.background)
             .testTag("manual_lock_screen_root")
     ) {
-        ThemeBackdropLayer(palette = palette)
+        ThemeBackdropLayer(
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
+        )
         ThemeScenicBackdropOverlay(
             variant = ScenicPageVariant.LOCK,
-            palette = palette
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
         )
 
         SanctuaryAmbientHalo(
@@ -221,6 +238,7 @@ fun ManualLockScreen(
                         appLayout = appLayout,
                         minimalPillButtonSizeDp = minimalPillButtonSizeDp,
                         iconCache = iconCache,
+                        scrollState = lockedScrollState,
                         onLaunchApp = onLaunchApp,
                         onStartUnlockQuiz = {
                             if (hapticKeypad) haptics.confirm()
@@ -254,6 +272,7 @@ fun ManualLockScreen(
                             errorMessage = errorMessage,
                             hapticKeypad = hapticKeypad,
                             autoClearWrongAnswer = autoClearWrongAnswer,
+                            scrollState = quizScrollState,
                             onBackToLock = {
                                 if (hapticKeypad) haptics.tick()
                                 val pausedAt = pauseStartedAtMs
@@ -327,6 +346,7 @@ private fun ManualLockedOverview(
     appLayout: LockAppLayout,
     minimalPillButtonSizeDp: Int,
     iconCache: Map<String, ImageBitmap>,
+    scrollState: androidx.compose.foundation.ScrollState,
     onLaunchApp: (AllowedApp) -> Unit,
     onStartUnlockQuiz: () -> Unit
 ) {
@@ -351,7 +371,7 @@ private fun ManualLockedOverview(
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 22.dp, vertical = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -621,7 +641,8 @@ internal fun ManualUnlockQuizStage(
     onInputChange: (String) -> Unit,
     onWrongAnswer: () -> Unit,
     onCorrectAnswer: () -> Unit,
-    warningBannerText: String? = null
+    warningBannerText: String? = null,
+    scrollState: ScrollState = rememberScrollState()
 ) {
     val haptics = rememberFocusHaptics()
     val scope = rememberCoroutineScope()
@@ -664,7 +685,7 @@ internal fun ManualUnlockQuizStage(
                 .weight(1f)
                 .fillMaxWidth()
                 .widthIn(max = 420.dp)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

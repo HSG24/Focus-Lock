@@ -407,6 +407,40 @@ fun SettingsScreen(
         }
     }
 
+    val hubScrollState = rememberScrollState()
+    val widgetScrollState = rememberScrollState()
+    val appsScrollState = rememberScrollState()
+    val lockBehaviorScrollState = rememberScrollState()
+    val permissionsScrollState = rememberScrollState()
+
+    LaunchedEffect(activeSubPage) {
+        when (activeSubPage) {
+            SettingsSubPage.HUB -> Unit
+            SettingsSubPage.WIDGET_STUDIO -> widgetScrollState.scrollTo(0)
+            SettingsSubPage.APPS_AND_LAYOUT -> appsScrollState.scrollTo(0)
+            SettingsSubPage.LOCK_BEHAVIOR -> lockBehaviorScrollState.scrollTo(0)
+            SettingsSubPage.PERMISSIONS -> permissionsScrollState.scrollTo(0)
+        }
+    }
+
+    val scrollOffsetProvider = remember(
+        hubScrollState,
+        widgetScrollState,
+        appsScrollState,
+        lockBehaviorScrollState,
+        permissionsScrollState
+    ) {
+        {
+            when (activeSubPage) {
+                SettingsSubPage.HUB -> hubScrollState.value.toFloat()
+                SettingsSubPage.WIDGET_STUDIO -> widgetScrollState.value.toFloat()
+                SettingsSubPage.APPS_AND_LAYOUT -> appsScrollState.value.toFloat()
+                SettingsSubPage.LOCK_BEHAVIOR -> lockBehaviorScrollState.value.toFloat()
+                SettingsSubPage.PERMISSIONS -> permissionsScrollState.value.toFloat()
+            }
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -415,11 +449,13 @@ fun SettingsScreen(
     ) {
         ThemeBackdropLayer(
             palette = palette,
-            showBottomDecorations = false
+            showBottomDecorations = false,
+            scrollOffsetProvider = scrollOffsetProvider
         )
         ThemeScenicBackdropOverlay(
             variant = ScenicPageVariant.SETTINGS,
-            palette = palette
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
         )
 
         AnimatedContent(
@@ -441,11 +477,17 @@ fun SettingsScreen(
         ) { page ->
             when (page) {
                 SettingsSubPage.HUB -> {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(hubScrollState)
+                            .padding(start = 20.dp, top = 0.dp, end = 20.dp, bottom = 118.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 22.dp, vertical = 14.dp),
+                                .padding(horizontal = 2.dp, vertical = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -467,14 +509,6 @@ fun SettingsScreen(
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 118.dp),
-                            verticalArrangement = Arrangement.spacedBy(20.dp)
-                        ) {
                             // 1. APPEARANCE
                             ThemedSettingsSectionCard(title = "APPEARANCE") {
                                 CompactThemeStrip(
@@ -621,18 +655,22 @@ fun SettingsScreen(
                                     modifier = Modifier.padding(horizontal = 16.dp)
                                 )
 
-                                AppUpdatesFooter(
-                                    updateUiState = updateUiState,
-                                    onCheckForUpdates = onCheckForUpdates,
-                                    onOpenUpdateSheet = onOpenUpdateSheet
-                                )
-                            }
+                            AppUpdatesFooter(
+                                updateUiState = updateUiState,
+                                onCheckForUpdates = onCheckForUpdates,
+                                onOpenUpdateSheet = onOpenUpdateSheet
+                            )
                         }
                     }
                 }
 
                 SettingsSubPage.WIDGET_STUDIO -> {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(widgetScrollState)
+                            .padding(bottom = 118.dp)
+                    ) {
                         SettingsSubPageHeader(
                             title = "Home Widgets",
                             subtitle = "Preview, style & add to home screen",
@@ -640,9 +678,8 @@ fun SettingsScreen(
                         )
                         Column(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 118.dp)
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, top = 4.dp, end = 20.dp)
                         ) {
                             WidgetStudioSubPage(
                                 settingsState = settingsState,
@@ -653,7 +690,12 @@ fun SettingsScreen(
                 }
 
                 SettingsSubPage.APPS_AND_LAYOUT -> {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(appsScrollState)
+                            .padding(bottom = 118.dp)
+                    ) {
                         SettingsSubPageHeader(
                             title = "Apps & Layout",
                             subtitle = "Lock screen essentials & tray style",
@@ -661,9 +703,8 @@ fun SettingsScreen(
                         )
                         Column(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 118.dp),
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, top = 4.dp, end = 20.dp),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             AllowedAppsSection(
@@ -686,7 +727,12 @@ fun SettingsScreen(
                 }
 
                 SettingsSubPage.LOCK_BEHAVIOR -> {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(lockBehaviorScrollState)
+                            .padding(bottom = 118.dp)
+                    ) {
                         SettingsSubPageHeader(
                             title = "Lock & Quiz",
                             subtitle = "Timer, challenge difficulty & haptics",
@@ -694,9 +740,8 @@ fun SettingsScreen(
                         )
                         Column(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 118.dp)
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, top = 4.dp, end = 20.dp)
                         ) {
                             FocusBehaviorSection(
                                 showSessionTimer = settingsState.showSessionTimer,
@@ -715,7 +760,12 @@ fun SettingsScreen(
                 }
 
                 SettingsSubPage.PERMISSIONS -> {
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(permissionsScrollState)
+                            .padding(bottom = 118.dp)
+                    ) {
                         SettingsSubPageHeader(
                             title = "Permissions",
                             subtitle = "$readyPermissionsCount of 5 active",
@@ -723,9 +773,8 @@ fun SettingsScreen(
                         )
                         Column(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(start = 20.dp, top = 4.dp, end = 20.dp, bottom = 118.dp)
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, top = 4.dp, end = 20.dp)
                         ) {
                             PermissionsSection(
                                 hasOverlayPermission = hasOverlayPermission,

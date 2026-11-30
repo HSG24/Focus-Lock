@@ -12,6 +12,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -559,7 +560,9 @@ object ShareRecapCardRenderer {
 fun ShareRecapCardStudio(
     allSessions: List<Session>,
     xpState: FocusXpState,
-    dailyGoalMinutes: Long
+    dailyGoalMinutes: Long,
+    scrollState: ScrollState = rememberScrollState(),
+    headerContent: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val palette = LocalFocusTheme.current
@@ -600,10 +603,16 @@ fun ShareRecapCardStudio(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .verticalScroll(scrollState)
     ) {
+        headerContent?.invoke()
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         // Timeframe selector (Today · 7 Days · 30 Days · Custom)
         ElasticMorphingSegmentedPill(
             segments = remember {
@@ -835,6 +844,7 @@ fun ShareRecapCardStudio(
         }
 
         Spacer(modifier = Modifier.height(16.dp))
+        }
     }
 
     if (showDatePicker) {

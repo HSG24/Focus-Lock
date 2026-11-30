@@ -7,6 +7,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -461,7 +464,9 @@ class StatsRepositoryAndUiTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("whats_new_bottom_sheet").assertIsDisplayed()
-        composeRule.onNodeWithText("v1.0.5").assertIsDisplayed()
+        composeRule.onNode(
+            hasText("v1.0.5") and hasAnyAncestor(hasTestTag("whats_new_bottom_sheet"))
+        ).assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_section_new").assertIsDisplayed()
         composeRule.onNodeWithText("NEW").assertIsDisplayed()
         composeRule.onNodeWithText("Visual Enhancements").assertIsDisplayed()

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -80,6 +81,7 @@ import com.example.ui.components.UnifiedBentoMetricsGrid
 import com.example.ui.components.UnifiedHeroInfographicCard
 import com.example.ui.components.focusGlassPanel
 import com.example.ui.components.rememberFocusHaptics
+import com.example.ui.components.rememberLazyListScrollOffsetProvider
 import com.example.ui.components.rememberSpringPressScale
 import com.example.ui.theme.LocalFocusTheme
 import kotlinx.coroutines.delay
@@ -150,6 +152,8 @@ fun StatsScreen(
     }
 
     val pullToRefreshState = rememberPullToRefreshState()
+    val listState = rememberLazyListState()
+    val scrollOffsetProvider = rememberLazyListScrollOffsetProvider(listState)
 
     Box(
         modifier = modifier
@@ -165,11 +169,13 @@ fun StatsScreen(
     ) {
         ThemeBackdropLayer(
             palette = palette,
-            showBottomDecorations = false
+            showBottomDecorations = false,
+            scrollOffsetProvider = scrollOffsetProvider
         )
         ThemeScenicBackdropOverlay(
             variant = ScenicPageVariant.STATS,
-            palette = palette
+            palette = palette,
+            scrollOffsetProvider = scrollOffsetProvider
         )
 
         Column(
@@ -177,72 +183,6 @@ fun StatsScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // Calm, minimal Fitbit-inspired top header with circular pill buttons
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 22.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp)
-                ) {
-                    Text(
-                        text = "Stats",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontFamily = palette.displayFont,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    StatsSyncStatusBadge(
-                        syncStatus = statsState.syncStatus,
-                        pendingUploadCount = statsState.pendingUploadCount
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    TopBarRankXpPill(
-                        xpState = xpState,
-                        onClick = {
-                            haptics.tap()
-                            selectedBucketIndex = null
-                            showRankXpSheet = true
-                        }
-                    )
-
-                    StatsHeaderCircleButton(
-                        icon = Icons.Outlined.Share,
-                        contentDescription = "Share Stats",
-                        onClick = {
-                            haptics.tap()
-                            selectedBucketIndex = null
-                            onOpenShare(selectedDate.timeInMillis)
-                        },
-                        modifier = Modifier.testTag("stats_share_button")
-                    )
-
-                    StatsHeaderCircleButton(
-                        icon = Icons.Outlined.CalendarMonth,
-                        contentDescription = "Select Custom Date",
-                        onClick = {
-                            haptics.tap()
-                            selectedBucketIndex = null
-                            showDatePicker = true
-                        },
-                        modifier = Modifier.testTag("calendar_picker_button")
-                    )
-                }
-            }
-
             PullToRefreshBox(
                 isRefreshing = isManualRefreshing || statsState.syncStatus == StatsSyncStatus.SYNCING,
                 onRefresh = {
@@ -259,6 +199,7 @@ fun StatsScreen(
                 modifier = Modifier.fillMaxSize()
             ) {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier.fillMaxSize(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     contentPadding = PaddingValues(
@@ -269,6 +210,75 @@ fun StatsScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    item(key = "stats_header", contentType = "header") {
+                        // Calm, minimal Fitbit-inspired top header with circular pill buttons (scrolls with page)
+                        Row(
+                            modifier = Modifier
+                                .widthIn(max = 600.dp)
+                                .fillMaxWidth()
+                                .padding(start = 2.dp, top = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
+                            ) {
+                                Text(
+                                    text = "Stats",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontFamily = palette.displayFont,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                StatsSyncStatusBadge(
+                                    syncStatus = statsState.syncStatus,
+                                    pendingUploadCount = statsState.pendingUploadCount
+                                )
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                TopBarRankXpPill(
+                                    xpState = xpState,
+                                    onClick = {
+                                        haptics.tap()
+                                        selectedBucketIndex = null
+                                        showRankXpSheet = true
+                                    }
+                                )
+
+                                StatsHeaderCircleButton(
+                                    icon = Icons.Outlined.Share,
+                                    contentDescription = "Share Stats",
+                                    onClick = {
+                                        haptics.tap()
+                                        selectedBucketIndex = null
+                                        onOpenShare(selectedDate.timeInMillis)
+                                    },
+                                    modifier = Modifier.testTag("stats_share_button")
+                                )
+
+                                StatsHeaderCircleButton(
+                                    icon = Icons.Outlined.CalendarMonth,
+                                    contentDescription = "Select Custom Date",
+                                    onClick = {
+                                        haptics.tap()
+                                        selectedBucketIndex = null
+                                        showDatePicker = true
+                                    },
+                                    modifier = Modifier.testTag("calendar_picker_button")
+                                )
+                            }
+                        }
+                    }
+
                     item(key = "timeframe_switcher", contentType = "switcher") {
                         StatsTimeframeSwitcher(
                             selectedTimeframe = selectedTimeframe,
