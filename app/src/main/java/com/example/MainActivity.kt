@@ -401,12 +401,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val onOpenShareHome = remember {
-                {
-                    shareInitialDateMs = null
-                    showShare = true
-                }
-            }
             val onOpenShareStats = remember {
                 { dateMs: Long? ->
                     shareInitialDateMs = dateMs
@@ -508,9 +502,7 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize()
                         ) { page ->
                             when (page) {
-                                0 -> FocusHomeScreen(
-                                    onOpenShare = onOpenShareHome
-                                )
+                                0 -> FocusHomeScreen()
                                 1 -> ScheduleScreen(
                                     settingsState = settingsState
                                 )

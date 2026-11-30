@@ -44,11 +44,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -111,7 +109,6 @@ import kotlin.math.roundToInt
 
 @Composable
 fun FocusHomeScreen(
-    onOpenShare: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -254,9 +251,9 @@ fun FocusHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .padding(horizontal = 24.dp, vertical = 14.dp)
+                        .heightIn(min = 48.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -272,23 +269,6 @@ fun FocusHomeScreen(
                             fontSize = 15.sp,
                             letterSpacing = 1.6.sp,
                             color = palette.textPrimary
-                        )
-                    }
-
-                    IconButton(
-                        onClick = {
-                            haptics.tap()
-                            onOpenShare()
-                        },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("home_share_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Share,
-                            contentDescription = "Share Stats",
-                            tint = palette.textSecondary,
-                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
