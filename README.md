@@ -1,0 +1,201 @@
+# Focus Lock
+
+**Focus Lock** is an Android digital detox and study-lock app built with Kotlin and Jetpack Compose. It helps you put your phone down when you need to concentrate by locking distractions behind a calm focus screen, blocking tempting notifications, letting you keep only essential apps within reach, and rewarding steady habits with XP, streaks, and ranks.
+
+---
+
+## Table of Contents
+
+- [Why Focus Lock?](#why-focus-lock)
+- [Features at a Glance](#features-at-a-glance)
+- [Visual Themes & Home Screen Widgets](#visual-themes--home-screen-widgets)
+- [Security, Privacy & Anti-Bypass Design](#security-privacy--anti-bypass-design)
+- [Permissions Explained Simply](#permissions-explained-simply)
+- [Getting Started (For Users)](#getting-started-for-users)
+- [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
+- [Building from Source](#building-from-source)
+- [Automated Releases (GitHub Actions)](#automated-releases-github-actions)
+
+---
+
+## Why Focus Lock?
+
+Most app blockers are either too easy to dismiss with a single tap or too restrictive when you genuinely need to answer a phone call. Focus Lock gives you a distraction-free lock screen that:
+
+- **Adds healthy friction** before you can leave early (10 fresh brain-teaser questions you cannot just muscle-memory through).
+- **Keeps essentials accessible** so you can still open Phone, Camera/Lens, or apps you explicitly allow.
+- **Runs on autopilot** with scheduled lock windows that start and end at exact times.
+- **Respects your privacy** by keeping your data on your device with no sign-up required.
+
+---
+
+## Features at a Glance
+
+### Focus Lock & Anti-Exit Flow
+- **One-Tap Focus Mode:** Slide or tap on the home screen (or tap Quick Lock from any home screen widget) to lock your phone immediately.
+- **Essential Apps Dock:** Choose exactly which apps stay usable during a lock (displayed as a **Pill Row** or **Grid**), so you never get locked out of calls or study tools.
+- **10-Question Unlock Challenge:** To end a manual lock early—or trigger **Emergency Unlock** during a scheduled lock—you must solve 10 procedural questions across four categories:
+  - *Odd One Out* (8 themed word pools)
+  - *Number Reflex & Quick Math*
+  - *Visual Emoji Algebra & Symbol Puzzles*
+  - *Word Unscramble*
+- **No Repeat Questions & 3 Difficulty Levels:** Choose **Easy**, **Default**, or **Hard**. Question signatures are saved locally so you never get the exact same question twice.
+
+### Scheduled Focus Windows
+- **Flexible Schedules:** Create daily, weekday, weekend, custom-day, or one-time focus schedules using a clean start/end time picker.
+- **Exact Timing & Recovery:** Powered by Android exact alarms (`AlarmManager`) with automatic recovery after device reboots, app updates, or time-zone changes.
+- **Auto-Unlock & Emergency Exit:** Scheduled sessions unlock automatically when the timer ends, or let you exit early via the 10-question Emergency Unlock quiz (for a `-300 XP` penalty).
+
+### XP, Ranks, Streaks & Stats
+- **Progress System:**
+  - **+10 XP per hour** of focused time
+  - **+100 XP** bonus when you hit your daily focus goal
+  - **-150 XP** daily penalty if you miss your daily goal
+  - **-300 XP** penalty for unlocking a scheduled session before it finishes
+- **6 Rank Tiers:** Work your way from **Initiate** (`0 XP`) → **Apprentice** (`500 XP`) → **Tactician** (`1,500 XP`) → **Vanguard** (`3,500 XP`) → **Monk** (`7,000 XP`) → **Sovereign** (`15,000 XP`).
+- **Interactive Analytics:** View **Day**, **Week**, and **Month** bar charts—tap any bar to inspect that specific hour or day in the main summary card, and tap again to return to the full period total. Includes a consistency heatmap calendar and streak tracking.
+
+### Share Cards, Backup & In-App Updates
+- **Share Recap Cards & Links:** Generate polished focus recap images to share anywhere, or optionally create live or date-range web links (`focuslock-b6c0f.web.app`) that you can refresh or delete anytime.
+- **Full JSON Backup & Restore:** Export all settings, focus history, XP, streaks, schedules, widget setups, and quiz history to a single `.json` file and preview the contents before restoring.
+- **Built-In GitHub Updater & What's New:** Check for the latest release directly inside **Settings**, download the signed APK in-app, and install updates seamlessly.
+
+---
+
+## Visual Themes & Home Screen Widgets
+
+### 3 Built-In Themes
+- **Dot *(Default)*:** Pure `#000000` OLED black across the entire screen with glowing red overhead matrix dots, crisp dot-matrix typography, and industrial red accents.
+- **Glass:** Deep smoked obsidian with frosted translucent surfaces and cool-silver lighting.
+- **Solar Amber:** Warm dusk horizon aesthetic with amber instrument accents and chronograph styling.
+
+### 6 Home Screen Widgets (Widget Studio)
+Built with Jetpack Glance and fully customizable from **Settings → Widget Studio** (theme, surface style, and corner curve) with a direct **Add to Home Screen** button for each widget:
+
+| Widget | Size | What It Shows |
+| --- | --- | --- |
+| **Focus Goal Ring** | `2×2` | Dotted daily goal ring, study time, XP rank, and quick lock |
+| **Focus Clock** | `2×2` | Dot-matrix clock with one-tap Quick Lock |
+| **Consistency Matrix** | `4×2` | Visual focus heatmap and active streak |
+| **Next Schedule** | `4×2` | Countdown to your next scheduled lock window |
+| **Daily Goal Bar** | `4×1` | Compact capsule progress bar with quick lock button |
+| **Streak & Rank** | `2×2` | Current streak and rank tier badge |
+
+---
+
+## Security, Privacy & Anti-Bypass Design
+
+Focus Lock is designed to enforce focus reliably without collecting unnecessary personal data:
+
+- **Local-First Data Storage:** Your focus sessions, schedules, XP, streaks, settings, and quiz history are stored locally on your device using `SharedPreferences` and Jetpack `DataStore`. No account or sign-in is required.
+- **Cloud Auto-Backup Disabled (`allowBackup="false"`):** Standard Android cloud backup is disabled in the manifest so app state isn't silently uploaded elsewhere; instead, you control your own exports via the manual JSON Backup & Restore tool.
+- **Minimal, User-Initiated Network Usage:** The app stays offline during normal use. It only makes network requests when *you* explicitly:
+  1. Check for or download an app update from the GitHub Releases API (`api.github.com/repos/HSG24/Focus-Lock/releases/latest`).
+  2. Create, refresh, or revoke an optional Stats Share link (`focuslock-b6c0f-default-rtdb.asia-southeast1.firebasedatabase.app` / `focuslock-b6c0f.web.app`).
+- **Scoped Power Menu Guard (Anti-Bypass):** When enabled, `FocusPowerBlockerAccessibilityService` only inspects `com.android.systemui` and `android` system dialogs *while a Focus Lock session is actively running* to dismiss the power/restart menu and prevent forced restarts. It never reads passwords, messages, or screen content outside active lock sessions.
+- **Call-Safe Notification Shield:** When enabled, `FocusNotificationBlockerService` suppresses distracting notifications *only during active lock sessions* while always letting incoming phone calls and dialers through. Short summaries are saved locally so you can review what you missed after unlocking.
+- **Scoped APK Installer Sharing:** In-app updates are downloaded to app cache and handed to the Android package installer using a non-exported `FileProvider` (`${applicationId}.fileprovider`).
+- **Signed Release Builds:** Official GitHub releases are signed via Android `apksigner` using repository signing secrets so Android verifies package integrity on every update.
+
+---
+
+## Permissions Explained Simply
+
+Focus Lock only asks for permissions needed to keep the lock screen working properly:
+
+| Permission | Why It's Needed | Required? |
+| --- | --- | --- |
+| **Display over other apps** (`SYSTEM_ALERT_WINDOW`) | Shows the Focus Lock screen over other apps while a session is active | Yes |
+| **Usage access** (`PACKAGE_USAGE_STATS`) | Detects if you leave the lock screen so non-allowed apps stay blocked | Yes |
+| **Alarms & reminders** (`SCHEDULE_EXACT_ALARM`) | Starts and unlocks scheduled focus sessions on time | For Schedules |
+| **Foreground service & Wake Lock** | Keeps the focus timer and overlay reliable until your session ends | Automatic |
+| **Boot & package replaced receivers** | Restores your scheduled alarms automatically after a phone restart or update | Automatic |
+| **Internet & network state** | Checks GitHub for app updates and creates optional share links | Optional |
+| **Install unknown apps** (`REQUEST_INSTALL_PACKAGES`) | Lets you install APK updates downloaded from the in-app updater | Only for in-app updates |
+| **Notification Access** *(Service)* | Silences distracting notifications during lock sessions and saves a local recap | Optional |
+| **Accessibility Service** *(Power Guard)* | Blocks the system power/restart menu during active locks to prevent bypassing | Optional |
+
+---
+
+## Getting Started (For Users)
+
+1. Download the latest signed APK from the **[Releases](../../releases/latest)** page and install it on Android 7.0 (API 24) or newer.
+2. Open **Focus Lock** and complete the quick setup checklist to grant **Display over other apps**, **Usage Access**, and (if using schedules) **Alarms & reminders**.
+3. *(Optional)* Enable **Notification Shield** and **Power Guard** in **Settings** for extra distraction protection.
+4. Pick your favorite theme (**Dot**, **Glass**, or **Solar Amber**), choose your allowed essential apps, and slide **Focus Lock** to start your first session.
+
+---
+
+## Tech Stack
+
+- **Language:** Kotlin (`2.2.10`)
+- **UI Framework:** Jetpack Compose + Material Design 3
+- **Home Screen Widgets:** Jetpack Glance (`1.1.1`)
+- **Persistence & Background Work:** Jetpack DataStore (`1.1.7`), `SharedPreferences`, WorkManager (`2.12.0`), Exact `AlarmManager`
+- **Networking:** OkHttp (`4.10.0`)
+- **Build & Testing:** Android Gradle Plugin (`9.1.1`), Gradle (`9.3.1`), JUnit 4, Robolectric (`4.16.1`), Roborazzi (`1.59.0`)
+- **SDK Compatibility:** `minSdk 24` · `targetSdk 36` · `compileSdk 36`
+
+---
+
+## Project Structure
+
+```text
+.
+├── .github/workflows/build.yml        # Manual GitHub Actions APK build & release workflow
+├── app/
+│   ├── build.gradle.kts               # App module build & dependencies config
+│   └── src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml    # Activities, services, receivers, widgets & permissions
+│       │   ├── java/com/example/
+│       │   │   ├── LockService.kt     # Core focus lock overlay service
+│       │   │   ├── MainActivity.kt    # App entry point, navigation & sheets
+│       │   │   ├── data/              # Settings, XP, Quiz Engine, Schedules, Stats, Backup & Updater
+│       │   │   ├── service/           # Notification Shield, Power Guard & Schedule Alarms
+│       │   │   ├── ui/                # Compose screens, themes, backdrop art & lock UIs
+│       │   │   ├── widget/            # 6 Jetpack Glance widgets & Quick Lock launcher
+│       │   │   └── worker/            # Daily XP goal check worker
+│       │   └── res/                   # Drawables, adaptive launcher icons, widget previews & fonts
+│       └── test/java/com/example/     # Unit & Robolectric UI tests
+├── gradle/libs.versions.toml          # Centralized dependency version catalog
+└── settings.gradle.kts                # Root Gradle project config
+```
+
+---
+
+## Building from Source
+
+### Prerequisites
+- **JDK 17**
+- **Android SDK** (Platform 36)
+- **Gradle 9.3.1** (installed on your `PATH`, or via Android Studio)
+
+### Useful Commands
+
+```bash
+# Build a debug APK
+gradle assembleDebug
+
+# Build a release APK
+gradle assembleRelease
+
+# Run local JVM and Robolectric unit tests
+gradle :app:testDebugUnitTest
+```
+
+---
+
+## Automated Releases (GitHub Actions)
+
+Releases are published manually from the **Actions** tab (`Build and Publish APK` via `workflow_dispatch`):
+
+- **Optional Input (`custom_version`):** Provide an exact version such as `1.2.0`, or leave blank to auto-generate `1.0.<run_number>`.
+- **Version Code:** Automatically set to `github.run_number`.
+- **Signing Secrets Required in Repository Settings:**
+  - `KEYSTORE_BASE64` — Base64-encoded release `.jks` / `.keystore` file
+  - `KEYSTORE_PASSWORD` — Keystore password
+  - `KEY_ALIAS` — Signing key alias
+  - `KEY_PASSWORD` — Signing key password
+- **Release Output:** Signs `app-release.apk` with `apksigner`, publishes it as the latest GitHub Release (`v<version>`), and marks the commit status check as passing.
