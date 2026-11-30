@@ -36,44 +36,19 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 22
+    const val CURRENT_RELEASE_ID = 23
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 22,
+            releaseId = 23,
             versionLabel = "Latest Update",
-            headline = "Simpler, smoother & smarter",
-            summary = "A cleaner Settings page, a fresh navigation bar, and handy everyday upgrades.",
+            headline = "Refreshed visual experience",
+            summary = "Cleaner aesthetics and refined visual details throughout the app.",
             items = listOf(
                 WhatsNewItem(
-                    title = "Redesigned Settings & Widgets",
-                    description = "Settings is now simpler to browse with matching buttons everywhere. You can also add any widget straight to your home screen and customize just its theme, style, and corners.",
+                    title = "Visual Enhancements",
+                    description = "Refined the Dot theme with a pure uniform OLED black screen, wider-spaced glowing red matrix dots, and cleaner visual polish across the app.",
                     category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "New floating navigation bar",
-                    description = "Focus, Schedule, and Stats sit in a sleeker pill bar, with Settings tucked into its own floating circle button beside it.",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Emergency unlock for schedules",
-                    description = "Need to end a scheduled lock early? You can now answer the 10-question unlock quiz anytime for a 300 XP penalty.",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Tap chart bars in Stats",
-                    description = "Pressing any bar in Stats now shows that exact hour or day's focus time right in the main card, and returns to the total when you unselect it.",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Cleaner Dot & Glass polish",
-                    description = "Shortened theme names to Dot and Glass, removed heavy side frames in Dot with clearer top dots, and rebalanced focus XP to 10 XP per hour.",
-                    category = WhatsNewCategory.FIX
-                ),
-                WhatsNewItem(
-                    title = "Smoother taps & widget previews",
-                    description = "Fixed double vibration when switching tabs and fixed the missing app icon and previews in your phone's widget picker.",
-                    category = WhatsNewCategory.FIX
                 )
             )
         )

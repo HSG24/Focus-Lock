@@ -464,9 +464,8 @@ class StatsRepositoryAndUiTest {
         composeRule.onNodeWithText("v1.0.5").assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_section_new").assertIsDisplayed()
         composeRule.onNodeWithText("NEW").assertIsDisplayed()
-        composeRule.onNodeWithText("Redesigned Settings & Widgets").assertIsDisplayed()
-        composeRule.onNodeWithText("New floating navigation bar").assertIsDisplayed()
-        composeRule.onNodeWithTag("whats_new_section_fixes").assertIsDisplayed()
+        composeRule.onNodeWithText("Visual Enhancements").assertIsDisplayed()
+        composeRule.onNodeWithTag("whats_new_section_fixes").assertDoesNotExist()
         composeRule.onNodeWithTag("whats_new_previous_toggle").assertDoesNotExist()
 
         composeRule.onNodeWithTag("whats_new_got_it_button").performClick()

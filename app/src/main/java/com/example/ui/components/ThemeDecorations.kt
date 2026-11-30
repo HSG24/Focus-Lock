@@ -132,37 +132,9 @@ fun ThemeBackdropLayer(
         }
 
         AppVisualTheme.NOTHING_DOT -> {
-            val glyphBreath by transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 7600, easing = EaseInOutSine),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "nothing_glyph_sheen"
-            )
-
             Canvas(modifier = modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
+                // Uniform pure OLED black across the entire screen
                 drawRect(color = palette.background)
-
-                // Overhead grey-silver Glyph illumination across the upper dot zone,
-                // fading cleanly into pure OLED black from mid-screen downward.
-                val glyphLightCenter = Offset(w * 0.5f, 0f)
-                val glyphLightRadius = (h * 0.50f).coerceAtLeast(w * 0.65f)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        0.0f to Color.White.copy(alpha = 0.082f + glyphBreath * 0.014f),
-                        0.52f to Color(0xFFE5E7F0).copy(alpha = 0.036f + glyphBreath * 0.008f),
-                        0.82f to Color(0xFFD0D4DE).copy(alpha = 0.008f),
-                        1.0f to Color.Transparent,
-                        center = glyphLightCenter,
-                        radius = glyphLightRadius
-                    ),
-                    radius = glyphLightRadius,
-                    center = glyphLightCenter
-                )
             }
         }
 
@@ -1071,38 +1043,35 @@ fun ThemeMiniArtPreview(
             }
 
             AppVisualTheme.NOTHING_DOT -> {
-                // Subtle overhead grey-silver Glyph sheen on pure OLED black
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.085f), Color.Transparent),
-                        center = Offset(w * 0.5f, 0f),
-                        radius = maxOf(w, h) * 0.68f
-                    ),
-                    radius = maxOf(w, h) * 0.68f,
-                    center = Offset(w * 0.5f, 0f)
-                )
-                // Upper micro-dot preview
-                val dotPitch = 5.5.dp.toPx()
-                val dotR = 0.65.dp.toPx()
+                // Upper glowing red micro-dot preview on pure OLED black
+                val dotPitch = 7.5.dp.toPx()
+                val dotR = 0.72.dp.toPx()
                 val cols = ((w - dotPitch) / dotPitch).toInt().coerceAtLeast(1)
                 val x0 = (w - (cols - 1) * dotPitch) * 0.5f
                 val rows = ((h * 0.28f) / dotPitch).toInt().coerceAtLeast(1)
                 for (r in 0..rows) {
-                    val y = 3.dp.toPx() + r * dotPitch
+                    val y = 3.5.dp.toPx() + r * dotPitch
                     val fade = (1f - (y / (h * 0.30f))).coerceIn(0f, 1f)
-                    val a = fade * fade * 0.42f
+                    val a = fade * fade * 0.44f
                     if (a < 0.02f) continue
                     for (c in 0 until cols) {
                         val cxDot = x0 + c * dotPitch
+                        val dotCenter = Offset(cxDot, y)
+                        val haloR = dotR * 3.0f
                         drawCircle(
-                            color = previewPalette.primary.copy(alpha = a * 0.35f),
-                            radius = dotR * 2.3f,
-                            center = Offset(cxDot, y)
+                            brush = Brush.radialGradient(
+                                0.0f to previewPalette.primary.copy(alpha = a * 0.42f),
+                                1.0f to Color.Transparent,
+                                center = dotCenter,
+                                radius = haloR
+                            ),
+                            radius = haloR,
+                            center = dotCenter
                         )
                         drawCircle(
                             color = previewPalette.primarySecondary.copy(alpha = a),
                             radius = dotR,
-                            center = Offset(cxDot, y)
+                            center = dotCenter
                         )
                     }
                 }

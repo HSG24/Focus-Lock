@@ -129,18 +129,19 @@ private fun DrawScope.drawNothingHardwareFraming(
     val w = size.width
     val h = size.height
 
-    // 1. Crisp uniform micro-dot matrix along the top edge (cleanly visible, zero frame lines)
-    val pitch = 14.dp.toPx()
-    val dotR = 1.05.dp.toPx()
+    // 1. Airy precision Nothing LED micro-dot matrix along the top edge (zero frame lines)
+    val pitch = 20.dp.toPx()
+    val dotR = 1.25.dp.toPx()
     val cols = ((w - pitch) / pitch).toInt().coerceAtLeast(1)
     val xStart = (w - (cols - 1) * pitch) * 0.5f
 
     val topBandH = h * (if (variant == ScenicPageVariant.LOCK) 0.155f else 0.235f)
     val topRows = (topBandH / pitch).toInt().coerceAtLeast(1)
-    val topPeakAlpha = 0.34f + breath * 0.06f
-    val haloRadius = dotR * 2.7f
+    val topPeakAlpha = 0.36f + breath * 0.06f
+    val haloRadius = dotR * 3.4f
+    val pinpointRadius = dotR * 0.42f
     for (r in 0..topRows) {
-        val y = pitch * 0.65f + r * pitch
+        val y = pitch * 0.55f + r * pitch
         if (y > topBandH) break
         val t = (1f - (y / topBandH)).coerceIn(0f, 1f)
         // Smoothstep falloff so the overhead glowing red micro-dots stay cleanly visible across
@@ -153,17 +154,30 @@ private fun DrawScope.drawNothingHardwareFraming(
             val nx = ((x / w) - 0.5f) * 2f
             val hFade = (1f - nx * nx * 0.20f).coerceIn(0.62f, 1f)
             val dotAlpha = alpha * hFade
-            // Soft outer red LED glow halo
+            val center = Offset(x, y)
+            // Smooth radial outer red LED bloom
             drawCircle(
-                color = palette.primary.copy(alpha = dotAlpha * 0.30f),
+                brush = Brush.radialGradient(
+                    0.00f to palette.primary.copy(alpha = dotAlpha * 0.42f),
+                    0.45f to palette.primary.copy(alpha = dotAlpha * 0.14f),
+                    1.00f to Color.Transparent,
+                    center = center,
+                    radius = haloRadius
+                ),
                 radius = haloRadius,
-                center = Offset(x, y)
+                center = center
             )
-            // Crisp glowing red micro-dot core
+            // Crisp Nothing Red diode body
             drawCircle(
-                color = palette.primarySecondary.copy(alpha = dotAlpha),
+                color = palette.primarySecondary.copy(alpha = (dotAlpha * 1.10f).coerceAtMost(0.55f)),
                 radius = dotR,
-                center = Offset(x, y)
+                center = center
+            )
+            // Subtle hot LED pinpoint core
+            drawCircle(
+                color = Color(0xFFFF9AA0).copy(alpha = (dotAlpha * 0.72f).coerceAtMost(0.45f)),
+                radius = pinpointRadius,
+                center = center
             )
         }
     }
