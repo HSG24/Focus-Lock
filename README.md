@@ -1,6 +1,20 @@
-# Focus Lock
+<div align="center">
+  <img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png" width="96" height="96" alt="Focus Lock Logo" />
+  <h1>Focus Lock</h1>
+  <p><strong>A distraction-free Android digital detox &amp; study-lock app built with Kotlin and Jetpack Compose.</strong></p>
+  <p>
+    <img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024--36)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 7.0+" />
+    <img src="https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
+    <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
+    <img src="https://img.shields.io/badge/Widgets-Jetpack%20Glance-0F9D58?style=flat-square" alt="Jetpack Glance" />
+  </p>
+  <br />
+  <img src="docs/images/hero_banner.jpg" width="100%" alt="Focus Lock Hero Illustration" />
+</div>
 
-**Focus Lock** is an Android digital detox and study-lock app built with Kotlin and Jetpack Compose. It helps you put your phone down when you need to concentrate by locking distractions behind a calm focus screen, blocking tempting notifications, letting you keep only essential apps within reach, and rewarding steady habits with XP, streaks, and ranks.
+<br />
+
+**Focus Lock** helps you put your phone down when you need to concentrate by locking distractions behind a calm focus screen, silencing tempting notifications, keeping only essential apps within reach, and rewarding steady habits with XP, streaks, and ranks.
 
 ---
 
@@ -65,6 +79,10 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
 
 ## Visual Themes & Home Screen Widgets
 
+<p align="center">
+  <img src="docs/images/themes_and_widgets.jpg" width="100%" alt="Dot, Glass, and Solar Amber Visual Themes" />
+</p>
+
 ### 3 Built-In Themes
 - **Dot *(Default)*:** Pure `#000000` OLED black across the entire screen with glowing red overhead matrix dots, crisp dot-matrix typography, and industrial red accents.
 - **Glass:** Deep smoked obsidian with frosted translucent surfaces and cool-silver lighting.
@@ -85,6 +103,10 @@ Built with Jetpack Glance and fully customizable from **Settings → Widget Stud
 ---
 
 ## Security, Privacy & Anti-Bypass Design
+
+<p align="center">
+  <img src="docs/images/security_shield.jpg" width="100%" alt="Focus Lock Security, Notification Shield, and Local-First Privacy Architecture" />
+</p>
 
 Focus Lock is designed to enforce focus reliably without collecting unnecessary personal data:
 
@@ -144,6 +166,7 @@ Focus Lock only asks for permissions needed to keep the lock screen working prop
 ```text
 .
 ├── .github/workflows/build.yml        # Manual GitHub Actions APK build & release workflow
+├── docs/images/                       # README illustrations & visual documentation assets
 ├── app/
 │   ├── build.gradle.kts               # App module build & dependencies config
 │   └── src/
