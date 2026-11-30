@@ -147,14 +147,15 @@ fun ThemeBackdropLayer(
                 val h = size.height
                 drawRect(color = palette.background)
 
-                // Overhead white-silver Glyph illumination across the upper dot zone,
-                // fading cleanly into pure black from mid-screen downward.
+                // Overhead grey-silver Glyph illumination across the upper dot zone,
+                // fading cleanly into pure OLED black from mid-screen downward.
                 val glyphLightCenter = Offset(w * 0.5f, 0f)
                 val glyphLightRadius = (h * 0.50f).coerceAtLeast(w * 0.65f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         0.0f to Color.White.copy(alpha = 0.082f + glyphBreath * 0.014f),
                         0.52f to Color(0xFFE5E7F0).copy(alpha = 0.036f + glyphBreath * 0.008f),
+                        0.82f to Color(0xFFD0D4DE).copy(alpha = 0.008f),
                         1.0f to Color.Transparent,
                         center = glyphLightCenter,
                         radius = glyphLightRadius
@@ -1070,34 +1071,35 @@ fun ThemeMiniArtPreview(
             }
 
             AppVisualTheme.NOTHING_DOT -> {
-                // Subtle overhead white Glyph sheen on pure OLED black
+                // Subtle overhead grey-silver Glyph sheen on pure OLED black
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color.White.copy(alpha = 0.08f), Color.Transparent),
+                        colors = listOf(Color.White.copy(alpha = 0.085f), Color.Transparent),
                         center = Offset(w * 0.5f, 0f),
                         radius = maxOf(w, h) * 0.68f
                     ),
                     radius = maxOf(w, h) * 0.68f,
                     center = Offset(w * 0.5f, 0f)
                 )
-                // Clean Glyph outer side rails
-                val railXInset = 5.dp.toPx()
-                val railTop = h * 0.24f
-                val railBottom = h * 0.76f
-                drawLine(
-                    color = Color.White.copy(alpha = 0.22f),
-                    start = Offset(railXInset, railTop),
-                    end = Offset(railXInset, railBottom),
-                    strokeWidth = 0.9.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-                drawLine(
-                    color = Color.White.copy(alpha = 0.22f),
-                    start = Offset(w - railXInset, railTop),
-                    end = Offset(w - railXInset, railBottom),
-                    strokeWidth = 0.9.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
+                // Upper micro-dot preview
+                val dotPitch = 5.5.dp.toPx()
+                val dotR = 0.65.dp.toPx()
+                val cols = ((w - dotPitch) / dotPitch).toInt().coerceAtLeast(1)
+                val x0 = (w - (cols - 1) * dotPitch) * 0.5f
+                val rows = ((h * 0.28f) / dotPitch).toInt().coerceAtLeast(1)
+                for (r in 0..rows) {
+                    val y = 3.dp.toPx() + r * dotPitch
+                    val fade = (1f - (y / (h * 0.30f))).coerceIn(0f, 1f)
+                    val a = fade * fade * 0.24f
+                    if (a < 0.02f) continue
+                    for (c in 0 until cols) {
+                        drawCircle(
+                            color = Color.White.copy(alpha = a),
+                            radius = dotR,
+                            center = Offset(x0 + c * dotPitch, y)
+                        )
+                    }
+                }
                 // Mini Precision 16-LED Nothing Red ring on left
                 val cx = w * 0.28f
                 val cy = h * 0.50f

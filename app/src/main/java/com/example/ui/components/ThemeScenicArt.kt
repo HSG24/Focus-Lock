@@ -135,20 +135,22 @@ private fun DrawScope.drawNothingHardwareFraming(
     val cols = ((w - pitch) / pitch).toInt().coerceAtLeast(1)
     val xStart = (w - (cols - 1) * pitch) * 0.5f
 
-    val topBandH = h * (if (variant == ScenicPageVariant.LOCK) 0.145f else 0.195f)
+    val topBandH = h * (if (variant == ScenicPageVariant.LOCK) 0.155f else 0.235f)
     val topRows = (topBandH / pitch).toInt().coerceAtLeast(1)
-    val topPeakAlpha = 0.175f + breath * 0.025f
+    val topPeakAlpha = 0.18f + breath * 0.025f
     for (r in 0..topRows) {
         val y = pitch * 0.65f + r * pitch
         if (y > topBandH) break
-        val vFade = (1f - (y / topBandH)).coerceIn(0f, 1f)
-        // Smooth eased falloff so top rows are clearly readable while fading softly into pure OLED black
-        val alpha = vFade * kotlin.math.sqrt(vFade) * topPeakAlpha
+        val t = (1f - (y / topBandH)).coerceIn(0f, 1f)
+        // Smoothstep falloff so the overhead micro-dots stay cleanly visible across the header
+        // and fade softly to zero right above the 12-o'clock red dot above the Focus clock.
+        val vFade = t * t * (3f - 2f * t)
+        val alpha = vFade * topPeakAlpha
         if (alpha < 0.008f) continue
         for (c in 0 until cols) {
             val x = xStart + c * pitch
             val nx = ((x / w) - 0.5f) * 2f
-            val hFade = (1f - nx * nx * 0.24f).coerceIn(0.58f, 1f)
+            val hFade = (1f - nx * nx * 0.20f).coerceIn(0.62f, 1f)
             drawCircle(
                 color = palette.textPrimary.copy(alpha = alpha * hFade),
                 radius = dotR,

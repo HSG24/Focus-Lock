@@ -319,7 +319,8 @@ class ScheduleIslandWidgetRecapTest {
         }
 
         composeRule.onNodeWithTag("scheduled_lock_header").assertIsDisplayed()
-        composeRule.onNodeWithText("Deep Work").assertIsDisplayed()
+        composeRule.onNodeWithText("Focus Mode").assertIsDisplayed()
+        composeRule.onNodeWithText("FOCUS LOCKED").assertDoesNotExist()
         composeRule.onNodeWithTag("scheduled_lock_monolith_card").assertIsDisplayed()
         composeRule.onNodeWithTag("scheduled_lock_countdown_text").assertIsDisplayed()
         composeRule.onNodeWithTag("scheduled_lock_window_rail").assertIsDisplayed()

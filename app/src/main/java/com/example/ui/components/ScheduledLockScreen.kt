@@ -112,7 +112,7 @@ import kotlin.math.sin
  */
 @Composable
 fun ScheduledLockScreen(
-    scheduleName: String,
+    @Suppress("UNUSED_PARAMETER") scheduleName: String,
     @Suppress("UNUSED_PARAMETER") timeRangeLabel: String,
     startTimeMs: Long,
     endTimeMs: Long,
@@ -300,40 +300,18 @@ fun ScheduledLockScreen(
                         .padding(horizontal = 4.dp)
                         .testTag("scheduled_lock_header")
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy((7f * scale).dp)
-                    ) {
-                        StatusPulseDot(
-                            color = palette.primary,
-                            scale = scale
-                        )
-                        Text(
-                            text = "FOCUS LOCKED",
-                            fontFamily = JetBrainsMono,
-                            fontSize = (10.5f * scale).coerceAtLeast(7.5f).sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.8.sp,
-                            color = palette.primary
-                        )
-                        Box(
-                            modifier = Modifier
-                                .size((3f * scale).coerceAtLeast(2f).dp)
-                                .clip(CircleShape)
-                                .background(palette.textSecondary.copy(alpha = 0.45f))
-                        )
-                        Text(
-                            text = "$liveClockText · $liveDateText",
-                            fontFamily = JetBrainsMono,
-                            fontSize = (10.5f * scale).coerceAtLeast(7.5f).sp,
-                            color = palette.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Text(
+                        text = "$liveClockText · $liveDateText",
+                        fontFamily = JetBrainsMono,
+                        fontSize = (11f * scale).coerceAtLeast(8f).sp,
+                        letterSpacing = 0.8.sp,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
                     Text(
-                        text = scheduleName.ifBlank { "Scheduled Focus" },
+                        text = "Focus Mode",
                         fontFamily = palette.displayFont,
                         fontSize = (26f * scale).coerceAtLeast(16f).sp,
                         fontWeight = FontWeight.Bold,
