@@ -1,0 +1,474 @@
+package com.example.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.os.IBinder
+import android.provider.Settings
+import android.util.DisplayMetrics
+import android.view.Display
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.FrameLayout
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.example.LockService
+import com.example.data.FocusSettingsRepository
+import com.example.data.FocusSettingsState
+import com.example.data.NotificationBlockerRepository
+import com.example.ui.components.DynamicIslandOverlayRoot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner {
+
+    companion object {
+        const val ACTION_SYNC = "com.example.action.DYNAMIC_ISLAND_SYNC"
+        const val ACTION_STOP = "com.example.action.DYNAMIC_ISLAND_STOP"
+
+        private const val CHANNEL_ID = "focus_dynamic_island_channel"
+        private const val NOTIF_ID = 42
+
+        @Volatile
+        var isRunning: Boolean = false
+    }
+
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    private val savedStateRegistryController = SavedStateRegistryController.create(this)
+
+    override val lifecycle: Lifecycle
+        get() = lifecycleRegistry
+
+    override val savedStateRegistry: SavedStateRegistry
+        get() = savedStateRegistryController.savedStateRegistry
+
+    private val serviceJob = SupervisorJob()
+    private val mainScope = CoroutineScope(serviceJob + Dispatchers.Main.immediate)
+
+    private var windowManager: WindowManager? = null
+    private var overlayContainer: FrameLayout? = null
+    private var composeView: ComposeView? = null
+    private var lastAppliedSignature: String? = null
+
+    private var observerJob: Job? = null
+    private var celebrationAutoHideJob: Job? = null
+    private var warningRefreshJob: Job? = null
+    private var lastCelebrationKey: String? = null
+    private var unlockReceiver: BroadcastReceiver? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        savedStateRegistryController.performRestore(null)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        isRunning = true
+        DynamicIslandManager.ensureInitialized(this)
+        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        registerUnlockReceiver()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        createNotificationChannel()
+        val notification = buildServiceNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIF_ID,
+                notification,
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                } else {
+                    0
+                }
+            )
+        } else {
+            startForeground(NOTIF_ID, notification)
+        }
+
+        if (intent?.action == ACTION_STOP) {
+            shutdownService()
+            return START_NOT_STICKY
+        }
+
+        DynamicIslandManager.ensureInitialized(this)
+        if (!Settings.canDrawOverlays(this)) {
+            shutdownService()
+            return START_NOT_STICKY
+        }
+
+        if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        }
+
+        startStateObservers()
+        applyCurrentState(
+            DynamicIslandManager.uiState.value,
+            FocusSettingsRepository.getCurrent(this)
+        )
+        return START_STICKY
+    }
+
+    private fun startStateObservers() {
+        if (observerJob?.isActive == true) return
+        observerJob = mainScope.launch {
+            combine(
+                DynamicIslandManager.uiState,
+                FocusSettingsRepository.observe(this@DynamicIslandService)
+            ) { islandState, settingsState ->
+                islandState to settingsState
+            }.collect { (islandState, settingsState) ->
+                applyCurrentState(islandState, settingsState)
+            }
+        }
+    }
+
+    private fun applyCurrentState(
+        islandState: DynamicIslandUiState,
+        settings: FocusSettingsState
+    ) {
+        if (!Settings.canDrawOverlays(this) ||
+            (!islandState.hasVisibleIsland && islandState.pendingCelebrationsCount == 0)
+        ) {
+            shutdownService()
+            return
+        }
+
+        if (!islandState.hasVisibleIsland) {
+            // Device/Focus session is still locked while celebration waits in queue: keep service
+            // alive invisibly until ACTION_USER_PRESENT, without attaching any overlay window.
+            removeOverlayView()
+            return
+        }
+
+        ensureOverlayAttached()
+        updateWindowLayoutParams(islandState, settings)
+
+        // Celebration auto-dismiss timer (paused if user tapped to expand into Large Island)
+        val activeKind = islandState.activeKind
+        val celebration = islandState.activeCelebration
+        if (activeKind == ActiveIslandKind.CELEBRATION && celebration != null && !islandState.isExpanded) {
+            val key = "${celebration.id}:${settings.dynamicIslandCelebrationDurationSec}"
+            if (lastCelebrationKey != key || celebrationAutoHideJob?.isActive != true) {
+                lastCelebrationKey = key
+                celebrationAutoHideJob?.cancel()
+                val durationMs = settings.dynamicIslandCelebrationDurationSec.coerceIn(3, 15) * 1000L
+                celebrationAutoHideJob = mainScope.launch {
+                    delay(durationMs)
+                    DynamicIslandManager.dismissActiveCelebration(this@DynamicIslandService)
+                }
+            }
+        } else {
+            lastCelebrationKey = null
+            celebrationAutoHideJob?.cancel()
+            celebrationAutoHideJob = null
+        }
+
+        // Schedule warning auto-expiry when countdown reaches 0 or LockService starts
+        if (islandState.scheduleWarning != null) {
+            if (warningRefreshJob?.isActive != true) {
+                warningRefreshJob = mainScope.launch {
+                    while (isActive) {
+                        delay(1_000L)
+                        DynamicIslandManager.refreshActiveScheduleWarning(this@DynamicIslandService)
+                        if (DynamicIslandManager.uiState.value.scheduleWarning == null) break
+                    }
+                }
+            }
+        } else {
+            warningRefreshJob?.cancel()
+            warningRefreshJob = null
+        }
+    }
+
+    private fun ensureOverlayAttached() {
+        if (overlayContainer != null) return
+        val wm = windowManager ?: return
+
+        val container = FrameLayout(this)
+        val cView = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+            setViewTreeLifecycleOwner(this@DynamicIslandService)
+            setViewTreeSavedStateRegistryOwner(this@DynamicIslandService)
+            setContent {
+                val uiState by DynamicIslandManager.uiState.collectAsState()
+                val settings by FocusSettingsRepository.observe(this@DynamicIslandService).collectAsState()
+                val blockerState by NotificationBlockerRepository.observe(this@DynamicIslandService).collectAsState()
+
+                DynamicIslandOverlayRoot(
+                    uiState = uiState,
+                    settings = settings,
+                    blockerState = blockerState,
+                    onIslandClick = {
+                        DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
+                    },
+                    onOutsideClick = {
+                        DynamicIslandManager.handleOutsideScrimClick(this@DynamicIslandService)
+                    },
+                    onStartScheduleNow = {
+                        DynamicIslandManager.triggerStartScheduleEarlyFromWarning(this@DynamicIslandService)
+                    },
+                    onDismissNotificationSummary = {
+                        DynamicIslandManager.dismissNotificationSummary(this@DynamicIslandService)
+                    },
+                    onDismissCelebration = {
+                        DynamicIslandManager.dismissActiveCelebration(this@DynamicIslandService)
+                    },
+                    onReturnToLock = {
+                        DynamicIslandManager.returnToFocusLockScreen(this@DynamicIslandService)
+                    }
+                )
+            }
+        }
+
+        container.addView(
+            cView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val initialParams = buildWindowParams(
+            DynamicIslandManager.uiState.value,
+            FocusSettingsRepository.getCurrent(this)
+        )
+        runCatching {
+            wm.addView(container, initialParams)
+            overlayContainer = container
+            composeView = cView
+        }
+    }
+
+    private fun updateWindowLayoutParams(
+        islandState: DynamicIslandUiState,
+        settings: FocusSettingsState
+    ) {
+        val container = overlayContainer ?: return
+        val cView = composeView ?: return
+        val wm = windowManager ?: return
+
+        val sig = "${islandState.isExpanded}|${settings.dynamicIslandOffsetXFraction}|${settings.dynamicIslandTopOffsetDp}|${settings.dynamicIslandScale}"
+        if (sig == lastAppliedSignature) return
+        lastAppliedSignature = sig
+
+        val params = buildWindowParams(islandState, settings)
+        cView.layoutParams = FrameLayout.LayoutParams(
+            if (islandState.isExpanded) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT,
+            if (islandState.isExpanded) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT
+        )
+        runCatching {
+            wm.updateViewLayout(container, params)
+        }
+    }
+
+    private fun buildWindowParams(
+        islandState: DynamicIslandUiState,
+        settings: FocusSettingsState
+    ): WindowManager.LayoutParams {
+        val (screenW, _) = getScreenBounds()
+        val density = resources.displayMetrics.density
+        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+
+        return if (islandState.isExpanded) {
+            WindowManager.LayoutParams(
+                WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.MATCH_PARENT,
+                overlayType,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = 0
+                y = 0
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+                applyHighRefreshRate(this)
+            }
+        } else {
+            val maxShiftPx = screenW * 0.34f
+            WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                overlayType,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                x = (settings.dynamicIslandOffsetXFraction.coerceIn(-1f, 1f) * maxShiftPx).roundToInt()
+                y = (settings.dynamicIslandTopOffsetDp * density).roundToInt()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
+                applyHighRefreshRate(this)
+            }
+        }
+    }
+
+    private fun applyHighRefreshRate(params: WindowManager.LayoutParams) {
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                val dm = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+                val display = dm?.getDisplay(Display.DEFAULT_DISPLAY) ?: return
+                val currentMode = display.mode
+                val bestMode = display.supportedModes
+                    .filter {
+                        it.physicalWidth == currentMode.physicalWidth &&
+                            it.physicalHeight == currentMode.physicalHeight
+                    }
+                    .maxByOrNull { it.refreshRate }
+                    ?: display.supportedModes.maxByOrNull { it.refreshRate }
+                if (bestMode != null) {
+                    params.preferredDisplayModeId = bestMode.modeId
+                    params.preferredRefreshRate = bestMode.refreshRate
+                }
+            }
+        }
+    }
+
+    private fun getScreenBounds(): Pair<Int, Int> {
+        val wm = windowManager ?: return 1080 to 2400
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = wm.currentWindowMetrics.bounds
+            bounds.width().coerceAtLeast(1) to bounds.height().coerceAtLeast(1)
+        } else {
+            val dm = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            wm.defaultDisplay?.getRealMetrics(dm)
+            (dm.widthPixels.takeIf { it > 0 } ?: 1080) to (dm.heightPixels.takeIf { it > 0 } ?: 2400)
+        }
+    }
+
+    private fun registerUnlockReceiver() {
+        if (unlockReceiver != null) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (!LockService.isRunning && !LockService.isShowingSuccessOverlay) {
+                    DynamicIslandManager.onDeviceOrLockUnlocked(this@DynamicIslandService)
+                    DynamicIslandManager.refreshActiveScheduleWarning(this@DynamicIslandService)
+                }
+            }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(receiver, filter)
+        }
+        unlockReceiver = receiver
+    }
+
+    private fun unregisterUnlockReceiver() {
+        unlockReceiver?.let { runCatching { unregisterReceiver(it) } }
+        unlockReceiver = null
+    }
+
+    private fun removeOverlayView() {
+        lastAppliedSignature = null
+        overlayContainer?.let { container ->
+            runCatching { windowManager?.removeViewImmediate(container) }
+        }
+        overlayContainer = null
+        composeView = null
+    }
+
+    private fun shutdownService() {
+        celebrationAutoHideJob?.cancel()
+        warningRefreshJob?.cancel()
+        observerJob?.cancel()
+        removeOverlayView()
+        @Suppress("DEPRECATION")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } else {
+            stopForeground(true)
+        }
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        isRunning = false
+        unregisterUnlockReceiver()
+        celebrationAutoHideJob?.cancel()
+        warningRefreshJob?.cancel()
+        observerJob?.cancel()
+        serviceJob.cancel()
+        mainScope.cancel()
+        removeOverlayView()
+        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)) {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Dynamic Island",
+                NotificationManager.IMPORTANCE_MIN
+            ).apply {
+                setShowBadge(false)
+                description = "Displays the Focus Lock Dynamic Island near the camera cutout."
+            }
+            val manager = getSystemService(NotificationManager::class.java)
+            manager?.createNotificationChannel(channel)
+        }
+    }
+
+    private fun buildServiceNotification(): Notification {
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, CHANNEL_ID)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder
+            .setContentTitle("Focus Lock Island")
+            .setContentText("Dynamic Island is active near your status bar.")
+            .setSmallIcon(android.R.drawable.ic_lock_lock)
+            .setOngoing(true)
+            .build()
+    }
+}
