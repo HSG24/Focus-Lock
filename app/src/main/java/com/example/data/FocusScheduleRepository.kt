@@ -85,7 +85,9 @@ data class FocusSchedule(
     ),
     val enabled: Boolean = true,
     /** yyyy-MM-dd key when this schedule was skipped or auto-cancelled by a manual OTP session */
-    val skippedDateKey: String? = null
+    val skippedDateKey: String? = null,
+    /** Minutes before startTime to show the Dynamic Island countdown warning (0 = disabled for this schedule) */
+    val warningMinutesBefore: Int = 10
 ) {
     fun durationMinutes(): Int {
         val startTotal = startHour * 60 + startMinute
@@ -250,7 +252,8 @@ object FocusScheduleRepository {
         endHour: Int,
         endMinute: Int,
         repeatMode: ScheduleRepeatMode,
-        customDays: Set<Int>
+        customDays: Set<Int>,
+        warningMinutesBefore: Int = 10
     ): FocusSchedule = FocusSchedule(
         id = "sched_${UUID.randomUUID().toString().take(8)}",
         name = name.trim().ifBlank { "Focus Block" },
@@ -261,7 +264,8 @@ object FocusScheduleRepository {
         repeatMode = repeatMode,
         customDays = customDays,
         enabled = true,
-        skippedDateKey = null
+        skippedDateKey = null,
+        warningMinutesBefore = warningMinutesBefore.coerceIn(0, 60)
     )
 
     fun deleteSchedule(context: Context, scheduleId: String) {
@@ -566,6 +570,7 @@ object FocusScheduleRepository {
                     put("customDays", daysArr)
                     put("enabled", s.enabled)
                     if (s.skippedDateKey != null) put("skippedDateKey", s.skippedDateKey)
+                    put("warningMinutesBefore", s.warningMinutesBefore.coerceIn(0, 60))
                 }
             )
         }
@@ -601,7 +606,8 @@ object FocusScheduleRepository {
                             repeatMode = repeat,
                             customDays = days,
                             enabled = o.optBoolean("enabled", true),
-                            skippedDateKey = o.optString("skippedDateKey", "").takeIf { it.isNotBlank() }
+                            skippedDateKey = o.optString("skippedDateKey", "").takeIf { it.isNotBlank() },
+                            warningMinutesBefore = o.optInt("warningMinutesBefore", 10).coerceIn(0, 60)
                         )
                     )
                 }

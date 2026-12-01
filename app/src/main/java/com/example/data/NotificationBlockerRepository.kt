@@ -174,7 +174,10 @@ object NotificationBlockerRepository {
      * Returns true if any notifications were intercepted and the summary sheet should open.
      */
     @Synchronized
-    fun finalizeSessionOnUnlock(context: Context): Boolean {
+    fun finalizeSessionOnUnlock(
+        context: Context,
+        showInAppSheet: Boolean = true
+    ): Boolean {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val active = deduplicateItems(parseItems(prefs.getString(KEY_ACTIVE_ITEMS, "[]")))
         if (active.isEmpty()) {
@@ -189,7 +192,7 @@ object NotificationBlockerRepository {
         prefs.edit()
             .putString(KEY_SUMMARY_ITEMS, serializeItems(active))
             .putString(KEY_ACTIVE_ITEMS, "[]")
-            .putBoolean(KEY_SHOW_SHEET, true)
+            .putBoolean(KEY_SHOW_SHEET, showInAppSheet)
             .apply()
         _state?.value = readState(prefs)
         return true

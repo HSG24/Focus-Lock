@@ -43,6 +43,25 @@ enum class LockAppLayout(
     SPLIT_CHIPS("Split Chips", "2-column tonal badges")
 }
 
+enum class DynamicIslandTheme(
+    val id: String,
+    val displayName: String,
+    val subtitle: String
+) {
+    DOT("dot", "Dot", "OLED obsidian matrix & crimson telemetry"),
+    MATERIAL_YOU("material_you", "Material You", "Adaptive tonal surfaces & dynamic accents");
+
+    companion object {
+        fun fromName(raw: String?): DynamicIslandTheme {
+            if (raw.isNullOrBlank()) return DOT
+            return entries.firstOrNull {
+                it.name.equals(raw.trim(), ignoreCase = true) ||
+                    it.id.equals(raw.trim(), ignoreCase = true)
+            } ?: DOT
+        }
+    }
+}
+
 @Immutable
 data class AllowedApp(
     val id: String,
@@ -77,7 +96,16 @@ data class FocusSettingsState(
     val widgetShowStreakBadge: Boolean = true,
     val widgetShowRankXpTag: Boolean = true,
     val activeLiveShareId: String? = null,
-    val activeLiveShareStartDateMs: Long = 0L
+    val activeLiveShareStartDateMs: Long = 0L,
+    val dynamicIslandTheme: DynamicIslandTheme = DynamicIslandTheme.DOT,
+    val dynamicIslandOffsetXFraction: Float = 0f,
+    val dynamicIslandTopOffsetDp: Int = 6,
+    val dynamicIslandScale: Float = 1.0f,
+    val dynamicIslandEssentialAppEnabled: Boolean = true,
+    val dynamicIslandScheduleWarningEnabled: Boolean = true,
+    val dynamicIslandCelebrationEnabled: Boolean = true,
+    val dynamicIslandCelebrationDurationSec: Int = 5,
+    val dynamicIslandNotificationSummaryEnabled: Boolean = true
 )
 
 object FocusSettingsRepository {
@@ -101,10 +129,25 @@ object FocusSettingsRepository {
     private const val KEY_WIDGET_RANK_XP = "widget_show_rank_xp"
     private const val KEY_ACTIVE_LIVE_SHARE_ID = "active_live_share_id"
     private const val KEY_ACTIVE_LIVE_SHARE_START_MS = "active_live_share_start_ms"
+    private const val KEY_DI_THEME = "dynamic_island_theme"
+    private const val KEY_DI_OFFSET_X_FRAC = "dynamic_island_offset_x_frac"
+    private const val KEY_DI_TOP_OFFSET_DP = "dynamic_island_top_offset_dp"
+    private const val KEY_DI_SCALE = "dynamic_island_scale"
+    private const val KEY_DI_ESSENTIAL_ENABLED = "dynamic_island_essential_enabled"
+    private const val KEY_DI_SCHEDULE_WARNING_ENABLED = "dynamic_island_schedule_warning_enabled"
+    private const val KEY_DI_CELEBRATION_ENABLED = "dynamic_island_celebration_enabled"
+    private const val KEY_DI_CELEBRATION_DURATION_SEC = "dynamic_island_celebration_duration_sec"
+    private const val KEY_DI_NOTIF_SUMMARY_ENABLED = "dynamic_island_notif_summary_enabled"
 
     const val MIN_PILL_BUTTON_SIZE_DP = 28
     const val MAX_PILL_BUTTON_SIZE_DP = 52
     const val DEFAULT_PILL_BUTTON_SIZE_DP = 40
+    const val MIN_DI_SCALE = 0.75f
+    const val MAX_DI_SCALE = 1.35f
+    const val MIN_DI_TOP_OFFSET_DP = 0
+    const val MAX_DI_TOP_OFFSET_DP = 32
+    const val MIN_DI_CELEBRATION_SEC = 3
+    const val MAX_DI_CELEBRATION_SEC = 15
 
     const val PRESET_PHONE_PKG = "__builtin_phone__"
     const val PRESET_GOOGLE_PKG = "__builtin_google__"
@@ -218,7 +261,20 @@ object FocusSettingsRepository {
             widgetShowStreakBadge = prefs.getBoolean(KEY_WIDGET_STREAK_BADGE, true),
             widgetShowRankXpTag = prefs.getBoolean(KEY_WIDGET_RANK_XP, true),
             activeLiveShareId = prefs.getString(KEY_ACTIVE_LIVE_SHARE_ID, null)?.takeIf { it.isNotBlank() },
-            activeLiveShareStartDateMs = prefs.getLong(KEY_ACTIVE_LIVE_SHARE_START_MS, 0L)
+            activeLiveShareStartDateMs = prefs.getLong(KEY_ACTIVE_LIVE_SHARE_START_MS, 0L),
+            dynamicIslandTheme = DynamicIslandTheme.fromName(
+                prefs.getString(KEY_DI_THEME, DynamicIslandTheme.DOT.name)
+            ),
+            dynamicIslandOffsetXFraction = prefs.getFloat(KEY_DI_OFFSET_X_FRAC, 0f).coerceIn(-1f, 1f),
+            dynamicIslandTopOffsetDp = prefs.getInt(KEY_DI_TOP_OFFSET_DP, 6)
+                .coerceIn(MIN_DI_TOP_OFFSET_DP, MAX_DI_TOP_OFFSET_DP),
+            dynamicIslandScale = prefs.getFloat(KEY_DI_SCALE, 1.0f).coerceIn(MIN_DI_SCALE, MAX_DI_SCALE),
+            dynamicIslandEssentialAppEnabled = prefs.getBoolean(KEY_DI_ESSENTIAL_ENABLED, true),
+            dynamicIslandScheduleWarningEnabled = prefs.getBoolean(KEY_DI_SCHEDULE_WARNING_ENABLED, true),
+            dynamicIslandCelebrationEnabled = prefs.getBoolean(KEY_DI_CELEBRATION_ENABLED, true),
+            dynamicIslandCelebrationDurationSec = prefs.getInt(KEY_DI_CELEBRATION_DURATION_SEC, 5)
+                .coerceIn(MIN_DI_CELEBRATION_SEC, MAX_DI_CELEBRATION_SEC),
+            dynamicIslandNotificationSummaryEnabled = prefs.getBoolean(KEY_DI_NOTIF_SUMMARY_ENABLED, true)
         )
     }
 
@@ -308,6 +364,47 @@ object FocusSettingsRepository {
 
     fun clearActiveLiveShare(context: Context) {
         setActiveLiveShare(context, null, 0L)
+    }
+
+    fun setDynamicIslandTheme(context: Context, theme: DynamicIslandTheme) {
+        update(context) { putString(KEY_DI_THEME, theme.name) }
+    }
+
+    fun setDynamicIslandOffsetXFraction(context: Context, fraction: Float) {
+        update(context) { putFloat(KEY_DI_OFFSET_X_FRAC, fraction.coerceIn(-1f, 1f)) }
+    }
+
+    fun setDynamicIslandTopOffsetDp(context: Context, topDp: Int) {
+        update(context) {
+            putInt(KEY_DI_TOP_OFFSET_DP, topDp.coerceIn(MIN_DI_TOP_OFFSET_DP, MAX_DI_TOP_OFFSET_DP))
+        }
+    }
+
+    fun setDynamicIslandScale(context: Context, scale: Float) {
+        update(context) { putFloat(KEY_DI_SCALE, scale.coerceIn(MIN_DI_SCALE, MAX_DI_SCALE)) }
+    }
+
+    fun setDynamicIslandEssentialAppEnabled(context: Context, enabled: Boolean) {
+        update(context) { putBoolean(KEY_DI_ESSENTIAL_ENABLED, enabled) }
+    }
+
+    fun setDynamicIslandScheduleWarningEnabled(context: Context, enabled: Boolean) {
+        update(context) { putBoolean(KEY_DI_SCHEDULE_WARNING_ENABLED, enabled) }
+        com.example.service.ScheduleAlarmScheduler.syncAllAlarms(context)
+    }
+
+    fun setDynamicIslandCelebrationEnabled(context: Context, enabled: Boolean) {
+        update(context) { putBoolean(KEY_DI_CELEBRATION_ENABLED, enabled) }
+    }
+
+    fun setDynamicIslandCelebrationDurationSec(context: Context, seconds: Int) {
+        update(context) {
+            putInt(KEY_DI_CELEBRATION_DURATION_SEC, seconds.coerceIn(MIN_DI_CELEBRATION_SEC, MAX_DI_CELEBRATION_SEC))
+        }
+    }
+
+    fun setDynamicIslandNotificationSummaryEnabled(context: Context, enabled: Boolean) {
+        update(context) { putBoolean(KEY_DI_NOTIF_SUMMARY_ENABLED, enabled) }
     }
 
     fun addAllowedApp(context: Context, app: AllowedApp) {

@@ -36,23 +36,33 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 24
+    const val CURRENT_RELEASE_ID = 25
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 24,
+            releaseId = 25,
             versionLabel = "Latest Update",
-            headline = "Immersive themed share stats & visual polish",
-            summary = "Redesigned web share stats matching the app's themes and aesthetics.",
+            headline = "Dynamic Island & smoother navigation",
+            summary = "A floating smart pill near your camera cutout for focus controls, schedule warnings, celebrations, and silenced notifications.",
             items = listOf(
                 WhatsNewItem(
-                    title = "Upgraded Share Stats Page",
-                    description = "Completely redesigned shared stat links to match the app's Stats aesthetics with Day, Week, and Month views, interactive charts, animated Focus Lock branding, and automatic Dot, Glass, or Solar Amber theming based on your active theme when creating a link.",
+                    title = "Custom Dynamic Island Near Your Camera",
+                    description = "Turn on Focus Lock's floating pill near your front camera and line it up with any camera punch hole using position and size sliders in Settings. Pick Dot or Material You styling independently from your app theme.",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Visual Enhancements",
-                    description = "Refined the Dot theme with a pure uniform OLED black screen, wider-spaced glowing red matrix dots, and cleaner visual polish across the app.",
+                    title = "One-Tap Return & Upcoming Schedule Warnings",
+                    description = "While using an essential app during a session, a compact island keeps your timer handy and brings you straight back to the lock screen on tap—no floating button needed. Set a heads-up timer before any schedule to watch the countdown and tap to expand or Start Now.",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Milestone Celebrations & Waiting Notification Summary",
+                    description = "Streak milestones, daily goal completions, and rank ups appear in the island right after your session unlocks, and you can choose how long they stay visible. Silenced notifications wait cleanly inside the island until you open the summary and tap OK.",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Crisper Tab Swipe Feel",
+                    description = "Swiping between Focus, Schedule, and Stats now plays a single clean haptic tap each time you switch tabs.",
                     category = WhatsNewCategory.NEW
                 )
             )
