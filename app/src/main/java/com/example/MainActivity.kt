@@ -44,11 +44,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -69,7 +67,6 @@ import com.example.ui.components.FloatingPillBottomBar
 import com.example.ui.components.PillNavTab
 import com.example.ui.components.UpdateBottomSheet
 import com.example.ui.components.WhatsNewBottomSheet
-import com.example.ui.components.performClockTickHaptic
 import com.example.ui.screens.BackupRestoreScreen
 import com.example.ui.screens.FirstInstallSetupScreen
 import com.example.ui.screens.FocusHomeScreen
@@ -82,8 +79,6 @@ import com.example.ui.theme.MyApplicationTheme
 import com.example.widget.NothingFocusWidgetUpdater
 import com.example.worker.DailyXpPenaltyWorker
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.text.SimpleDateFormat
@@ -195,7 +190,6 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val context = LocalContext.current
-            val view = LocalView.current
             val lifecycleOwner = LocalLifecycleOwner.current
             val coroutineScope = rememberCoroutineScope()
 
@@ -372,16 +366,6 @@ class MainActivity : ComponentActivity() {
 
             val pagerState = rememberPagerState(initialPage = 0) { navTabs.size }
             var showSettings by remember { mutableStateOf(false) }
-
-            // Single unified haptic tick whenever the active destination actually changes (never double-fires on tap)
-            LaunchedEffect(pagerState) {
-                snapshotFlow { if (showSettings) 3 else pagerState.settledPage }
-                    .distinctUntilChanged()
-                    .drop(1)
-                    .collect {
-                        view.performClockTickHaptic()
-                    }
-            }
 
             BackHandler(
                 enabled = !showFirstInstallSetup && !showShare && !showBackupRestore && (showSettings || pagerState.currentPage != 0)

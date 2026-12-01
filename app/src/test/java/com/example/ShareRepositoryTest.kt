@@ -100,4 +100,22 @@ class ShareRepositoryTest {
         assertEquals(30 * 60_000L, day11.averageMs)
         assertEquals(30 * 60_000L, day11.longestMs)
     }
+
+    @Test
+    fun computeHourlyStatsForRange_slicesAcrossHourBoundaries() {
+        val start = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 15, 9, 40, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+
+        // 50-minute session starting at 09:40 -> 20m in hour 9, 30m in hour 10
+        val sessions = listOf(Session(startTime = start, duration = 50 * 60_000L))
+        val hourly = ShareRepository.computeHourlyStatsForRange(sessions, start, start)
+        val dayHours = hourly["2026-11-15"]!!
+
+        assertEquals(20 * 60_000L, dayHours[9]!!.durationMs)
+        assertEquals(1, dayHours[9]!!.sessionCount)
+        assertEquals(30 * 60_000L, dayHours[10]!!.durationMs)
+        assertEquals(0, dayHours[10]!!.sessionCount)
+    }
 }

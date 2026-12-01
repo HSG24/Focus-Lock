@@ -4,7 +4,10 @@ import android.content.Context
 import androidx.compose.runtime.Immutable
 import com.example.LockService
 import com.example.Session
+import com.example.calculateMaxStreak
+import com.example.calculateStreak
 import com.example.fetchAllSessions
+import com.example.ui.theme.AppVisualTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -40,13 +43,20 @@ data class SharedStatsSummary(
 )
 
 @Immutable
+data class SharedHourBucket(
+    val durationMs: Long,
+    val sessionCount: Int
+)
+
+@Immutable
 data class ShareLinkResult(
     val shareId: String,
     val url: String,
     val mode: ShareMode,
     val startDateMs: Long,
     val endDateMs: Long?,
-    val stats: SharedStatsSummary
+    val stats: SharedStatsSummary,
+    val theme: AppVisualTheme = AppVisualTheme.NOTHING_DOT
 )
 
 @Immutable
@@ -60,7 +70,8 @@ data class SharedLinkItem(
     val dateLabel: String,
     val createdAt: Long,
     val updatedAt: Long,
-    val stats: SharedStatsSummary
+    val stats: SharedStatsSummary,
+    val theme: AppVisualTheme = AppVisualTheme.NOTHING_DOT
 )
 
 object ShareRepository {
@@ -200,6 +211,76 @@ object ShareRepository {
             }
     }
 
+    /**
+     * Slices sessions within [startDateMs]..[endDateMs] into per-day, per-hour buckets
+     * matching [FocusStatsRepository.buildDayReport] so the web share page renders
+     * the same 24-hour activity chart as the in-app Stats screen.
+     */
+    fun computeHourlyStatsForRange(
+        sessions: List<Session>,
+        startDateMs: Long,
+        endDateMs: Long?
+    ): Map<String, Map<Int, SharedHourBucket>> {
+        val normalizedStart = startOfDayMs(startDateMs)
+        val normalizedEnd = endDateMs?.let { endOfDayMs(it) }
+        val filtered = sessions.filter { session ->
+            session.startTime >= normalizedStart &&
+                (normalizedEnd == null || session.startTime <= normalizedEnd)
+        }
+        val dayHoursDuration = HashMap<String, LongArray>()
+        val dayHoursCount = HashMap<String, IntArray>()
+        val cal = Calendar.getInstance()
+
+        for (session in filtered) {
+            val dayKey = dateKeyForMs(session.startTime)
+            val durations = dayHoursDuration.getOrPut(dayKey) { LongArray(24) }
+            val counts = dayHoursCount.getOrPut(dayKey) { IntArray(24) }
+
+            val dayStart = startOfDayMs(session.startTime)
+            val dayEndExclusive = dayStart + 24L * 60L * 60L * 1000L
+
+            cal.timeInMillis = session.startTime
+            val startHour = cal.get(Calendar.HOUR_OF_DAY).coerceIn(0, 23)
+            counts[startHour]++
+
+            var cursorMs = session.startTime
+            var remainingMs = session.duration.coerceAtLeast(0L)
+            while (remainingMs > 0L && cursorMs < dayEndExclusive) {
+                cal.timeInMillis = cursorMs
+                val hour = cal.get(Calendar.HOUR_OF_DAY).coerceIn(0, 23)
+                val nextHourCal = (cal.clone() as Calendar).apply {
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                    add(Calendar.HOUR_OF_DAY, 1)
+                }
+                val sliceMax = (nextHourCal.timeInMillis - cursorMs).coerceAtLeast(1L)
+                val slice = minOf(remainingMs, sliceMax)
+                durations[hour] += slice
+                cursorMs += slice
+                remainingMs -= slice
+            }
+        }
+
+        val result = LinkedHashMap<String, Map<Int, SharedHourBucket>>()
+        for ((dayKey, durations) in dayHoursDuration) {
+            val counts = dayHoursCount[dayKey] ?: IntArray(24)
+            val hourMap = LinkedHashMap<Int, SharedHourBucket>()
+            for (h in 0 until 24) {
+                if (durations[h] > 0L || counts[h] > 0) {
+                    hourMap[h] = SharedHourBucket(
+                        durationMs = durations[h],
+                        sessionCount = counts[h]
+                    )
+                }
+            }
+            if (hourMap.isNotEmpty()) {
+                result[dayKey] = hourMap
+            }
+        }
+        return result
+    }
+
     fun formatDurationReadable(ms: Long): String {
         if (ms <= 0L) return "0s"
         val totalSeconds = ms / 1000L
@@ -270,13 +351,19 @@ object ShareRepository {
         sessions: List<Session>,
         startDateMs: Long,
         endDateMs: Long,
-        xpState: FocusXpState? = null
+        xpState: FocusXpState? = null,
+        appTheme: AppVisualTheme = AppVisualTheme.NOTHING_DOT,
+        dailyGoalMinutes: Long = 240L
     ): Result<ShareLinkResult> = withContext(Dispatchers.IO) {
         runCatching {
             val normalizedStart = startOfDayMs(startDateMs)
             val normalizedEnd = endOfDayMs(endDateMs)
             val summary = computeStatsForRange(sessions, normalizedStart, normalizedEnd)
             val dailyStats = computeDailyStatsForRange(sessions, normalizedStart, normalizedEnd)
+            val hourlyStats = computeHourlyStatsForRange(sessions, normalizedStart, normalizedEnd)
+            val currentStreak = calculateStreak(sessions)
+            val maxStreak = calculateMaxStreak(sessions)
+            val safeGoalMinutes = dailyGoalMinutes.coerceAtLeast(1L)
             val shareId = generateShareId()
             val now = System.currentTimeMillis()
 
@@ -284,6 +371,8 @@ object ShareRepository {
                 put("id", shareId)
                 put("mode", "range")
                 put("status", "snapshot")
+                put("theme", appTheme.id)
+                put("dailyGoalMinutes", safeGoalMinutes)
                 put("startDateMs", normalizedStart)
                 put("endDateMs", normalizedEnd)
                 put("startDateKey", dateKeyForMs(normalizedStart))
@@ -291,10 +380,12 @@ object ShareRepository {
                 put("dateLabel", formatDateRangeLabel(normalizedStart, normalizedEnd))
                 put("createdAt", now)
                 put("updatedAt", now)
-                put("stats", statsToJson(summary, xpState))
+                put("stats", statsToJson(summary, xpState, currentStreak, maxStreak))
                 put("dailyStats", dailyStatsToJson(dailyStats))
+                put("hourlyStats", hourlyStatsToJson(hourlyStats))
+                put("streak", streakToJson(currentStreak, maxStreak))
                 if (xpState != null) {
-                    put("rankProfile", rankProfileToJson(xpState))
+                    put("rankProfile", rankProfileToJson(xpState, maxStreak))
                 }
                 put(
                     "activeSession",
@@ -314,7 +405,8 @@ object ShareRepository {
                 mode = ShareMode.RANGE,
                 startDateMs = normalizedStart,
                 endDateMs = normalizedEnd,
-                stats = summary
+                stats = summary,
+                theme = appTheme
             )
         }
     }
@@ -325,8 +417,9 @@ object ShareRepository {
         startDateMs: Long
     ): Result<ShareLinkResult> = withContext(Dispatchers.IO) {
         runCatching {
+            val settings = FocusSettingsRepository.getCurrent(context)
             // Stop any previously active live share cleanly before creating a new one
-            val previousId = FocusSettingsRepository.getCurrent(context).activeLiveShareId
+            val previousId = settings.activeLiveShareId
             if (!previousId.isNullOrBlank()) {
                 runCatching {
                     val stopNow = System.currentTimeMillis()
@@ -351,6 +444,11 @@ object ShareRepository {
             val normalizedStart = startOfDayMs(startDateMs)
             val summary = computeStatsForRange(sessions, normalizedStart, null)
             val dailyStats = computeDailyStatsForRange(sessions, normalizedStart, null)
+            val hourlyStats = computeHourlyStatsForRange(sessions, normalizedStart, null)
+            val currentStreak = calculateStreak(sessions)
+            val maxStreak = calculateMaxStreak(sessions)
+            val appTheme = settings.appTheme
+            val safeGoalMinutes = settings.dailyGoalMinutes.coerceAtLeast(1L)
             val shareId = generateShareId()
             val now = System.currentTimeMillis()
             val activeStart = LockService.currentSessionStartTimeMs
@@ -360,6 +458,8 @@ object ShareRepository {
                 put("id", shareId)
                 put("mode", "live")
                 put("status", "active")
+                put("theme", appTheme.id)
+                put("dailyGoalMinutes", safeGoalMinutes)
                 put("startDateMs", normalizedStart)
                 put("endDateMs", JSONObject.NULL)
                 put("startDateKey", dateKeyForMs(normalizedStart))
@@ -367,9 +467,11 @@ object ShareRepository {
                 put("dateLabel", formatDateRangeLabel(normalizedStart, null))
                 put("createdAt", now)
                 put("updatedAt", now)
-                put("stats", statsToJson(summary, xpState))
+                put("stats", statsToJson(summary, xpState, currentStreak, maxStreak))
                 put("dailyStats", dailyStatsToJson(dailyStats))
-                put("rankProfile", rankProfileToJson(xpState))
+                put("hourlyStats", hourlyStatsToJson(hourlyStats))
+                put("streak", streakToJson(currentStreak, maxStreak))
+                put("rankProfile", rankProfileToJson(xpState, maxStreak))
                 put(
                     "activeSession",
                     JSONObject().apply {
@@ -389,7 +491,8 @@ object ShareRepository {
                 mode = ShareMode.LIVE,
                 startDateMs = normalizedStart,
                 endDateMs = null,
-                stats = summary
+                stats = summary,
+                theme = appTheme
             )
         }
     }
@@ -418,6 +521,14 @@ object ShareRepository {
             } else {
                 emptyMap()
             }
+            val finalHourlyStats = if (startDateMs > 0L) {
+                computeHourlyStatsForRange(sessions, startDateMs, now)
+            } else {
+                emptyMap()
+            }
+            val currentStreak = calculateStreak(sessions)
+            val maxStreak = calculateMaxStreak(sessions)
+            val settings = FocusSettingsRepository.getCurrent(context)
             val newDateLabel = if (startDateMs > 0L) {
                 formatDateRangeLabel(startDateMs, now)
             } else {
@@ -431,10 +542,13 @@ object ShareRepository {
                 put("endDateKey", dateKeyForMs(now))
                 put("dateLabel", newDateLabel)
                 put("updatedAt", now)
-                put("rankProfile", rankProfileToJson(xpState))
+                put("dailyGoalMinutes", settings.dailyGoalMinutes.coerceAtLeast(1L))
+                put("streak", streakToJson(currentStreak, maxStreak))
+                put("rankProfile", rankProfileToJson(xpState, maxStreak))
                 if (startDateMs > 0L) {
-                    put("stats", statsToJson(finalStats, xpState))
+                    put("stats", statsToJson(finalStats, xpState, currentStreak, maxStreak))
                     put("dailyStats", dailyStatsToJson(finalDailyStats))
+                    put("hourlyStats", hourlyStatsToJson(finalHourlyStats))
                 }
                 put(
                     "activeSession",
@@ -447,7 +561,7 @@ object ShareRepository {
             }
 
             patchJson("$RTDB_BASE_URL/shared_stats/$shareId.json", payload)
-            if (FocusSettingsRepository.getCurrent(context).activeLiveShareId == shareId) {
+            if (settings.activeLiveShareId == shareId) {
                 FocusSettingsRepository.clearActiveLiveShare(context)
             }
 
@@ -461,7 +575,8 @@ object ShareRepository {
                 dateLabel = newDateLabel,
                 createdAt = now,
                 updatedAt = now,
-                stats = finalStats
+                stats = finalStats,
+                theme = settings.appTheme
             )
         }
     }
@@ -504,6 +619,7 @@ object ShareRepository {
                         averageMs = statsObj?.optLong("averageMs", 0L) ?: 0L,
                         longestMs = statsObj?.optLong("longestMs", 0L) ?: 0L
                     )
+                    val theme = AppVisualTheme.fromIdOrName(obj.optString("theme", "nothing_dot"))
                     items.add(
                         SharedLinkItem(
                             shareId = id,
@@ -515,7 +631,8 @@ object ShareRepository {
                             dateLabel = dateLabel,
                             createdAt = createdAt,
                             updatedAt = updatedAt,
-                            stats = stats
+                            stats = stats,
+                            theme = theme
                         )
                     )
                 }
@@ -575,13 +692,19 @@ object ShareRepository {
             val sessions = fetchAllSessions()
             val summary = computeStatsForRange(sessions, startMs, null)
             val dailyStats = computeDailyStatsForRange(sessions, startMs, null)
+            val hourlyStats = computeHourlyStatsForRange(sessions, startMs, null)
+            val currentStreak = calculateStreak(sessions)
+            val maxStreak = calculateMaxStreak(sessions)
             val xpState = FocusXpRepository.getCurrent(context)
 
             val payload = JSONObject().apply {
                 put("updatedAt", System.currentTimeMillis())
-                put("stats", statsToJson(summary, xpState))
+                put("dailyGoalMinutes", settings.dailyGoalMinutes.coerceAtLeast(1L))
+                put("stats", statsToJson(summary, xpState, currentStreak, maxStreak))
                 put("dailyStats", dailyStatsToJson(dailyStats))
-                put("rankProfile", rankProfileToJson(xpState))
+                put("hourlyStats", hourlyStatsToJson(hourlyStats))
+                put("streak", streakToJson(currentStreak, maxStreak))
+                put("rankProfile", rankProfileToJson(xpState, maxStreak))
                 put(
                     "activeSession",
                     JSONObject().apply {
@@ -599,7 +722,9 @@ object ShareRepository {
 
     private fun statsToJson(
         stats: SharedStatsSummary,
-        xpState: FocusXpState? = null
+        xpState: FocusXpState? = null,
+        currentStreak: Int? = null,
+        maxStreak: Int? = null
     ): JSONObject = JSONObject().apply {
         put("totalFocusMs", stats.totalFocusMs)
         put("sessionCount", stats.sessionCount)
@@ -609,20 +734,54 @@ object ShareRepository {
             put("totalXp", xpState.totalXp)
             put("rank", xpState.rank.title)
             put("rankTier", xpState.rank.badgeCode)
-            put("currentStreak", xpState.currentStreak)
+            put("currentStreak", currentStreak ?: xpState.currentStreak)
+        } else if (currentStreak != null) {
+            put("currentStreak", currentStreak)
+        }
+        if (maxStreak != null) {
+            put("maxStreak", maxStreak)
         }
     }
 
-    private fun rankProfileToJson(xpState: FocusXpState): JSONObject = JSONObject().apply {
+    private fun streakToJson(currentStreak: Int, maxStreak: Int): JSONObject = JSONObject().apply {
+        put("current", currentStreak.coerceAtLeast(0))
+        put("max", maxStreak.coerceAtLeast(0))
+    }
+
+    private fun rankProfileToJson(
+        xpState: FocusXpState,
+        maxStreak: Int? = null
+    ): JSONObject = JSONObject().apply {
         put("totalXp", xpState.totalXp)
         put("rank", xpState.rank.title)
         put("rankBadge", xpState.rank.badgeCode)
         put("currentStreak", xpState.currentStreak)
+        if (maxStreak != null) {
+            put("maxStreak", maxStreak)
+        }
+        put("xpToNextRank", xpState.xpToNextRank)
+        put("progressToNextRank", xpState.progressToNextRank.coerceIn(0f, 1f).toDouble())
     }
 
     private fun dailyStatsToJson(daily: Map<String, SharedStatsSummary>): JSONObject = JSONObject().apply {
         for ((dateKey, summary) in daily) {
             put(dateKey, statsToJson(summary))
+        }
+    }
+
+    private fun hourlyStatsToJson(hourly: Map<String, Map<Int, SharedHourBucket>>): JSONObject = JSONObject().apply {
+        for ((dateKey, hourMap) in hourly) {
+            val dayObj = JSONObject()
+            for ((hour, bucket) in hourMap) {
+                dayObj.put(
+                    hour.toString(),
+                    JSONObject().apply {
+                        put("durationMs", bucket.durationMs)
+                        put("sessionCount", bucket.sessionCount)
+                    }
+                )
+            }
+            put(dateKey, dayObj)
         }
     }
 

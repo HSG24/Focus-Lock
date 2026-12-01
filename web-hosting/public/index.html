@@ -1,202 +1,453 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="nothing_dot">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta id="themeColorMeta" name="theme-color" content="#000000" />
   <title>Focus Lock · Shared Stats</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=DotGothic16&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --bg: #F6F7FA;
-      --surface: #FFFFFF;
-      --surface-soft: #ECEFF4;
-      --border: #E4E8EF;
-      --text: #111318;
-      --muted: #5D6573;
-      --primary: #364FC7;
-      --primary-container: #EEF2FF;
-      --primary-on-container: #1A2559;
-      --emerald: #10B981;
-      --emerald-soft: rgba(16, 185, 129, 0.12);
-      --error: #DC2626;
-      --shadow: 0 12px 32px rgba(17, 19, 24, 0.08);
+    /* =========================================================================
+       FOCUS LOCK · THEME TOKENS (DOT / GLASS / SOLAR AMBER)
+       Exact match to FocusThemeEngine.kt in the Android app
+       ========================================================================= */
+    :root,
+    :root[data-theme="nothing_dot"] {
+      --bg: #000000;
+      --surface: #0D0D10;
+      --surface-elevated: #16161B;
+      --glass-fill: rgba(13, 13, 16, 0.94);
+      --border: #23232A;
+      --border-highlight: #353540;
+      --primary: #D71921;
+      --primary-secondary: #FF3B44;
+      --primary-deep: #8C1016;
+      --primary-glow: rgba(215, 25, 33, 0.28);
+      --primary-container: #230A0D;
+      --primary-border-tint: rgba(215, 25, 33, 0.36);
+      --on-primary: #FFFFFF;
+      --text-primary: #F5F5F7;
+      --text-secondary: #9494A0;
+      --success: #22D399;
+      --success-soft: rgba(34, 211, 153, 0.14);
+      --warning: #F6B13A;
+      --error: #FF4D57;
+
+      --font-display: "DotGothic16", "Plus Jakarta Sans", sans-serif;
+      --font-numeral: "DotGothic16", "JetBrains Mono", monospace;
+      --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --panel-blur: 0px;
+      --panel-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.022) 0%, rgba(13, 13, 16, 0.98) 22%, #0D0D10 100%);
+      --panel-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+      --panel-border: 1px solid rgba(53, 53, 64, 0.72);
+      --panel-top-sheen: rgba(255, 255, 255, 0.045);
+
+      --seg-track-bg: rgba(16, 16, 20, 0.94);
+      --seg-indicator-bg: #D71921;
+      --seg-indicator-fg: #FFFFFF;
+      --seg-indicator-border: transparent;
+
+      --bar-track: rgba(22, 22, 27, 0.78);
+      --bar-fill: linear-gradient(180deg, #E82730 0%, #D71921 100%);
+      --bar-fill-current: linear-gradient(180deg, #FF3B44 0%, #D71921 100%);
+      --bar-selected-fill: linear-gradient(180deg, #FF8A90 0%, #D71921 100%);
+      --bar-spotlight: rgba(215, 25, 33, 0.24);
+      --bar-beacon-core: #FFFFFF;
+      --bar-beacon-halo: rgba(215, 25, 33, 0.36);
+      --bar-zero-dot: rgba(148, 148, 160, 0.22);
+      --axis-pill-bg: #D71921;
+      --axis-pill-fg: #FFFFFF;
+      --progress-fill: linear-gradient(90deg, #8C1016 0%, #D71921 65%, #FF3B44 100%);
+
+      --heat-0: rgba(22, 22, 27, 0.92);
+      --heat-1: rgba(215, 25, 33, 0.26);
+      --heat-2: rgba(215, 25, 33, 0.50);
+      --heat-3: rgba(215, 25, 33, 0.76);
+      --heat-4: #FF3B44;
+
+      --emblem-crescent-light: #D71921;
+      --emblem-crescent-deep: #8C1016;
+      --emblem-ring: #F5F5F7;
     }
 
-    @media (prefers-color-scheme: dark) {
-      :root:not([data-theme="light"]) {
-        --bg: #0A0C10;
-        --surface: #12161F;
-        --surface-soft: #1A202C;
-        --border: #1E2430;
-        --text: #F1F4F9;
-        --muted: #939DAE;
-        --primary: #748FFC;
-        --primary-container: #1C2547;
-        --primary-on-container: #DDE5FF;
-        --emerald: #10B981;
-        --emerald-soft: rgba(16, 185, 129, 0.14);
-        --error: #F87171;
-        --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-      }
+    :root[data-theme="liquid_glass"] {
+      --bg: #020305;
+      --surface: #0C0F15;
+      --surface-elevated: #161B25;
+      --glass-fill: rgba(10, 14, 21, 0.78);
+      --border: rgba(255, 255, 255, 0.11);
+      --border-highlight: rgba(255, 255, 255, 0.24);
+      --primary: #D5DFEE;
+      --primary-secondary: #93A0B4;
+      --primary-deep: #475266;
+      --primary-glow: rgba(213, 223, 238, 0.20);
+      --primary-container: #19202D;
+      --primary-border-tint: rgba(207, 216, 230, 0.24);
+      --on-primary: #07090D;
+      --text-primary: #F2F5FA;
+      --text-secondary: #9EA8BA;
+      --success: #4EE0B5;
+      --success-soft: rgba(78, 224, 181, 0.14);
+      --warning: #F0C674;
+      --error: #FF6B74;
+
+      --font-display: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-numeral: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --panel-blur: 22px;
+      --panel-bg: linear-gradient(180deg, rgba(220, 231, 250, 0.075) 0%, rgba(156, 176, 207, 0.028) 28%, rgba(10, 14, 21, 0.84) 70%, rgba(170, 184, 206, 0.04) 100%);
+      --panel-shadow: 0 18px 44px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+      --panel-border: 1px solid rgba(255, 255, 255, 0.12);
+      --panel-top-sheen: rgba(255, 255, 255, 0.08);
+
+      --seg-track-bg: rgba(12, 15, 21, 0.86);
+      --seg-indicator-bg: linear-gradient(180deg, #2E384B 0%, #1A202D 100%);
+      --seg-indicator-fg: #F2F5FA;
+      --seg-indicator-border: rgba(255, 255, 255, 0.22);
+
+      --bar-track: rgba(255, 255, 255, 0.055);
+      --bar-fill: linear-gradient(180deg, rgba(210, 220, 235, 0.82) 0%, rgba(93, 107, 132, 0.44) 100%);
+      --bar-fill-current: linear-gradient(180deg, #EAF1FC 0%, #7C8CA8 100%);
+      --bar-selected-fill: linear-gradient(180deg, #FFFFFF 0%, #B4C8E8 100%);
+      --bar-spotlight: rgba(216, 228, 250, 0.20);
+      --bar-beacon-core: #FFFFFF;
+      --bar-beacon-halo: rgba(216, 228, 250, 0.34);
+      --bar-zero-dot: rgba(255, 255, 255, 0.14);
+      --axis-pill-bg: #283142;
+      --axis-pill-fg: #F2F5FA;
+      --progress-fill: linear-gradient(90deg, #8A99B2 0%, #E3EBF8 100%);
+
+      --heat-0: rgba(255, 255, 255, 0.055);
+      --heat-1: rgba(213, 223, 238, 0.22);
+      --heat-2: rgba(213, 223, 238, 0.44);
+      --heat-3: rgba(213, 223, 238, 0.72);
+      --heat-4: #EEF4FF;
+
+      --emblem-crescent-light: #F5A623;
+      --emblem-crescent-deep: #E05316;
+      --emblem-ring: #F2F5FA;
     }
 
-    :root[data-theme="dark"] {
-      --bg: #0A0C10;
-      --surface: #12161F;
-      --surface-soft: #1A202C;
-      --border: #1E2430;
-      --text: #F1F4F9;
-      --muted: #939DAE;
-      --primary: #748FFC;
-      --primary-container: #1C2547;
-      --primary-on-container: #DDE5FF;
-      --emerald: #10B981;
-      --emerald-soft: rgba(16, 185, 129, 0.14);
-      --error: #F87171;
-      --shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+    :root[data-theme="solar_amber"] {
+      --bg: #070604;
+      --surface: #13110C;
+      --surface-elevated: #1E1A12;
+      --glass-fill: rgba(20, 17, 12, 0.93);
+      --border: #2D271C;
+      --border-highlight: #473D2C;
+      --primary: #FFB71B;
+      --primary-secondary: #FF961A;
+      --primary-deep: #946100;
+      --primary-glow: rgba(255, 183, 27, 0.26);
+      --primary-container: #2A1E08;
+      --primary-border-tint: rgba(255, 183, 27, 0.32);
+      --on-primary: #140D00;
+      --text-primary: #FFFBF2;
+      --text-secondary: #B5A790;
+      --success: #2ED47A;
+      --success-soft: rgba(46, 212, 122, 0.14);
+      --warning: #FFC13B;
+      --error: #FF5B57;
+
+      --font-display: "Chakra Petch", "Plus Jakarta Sans", sans-serif;
+      --font-numeral: "Chakra Petch", "JetBrains Mono", monospace;
+      --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --panel-blur: 10px;
+      --panel-bg: linear-gradient(180deg, rgba(255, 183, 27, 0.048) 0%, rgba(19, 17, 12, 0.96) 24%, #13110C 100%);
+      --panel-shadow: 0 14px 38px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 183, 27, 0.18);
+      --panel-border: 1px solid rgba(71, 61, 44, 0.78);
+      --panel-top-sheen: rgba(255, 183, 27, 0.08);
+
+      --seg-track-bg: rgba(20, 17, 12, 0.94);
+      --seg-indicator-bg: linear-gradient(180deg, #FFC947 0%, #FFA014 100%);
+      --seg-indicator-fg: #140D00;
+      --seg-indicator-border: transparent;
+
+      --bar-track: rgba(30, 26, 18, 0.75);
+      --bar-fill: linear-gradient(180deg, rgba(255, 198, 66, 0.92) 0%, rgba(255, 160, 20, 0.78) 100%);
+      --bar-fill-current: linear-gradient(180deg, #FFD366 0%, #FFB71B 100%);
+      --bar-selected-fill: linear-gradient(180deg, #FFE596 0%, #FFB71B 100%);
+      --bar-spotlight: rgba(255, 183, 27, 0.22);
+      --bar-beacon-core: #FFF4CC;
+      --bar-beacon-halo: rgba(255, 183, 27, 0.34);
+      --bar-zero-dot: rgba(181, 167, 144, 0.22);
+      --axis-pill-bg: #FFB71B;
+      --axis-pill-fg: #140D00;
+      --progress-fill: linear-gradient(90deg, #946100 0%, #FFB71B 68%, #FFD666 100%);
+
+      --heat-0: rgba(30, 26, 18, 0.92);
+      --heat-1: rgba(255, 183, 27, 0.24);
+      --heat-2: rgba(255, 183, 27, 0.48);
+      --heat-3: rgba(255, 183, 27, 0.74);
+      --heat-4: #FFC947;
+
+      --emblem-crescent-light: #FFB71B;
+      --emblem-crescent-deep: #946100;
+      --emblem-ring: #FFFBF2;
     }
 
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      background-color: var(--bg);
+      color: var(--text-primary);
+      scroll-behavior: smooth;
     }
 
     body {
-      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: var(--font-body);
       background-color: var(--bg);
-      color: var(--text);
+      color: var(--text-primary);
       min-height: 100vh;
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      padding: 24px 16px 44px;
+      padding: 18px 16px 56px;
       -webkit-font-smoothing: antialiased;
-      transition: background-color 0.2s ease, color 0.2s ease;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+      position: relative;
+      transition: background-color 0.45s ease, color 0.35s ease;
     }
 
-    .container {
+    /* Full-bleed atmospheric theme canvas behind all content */
+    #scenicCanvas {
+      position: fixed;
+      inset: 0;
       width: 100%;
-      max-width: 500px;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page-shell {
+      width: 100%;
+      max-width: 560px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
       position: relative;
+      z-index: 1;
     }
 
+    /* =========================================================================
+       SHARED GLASS / HARDWARE MODULE PANEL
+       ========================================================================= */
+    .panel {
+      background: var(--panel-bg);
+      border: var(--panel-border);
+      border-radius: 30px;
+      box-shadow: var(--panel-shadow);
+      backdrop-filter: blur(var(--panel-blur));
+      -webkit-backdrop-filter: blur(var(--panel-blur));
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+    }
+
+    .panel::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 44px;
+      background: linear-gradient(180deg, var(--panel-top-sheen), transparent);
+      pointer-events: none;
+    }
+
+    /* Subtle machined corner registration brackets on Solar Amber cards */
+    :root[data-theme="solar_amber"] .panel-ornament::after {
+      content: "";
+      position: absolute;
+      inset: 11px;
+      border-radius: 20px;
+      pointer-events: none;
+      background:
+        linear-gradient(to right, rgba(255, 183, 27, 0.24) 10px, transparent 10px) 0 0,
+        linear-gradient(to bottom, rgba(255, 183, 27, 0.24) 10px, transparent 10px) 0 0,
+        linear-gradient(to left, rgba(255, 183, 27, 0.24) 10px, transparent 10px) 100% 0,
+        linear-gradient(to bottom, rgba(255, 183, 27, 0.24) 10px, transparent 10px) 100% 0,
+        linear-gradient(to right, rgba(255, 183, 27, 0.16) 10px, transparent 10px) 0 100%,
+        linear-gradient(to top, rgba(255, 183, 27, 0.16) 10px, transparent 10px) 0 100%,
+        linear-gradient(to left, rgba(255, 183, 27, 0.16) 10px, transparent 10px) 100% 100%,
+        linear-gradient(to top, rgba(255, 183, 27, 0.16) 10px, transparent 10px) 100% 100%;
+      background-repeat: no-repeat;
+      background-size: 1px 10px, 10px 1px;
+      opacity: 0.65;
+    }
+
+    /* =========================================================================
+       SCROLLABLE EDITORIAL TOP BAR + ANIMATED FOCUS LOCK BRANDING
+       ========================================================================= */
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 4px 2px 4px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
       gap: 10px;
+      padding: 6px 2px 4px;
+      animation: riseFade 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
-    .brand-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      background: var(--primary-container);
-      border: 1px solid var(--border);
+    .brand-lockup {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      cursor: pointer;
+      user-select: none;
+      min-width: 0;
+    }
+
+    .logo-wrap {
+      width: 42px;
+      height: 42px;
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: center;
-      color: var(--primary);
+      flex-shrink: 0;
     }
 
-    .brand-name {
+    .logo-aura {
+      position: absolute;
+      inset: -6px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--primary-glow) 0%, transparent 68%);
+      animation: logoBreath 4.2s ease-in-out infinite;
+      pointer-events: none;
+    }
+
+    .focus-emblem-svg {
+      width: 38px;
+      height: 38px;
+      overflow: visible;
+      position: relative;
+      z-index: 1;
+    }
+
+    .emblem-ring {
+      fill: none;
+      stroke: var(--emblem-ring);
+      stroke-width: 4.6;
+      stroke-linecap: butt;
+      stroke-dasharray: 184 30;
+      stroke-dashoffset: 0;
+      transform-origin: 54px 54px;
+      animation: ringDrawIn 1.05s cubic-bezier(0.22, 1, 0.36, 1) both;
+      transition: stroke-dasharray 0.42s cubic-bezier(0.34, 1.4, 0.64, 1), transform 0.42s cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+
+    .emblem-crescent {
+      transform-origin: 54px 54px;
+      animation: crescentFadeIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both, crescentGlow 4.4s ease-in-out 1s infinite;
+      transition: transform 0.45s cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+
+    .emblem-dot {
+      fill: var(--emblem-ring);
+      transform-origin: 86.5px 54px;
+      animation: dotPopIn 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) 0.35s both;
+      transition: transform 0.42s cubic-bezier(0.34, 1.4, 0.64, 1), fill 0.3s ease;
+    }
+
+    .emblem-dot-halo {
+      fill: var(--primary);
+      opacity: 0;
+      transform-origin: 86.5px 54px;
+      transition: opacity 0.38s ease, transform 0.42s cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+
+    /* Interactive micro-unlock on hover or tap of logo */
+    .brand-lockup:hover .emblem-ring,
+    .brand-lockup.unlocked .emblem-ring {
+      stroke-dasharray: 158 56;
+      transform: rotate(12deg);
+    }
+    .brand-lockup:hover .emblem-crescent,
+    .brand-lockup.unlocked .emblem-crescent {
+      transform: rotate(22deg) scale(1.04);
+    }
+    .brand-lockup:hover .emblem-dot,
+    .brand-lockup.unlocked .emblem-dot {
+      transform: translateX(5px) scale(1.12);
+      fill: var(--primary);
+    }
+    .brand-lockup:hover .emblem-dot-halo,
+    .brand-lockup.unlocked .emblem-dot-halo {
+      opacity: 0.36;
+      transform: translateX(5px) scale(1.55);
+    }
+
+    .brand-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .brand-wordmark {
+      font-family: var(--font-display);
       font-size: 17px;
       font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-
-    .theme-btn {
-      appearance: none;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--muted);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 600;
-      padding: 7px 12px;
-      border-radius: 999px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: border-color 0.15s ease, color 0.15s ease;
-    }
-
-    .theme-btn:hover {
-      color: var(--text);
-      border-color: var(--muted);
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 22px;
-      padding: 20px;
-      transition: background-color 0.2s ease, border-color 0.2s ease;
-    }
-
-    .meta-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      flex-wrap: wrap;
-      padding: 12px 14px;
-      border-radius: 16px;
-    }
-
-    .meta-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .badge {
+      letter-spacing: 0.10em;
+      line-height: 1.1;
+      color: var(--text-primary);
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 5px 10px;
-      border-radius: 999px;
-      font-size: 11px;
+      position: relative;
+      background: linear-gradient(105deg, var(--text-primary) 35%, var(--primary) 50%, var(--text-primary) 65%);
+      background-size: 240% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: wordmarkSheen 6.8s ease-in-out infinite;
+    }
+
+    .brand-subtitle-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 10px;
       font-weight: 700;
       letter-spacing: 0.08em;
       text-transform: uppercase;
+      color: var(--text-secondary);
     }
 
-    .badge-live {
-      background: var(--emerald-soft);
-      color: var(--emerald);
+    .status-chip.is-live {
+      color: var(--success);
     }
 
-    .badge-snapshot {
-      background: var(--primary-container);
-      color: var(--primary-on-container);
-    }
-
-    .badge-ended {
-      background: var(--surface-soft);
-      color: var(--muted);
+    .status-chip.is-snapshot {
+      color: var(--primary);
     }
 
     .pulse-dot {
-      width: 7px;
-      height: 7px;
+      width: 6.5px;
+      height: 6.5px;
       border-radius: 50%;
-      background: var(--emerald);
+      background: var(--success);
       position: relative;
       flex-shrink: 0;
     }
@@ -204,167 +455,271 @@
     .pulse-dot::after {
       content: "";
       position: absolute;
-      inset: -3px;
+      inset: -4px;
       border-radius: 50%;
-      background: var(--emerald);
-      opacity: 0.45;
-      animation: pulse 1.8s ease-out infinite;
+      background: var(--success);
+      opacity: 0.5;
+      animation: radarPulse 1.9s cubic-bezier(0.22, 1, 0.36, 1) infinite;
     }
 
-    @keyframes pulse {
-      0% { transform: scale(0.8); opacity: 0.55; }
-      70% { transform: scale(2.1); opacity: 0; }
-      100% { transform: scale(2.1); opacity: 0; }
+    .range-sub {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .range-caption {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-    }
-
-    .segmented {
+    /* Top Bar Rank & XP Pill (mirrors TopBarRankXpPill in StatsScreen) */
+    .rank-xp-pill {
       display: inline-flex;
-      background: var(--surface-soft);
+      flex-direction: column;
       border-radius: 999px;
-      padding: 3px;
-      gap: 2px;
+      background: var(--panel-bg);
+      border: var(--panel-border);
+      backdrop-filter: blur(var(--panel-blur));
+      -webkit-backdrop-filter: blur(var(--panel-blur));
+      overflow: hidden;
+      flex-shrink: 0;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    .seg-btn {
+    .rank-xp-pill:hover {
+      transform: translateY(-1px) scale(1.02);
+    }
+
+    .rank-xp-inner {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 12px 6px;
+    }
+
+    .rank-bolt {
+      color: var(--primary);
+      display: inline-flex;
+    }
+
+    .rank-text {
+      font-family: var(--font-numeral);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .rank-progress-track {
+      width: 100%;
+      height: 2.5px;
+      background: var(--surface-elevated);
+    }
+
+    .rank-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* =========================================================================
+       ELASTIC MORPHING DAY / WEEK / MONTH SEGMENTED PILL
+       ========================================================================= */
+    .timeframe-shell {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      height: 46px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--seg-track-bg);
+      border: var(--panel-border);
+      backdrop-filter: blur(var(--panel-blur));
+      -webkit-backdrop-filter: blur(var(--panel-blur));
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+      user-select: none;
+    }
+
+    .seg-indicator {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      left: 4px;
+      width: calc((100% - 8px) / 3);
+      border-radius: 999px;
+      background: var(--seg-indicator-bg);
+      border: 1px solid var(--seg-indicator-border);
+      box-shadow: 0 4px 16px var(--primary-glow);
+      transition: transform 0.38s cubic-bezier(0.32, 1.24, 0.52, 1);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .seg-indicator.stretching {
+      animation: elasticStretch 0.34s ease;
+    }
+
+    .seg-tab {
       appearance: none;
       border: none;
       background: transparent;
-      color: var(--muted);
-      font-family: inherit;
-      font-size: 11px;
+      color: var(--text-secondary);
+      font-family: var(--font-display);
+      font-size: 13.5px;
       font-weight: 600;
-      padding: 5px 10px;
-      border-radius: 999px;
+      letter-spacing: 0.03em;
       cursor: pointer;
-      transition: background-color 0.15s ease, color 0.15s ease;
+      position: relative;
+      z-index: 1;
+      border-radius: 999px;
+      transition: color 0.22s ease, transform 0.16s ease;
     }
 
-    .seg-btn.active {
-      background: var(--surface);
-      color: var(--text);
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    .seg-tab:active {
+      transform: scale(0.95);
     }
 
-    /* Sleek Day Navigation Bar */
-    .date-bar-wrap {
+    .seg-tab.active {
+      color: var(--seg-indicator-fg);
+    }
+
+    /* =========================================================================
+       FLOATING SINGLE-ROW DATE NAVIGATOR PILL + INLINE CALENDAR POPOVER
+       ========================================================================= */
+    .date-nav-wrap {
       position: relative;
     }
 
-    .date-bar {
+    .date-nav-pill {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 6px;
-      border-radius: 16px;
-      gap: 4px;
+      height: 50px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--panel-bg);
+      border: var(--panel-border);
+      backdrop-filter: blur(var(--panel-blur));
+      -webkit-backdrop-filter: blur(var(--panel-blur));
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+      touch-action: pan-y;
     }
 
-    .nav-arrow-btn {
+    .nav-circle-btn {
       appearance: none;
       border: none;
-      background: transparent;
-      color: var(--text);
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-primary);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: background-color 0.15s ease, opacity 0.15s ease;
       flex-shrink: 0;
+      transition: background-color 0.18s ease, transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.18s ease;
     }
 
-    .nav-arrow-btn:hover:not(:disabled) {
-      background: var(--surface-soft);
+    .nav-circle-btn:hover:not(:disabled) {
+      background: var(--surface-elevated);
+      transform: scale(1.06);
     }
 
-    .nav-arrow-btn:disabled {
-      opacity: 0.25;
+    .nav-circle-btn:active:not(:disabled) {
+      transform: scale(0.9);
+    }
+
+    .nav-circle-btn:disabled {
+      opacity: 0.26;
       cursor: default;
     }
 
-    .date-center {
+    .date-nav-center {
       flex: 1;
+      min-width: 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
-      min-width: 0;
-      flex-wrap: wrap;
+      gap: 7px;
+      padding: 0 6px;
     }
 
-    .date-picker-trigger {
+    .date-label-btn {
       appearance: none;
       border: none;
       background: transparent;
-      color: var(--text);
-      font-family: inherit;
-      font-size: 15px;
-      font-weight: 600;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
       padding: 7px 10px;
-      border-radius: 10px;
+      border-radius: 999px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      transition: background-color 0.15s ease;
+      max-width: 100%;
+      transition: background-color 0.18s ease;
     }
 
-    .date-picker-trigger:hover {
-      background: var(--surface-soft);
+    .date-label-btn:hover {
+      background: rgba(255, 255, 255, 0.06);
     }
 
-    .custom-chevron {
-      color: var(--muted);
-      transition: transform 0.18s ease;
+    .date-label-text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
-    .custom-chevron.open {
+    .date-chevron {
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .date-chevron.open {
       transform: rotate(180deg);
     }
 
-    .today-jump-btn {
+    .jump-current-btn {
       appearance: none;
-      border: none;
+      border: 1px solid var(--primary-border-tint);
       background: var(--primary-container);
       color: var(--primary);
-      font-family: inherit;
-      font-size: 11px;
+      font-family: var(--font-mono);
+      font-size: 10px;
       font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
       padding: 5px 10px;
       border-radius: 999px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      transition: opacity 0.15s ease, transform 0.15s ease;
+      flex-shrink: 0;
+      transition: transform 0.18s ease, opacity 0.18s ease;
     }
 
-    .today-jump-btn:hover {
-      opacity: 0.88;
+    .jump-current-btn:hover {
+      transform: scale(1.04);
     }
 
-    /* Minimal Custom Date Calendar Popover */
+    .jump-current-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Inline Sleek Calendar Popover */
     .calendar-popover {
-      margin-top: 8px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
+      margin-top: 10px;
+      border-radius: 26px;
       padding: 16px;
-      box-shadow: var(--shadow);
-      animation: fadeSlide 0.15s ease-out;
-    }
-
-    @keyframes fadeSlide {
-      from { opacity: 0; transform: translateY(-4px); }
-      to { opacity: 1; transform: translateY(0); }
+      animation: popoverDrop 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
     .cal-header {
@@ -375,18 +730,20 @@
     }
 
     .cal-month-title {
-      font-size: 14px;
+      font-family: var(--font-display);
+      font-size: 15px;
       font-weight: 700;
-      color: var(--text);
+      color: var(--text-primary);
     }
 
     .cal-weekdays {
       display: grid;
       grid-template-columns: repeat(7, 1fr);
       text-align: center;
-      font-size: 11px;
+      font-family: var(--font-mono);
+      font-size: 10px;
       font-weight: 600;
-      color: var(--muted);
+      color: var(--text-secondary);
       margin-bottom: 6px;
     }
 
@@ -398,171 +755,1004 @@
 
     .cal-day {
       appearance: none;
-      border: none;
+      border: 1px solid transparent;
       background: transparent;
-      color: var(--text);
-      font-family: "JetBrains Mono", monospace;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
       font-size: 12px;
       font-weight: 500;
       height: 36px;
-      border-radius: 10px;
+      border-radius: 12px;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       position: relative;
-      transition: background-color 0.12s ease, color 0.12s ease;
+      transition: background-color 0.15s ease, transform 0.15s ease, border-color 0.15s ease;
     }
 
     .cal-day:hover:not(:disabled) {
-      background: var(--surface-soft);
+      background: var(--surface-elevated);
+      transform: scale(1.05);
     }
 
     .cal-day:disabled {
-      color: var(--muted);
-      opacity: 0.28;
+      color: var(--text-secondary);
+      opacity: 0.22;
       cursor: default;
     }
 
     .cal-day.today:not(.selected) {
-      border: 1px solid var(--primary);
+      border-color: var(--primary-border-tint);
       color: var(--primary);
       font-weight: 700;
     }
 
     .cal-day.selected {
       background: var(--primary);
-      color: #FFFFFF;
+      color: var(--on-primary);
       font-weight: 700;
+      box-shadow: 0 4px 14px var(--primary-glow);
     }
 
     .cal-day .activity-dot {
       width: 4px;
       height: 4px;
       border-radius: 50%;
-      background: var(--emerald);
+      background: var(--primary);
       position: absolute;
       bottom: 4px;
     }
 
     .cal-day.selected .activity-dot {
-      background: #FFFFFF;
+      background: var(--on-primary);
     }
 
-    /* Hero & Metrics */
-    .hero-card {
-      text-align: center;
-      padding: 32px 24px;
+    /* =========================================================================
+       UNIFIED HERO INFOGRAPHIC CARD (FITBIT / GOOGLE HEALTH STYLE)
+       ========================================================================= */
+    .hero-infographic {
+      padding: 20px;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      gap: 10px;
+      gap: 16px;
     }
 
-    .micro-label {
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-
-    .hero-value {
-      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: clamp(38px, 10vw, 48px);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.1;
-      color: var(--text);
-    }
-
-    .session-pill {
-      margin-top: 4px;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 14px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-      background: var(--primary-container);
-      color: var(--primary-on-container);
-    }
-
-    .session-pill.active-now {
-      background: var(--emerald-soft);
-      color: var(--emerald);
-      font-family: "JetBrains Mono", monospace;
-    }
-
-    .metrics-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-    }
-
-    .mini-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px 10px;
-      text-align: center;
+    .hero-top-row {
       display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-
-    .mini-value {
-      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 18px;
-      font-weight: 700;
-      color: var(--text);
-    }
-
-    .mini-label {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--muted);
-    }
-
-    .footer {
-      display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
-      padding: 4px 4px 0;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .state-card {
-      text-align: center;
-      padding: 44px 24px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
       gap: 12px;
     }
 
-    .state-title {
-      font-size: 18px;
+    .hero-left {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .hero-caption-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hero-caption-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--primary);
+      display: none;
+    }
+
+    .hero-caption-dot.visible {
+      display: inline-block;
+    }
+
+    .hero-caption {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: color 0.2s ease;
+    }
+
+    .hero-caption.inspecting {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .hero-duration {
+      font-family: var(--font-numeral);
+      font-size: clamp(36px, 9vw, 44px);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.08;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric-roll {
+      animation: metricRollIn 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .goal-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .goal-pill.goal-met {
+      background: var(--success-soft);
+      border-color: rgba(34, 211, 153, 0.28);
+      color: var(--success);
+    }
+
+    .live-banner {
+      display: inline-flex;
+      align-items: center;
+      align-self: flex-start;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--success-soft);
+      border: 1px solid rgba(34, 211, 153, 0.24);
+      color: var(--success);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
       font-weight: 700;
     }
 
+    /* Full-Pill Goal Progress Bar */
+    .goal-progress-section {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .goal-progress-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .goal-status-text {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .goal-status-text.goal-met {
+      color: var(--success);
+      font-weight: 600;
+    }
+
+    .goal-pct-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--primary-container);
+      color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    .goal-pct-badge.goal-met {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .goal-track {
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .goal-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--progress-fill);
+      transition: width 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+    }
+
+    .goal-fill.goal-met {
+      background: linear-gradient(90deg, rgba(34, 211, 153, 0.82), var(--success));
+    }
+
+    .goal-fill::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.24) 50%, transparent 100%);
+      transform: translateX(-100%);
+      animation: barShimmer 3.2s ease-in-out infinite;
+    }
+
+    /* Chart Activity Header + Selected Inspection Pill */
+    .chart-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 28px;
+      gap: 8px;
+    }
+
+    .chart-activity-label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .selected-bucket-pill {
+      appearance: none;
+      border: 1px solid var(--primary-border-tint);
+      background: var(--primary-container);
+      color: var(--primary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      animation: popIn 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .goal-line-badge {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* =========================================================================
+       CAPSULE PILL BAR CHART (DAY 24H / WEEK / MONTH)
+       ========================================================================= */
+    .chart-scroll-container {
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      padding-bottom: 2px;
+    }
+
+    .chart-scroll-container::-webkit-scrollbar {
+      display: none;
+    }
+
+    .chart-inner {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      width: 100%;
+    }
+
+    .chart-plot {
+      position: relative;
+      height: 158px;
+      padding-top: 20px;
+      padding-bottom: 4px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    .chart-goal-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      border-top: 1.5px dashed rgba(158, 168, 186, 0.42);
+      pointer-events: none;
+      z-index: 2;
+      transition: bottom 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .bar-slot {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      position: relative;
+      z-index: 1;
+    }
+
+    .bar-slot.interactive {
+      cursor: pointer;
+    }
+
+    .bar-track-capsule {
+      position: relative;
+      width: var(--slot-bar-w, 10px);
+      height: 100%;
+      border-radius: 999px;
+      background: var(--bar-track);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transition: opacity 0.22s ease, background-color 0.22s ease;
+    }
+
+    .bar-slot.dimmed .bar-track-capsule {
+      opacity: 0.48;
+    }
+
+    /* Full-column spotlight halo behind selected bar */
+    .bar-spotlight {
+      position: absolute;
+      top: -6px;
+      bottom: -3px;
+      width: calc(var(--slot-bar-w, 10px) + 12px);
+      max-width: 94%;
+      border-radius: 999px;
+      background: linear-gradient(180deg, var(--bar-spotlight) 0%, transparent 100%);
+      opacity: 0;
+      transform: scaleY(0.85);
+      pointer-events: none;
+      transition: opacity 0.24s ease, transform 0.28s cubic-bezier(0.34, 1.4, 0.64, 1);
+    }
+
+    .bar-slot.selected .bar-spotlight {
+      opacity: 1;
+      transform: scaleY(1);
+    }
+
+    .bar-fill-capsule {
+      width: 100%;
+      min-height: var(--slot-bar-w, 10px);
+      border-radius: 999px;
+      background: var(--bar-fill);
+      position: relative;
+      transform-origin: bottom center;
+      animation: barRise 0.52s cubic-bezier(0.22, 1.18, 0.36, 1) var(--bar-delay, 0ms) both;
+      transition: transform 0.24s cubic-bezier(0.34, 1.45, 0.64, 1), opacity 0.2s ease, box-shadow 0.24s ease, background 0.24s ease;
+    }
+
+    .bar-slot.is-current .bar-fill-capsule {
+      background: var(--bar-fill-current);
+    }
+
+    .bar-slot.dimmed .bar-fill-capsule {
+      opacity: 0.24;
+    }
+
+    .bar-slot.selected .bar-fill-capsule {
+      background: var(--bar-selected-fill);
+      transform: scaleX(1.22);
+      box-shadow: 0 0 18px var(--bar-beacon-halo);
+      opacity: 1;
+    }
+
+    .bar-slot.interactive:hover:not(.selected) .bar-fill-capsule {
+      filter: brightness(1.14);
+      transform: scaleX(1.08);
+    }
+
+    /* Floating beacon dot above selected bar */
+    .bar-beacon {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%) scale(0);
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--bar-beacon-core);
+      box-shadow: 0 0 0 4px var(--bar-beacon-halo);
+      pointer-events: none;
+      transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .bar-slot.selected .bar-beacon {
+      transform: translateX(-50%) scale(1);
+    }
+
+    .bar-zero-dot {
+      width: 100%;
+      height: 3.5px;
+      border-radius: 999px;
+      background: var(--bar-zero-dot);
+    }
+
+    /* X-Axis Labels */
+    .chart-axis {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    .axis-cell {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .axis-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      line-height: 1.15;
+      color: var(--text-secondary);
+      text-align: center;
+      padding: 2px 3px;
+      border-radius: 999px;
+      white-space: pre-line;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .axis-label.is-current {
+      color: var(--text-primary);
+      font-weight: 700;
+    }
+
+    .axis-label.selected {
+      background: var(--axis-pill-bg);
+      color: var(--axis-pill-fg);
+      font-weight: 700;
+      padding: 3px 7px;
+    }
+
+    .chart-day-axis {
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-secondary);
+    }
+
+    .chart-fallback-note {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 8px;
+      padding: 22px 14px;
+      border-radius: 20px;
+      background: var(--surface-elevated);
+      border: 1px dashed var(--border-highlight);
+      color: var(--text-secondary);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    /* =========================================================================
+       2x2 BENTO METRICS GRID (UNIFIEDBENTOMETRICSGRID REPLICA)
+       ========================================================================= */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .bento-card {
+      padding: 15px 16px;
+      border-radius: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .bento-card:hover {
+      border-color: var(--border-highlight);
+      transform: translateY(-2px);
+    }
+
+    .bento-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .bento-icon-circle {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    .bento-icon-circle.tint-primary {
+      background: var(--primary-container);
+      color: var(--primary);
+    }
+
+    .bento-icon-circle.tint-secondary {
+      background: var(--primary-container);
+      color: var(--primary-secondary);
+    }
+
+    .bento-icon-circle.tint-success {
+      background: var(--success-soft);
+      color: var(--success);
+    }
+
+    .bento-trailing-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .bento-trailing-badge svg {
+      color: var(--warning);
+    }
+
+    .bento-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .bento-value {
+      font-family: var(--font-numeral);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bento-label {
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    /* =========================================================================
+       CONSISTENCY HEATMAP CARD (FOCUSHEATMAPCARD REPLICA)
+       ========================================================================= */
+    .heatmap-card {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .heatmap-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .heatmap-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .heatmap-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .heatmap-sub {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .heatmap-streak-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--primary-container);
+      color: var(--primary);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .heatmap-streak-pill.zero {
+      background: var(--surface-elevated);
+      color: var(--text-secondary);
+    }
+
+    .heatmap-months-row {
+      display: grid;
+      grid-template-columns: 18px repeat(14, 1fr);
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .heatmap-grid-wrap {
+      display: grid;
+      grid-template-columns: 18px repeat(14, 1fr);
+      gap: 4px;
+      align-items: center;
+    }
+
+    .heatmap-dow-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      color: var(--text-secondary);
+    }
+
+    .heatmap-dow-cell {
+      aspect-ratio: 1;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+    }
+
+    .heatmap-week-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .heat-cell {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      background: var(--heat-0);
+      padding: 0;
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .heat-cell.outside {
+      opacity: 0.25;
+    }
+
+    .heat-cell.lvl-1 { background: var(--heat-1); }
+    .heat-cell.lvl-2 { background: var(--heat-2); }
+    .heat-cell.lvl-3 { background: var(--heat-3); }
+    .heat-cell.lvl-4 { background: var(--heat-4); }
+
+    .heat-cell.active-day {
+      cursor: pointer;
+    }
+
+    .heat-cell.active-day:hover {
+      transform: scale(1.22);
+      z-index: 2;
+      box-shadow: 0 0 10px var(--primary-glow);
+    }
+
+    .heat-cell.selected-cell {
+      border-color: var(--text-primary);
+      transform: scale(1.18);
+      box-shadow: 0 0 12px var(--primary-glow);
+    }
+
+    .heatmap-footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .heatmap-legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--text-secondary);
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    .heatmap-detail-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 13px;
+      border-radius: 18px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      animation: popoverDrop 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .heatmap-detail-text {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-primary);
+    }
+
+    .heatmap-jump-btn {
+      appearance: none;
+      border: none;
+      background: var(--primary);
+      color: var(--on-primary);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      transition: transform 0.16s ease;
+    }
+
+    .heatmap-jump-btn:hover {
+      transform: scale(1.04);
+    }
+
+    /* =========================================================================
+       BRAND SIGNATURE FOOTER
+       ========================================================================= */
+    .brand-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 14px 18px;
+      border-radius: 24px;
+      flex-wrap: wrap;
+    }
+
+    .footer-brand-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .footer-brand-name {
+      font-family: var(--font-display);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--text-primary);
+    }
+
+    .theme-chip {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--primary-container);
+      color: var(--primary);
+      border: 1px solid var(--primary-border-tint);
+    }
+
+    .footer-meta-right {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* =========================================================================
+       LOADING & ERROR STATES
+       ========================================================================= */
+    .state-card {
+      text-align: center;
+      padding: 52px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .loader-orbit {
+      position: relative;
+      width: 68px;
+      height: 68px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .loader-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 2px solid var(--border);
+      border-top-color: var(--primary);
+      animation: spin 1s cubic-bezier(0.55, 0.25, 0.45, 0.75) infinite;
+    }
+
+    .state-title {
+      font-family: var(--font-display);
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: var(--text-primary);
+    }
+
     .state-desc {
-      font-size: 14px;
-      color: var(--muted);
-      line-height: 1.5;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+      line-height: 1.55;
       max-width: 340px;
     }
 
-    .spinner {
-      width: 28px;
-      height: 28px;
-      border: 2.5px solid var(--border);
-      border-top-color: var(--primary);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
+    /* =========================================================================
+       STAGGERED ENTRANCE & KEYFRAMES
+       ========================================================================= */
+    .stagger-item {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+
+    .stats-mounted .stagger-item {
+      animation: riseFade 0.55s cubic-bezier(0.22, 1, 0.36, 1) var(--stagger-delay, 0ms) forwards;
+    }
+
+    @keyframes riseFade {
+      from {
+        opacity: 0;
+        transform: translateY(14px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes metricRollIn {
+      from {
+        opacity: 0.35;
+        transform: translateY(7px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes barRise {
+      from {
+        transform: scaleY(0.14);
+        opacity: 0.35;
+      }
+      to {
+        transform: scaleY(1);
+        opacity: 1;
+      }
+    }
+
+    @keyframes elasticStretch {
+      0% { transform: translateX(var(--seg-x, 0%)) scaleX(1) scaleY(1); }
+      45% { transform: translateX(var(--seg-x, 0%)) scaleX(1.09) scaleY(0.92); }
+      100% { transform: translateX(var(--seg-x, 0%)) scaleX(1) scaleY(1); }
+    }
+
+    @keyframes popoverDrop {
+      from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.88); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes ringDrawIn {
+      from {
+        stroke-dashoffset: 184;
+        opacity: 0.2;
+      }
+      to {
+        stroke-dashoffset: 0;
+        opacity: 1;
+      }
+    }
+
+    @keyframes crescentFadeIn {
+      from {
+        opacity: 0;
+        transform: scale(0.75) rotate(-18deg);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) rotate(0deg);
+      }
+    }
+
+    @keyframes crescentGlow {
+      0%, 100% { filter: drop-shadow(0 0 3px var(--primary-glow)); }
+      50% { filter: drop-shadow(0 0 8px var(--primary-glow)); }
+    }
+
+    @keyframes dotPopIn {
+      from {
+        opacity: 0;
+        transform: scale(0);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    @keyframes logoBreath {
+      0%, 100% { opacity: 0.45; transform: scale(0.94); }
+      50% { opacity: 0.85; transform: scale(1.08); }
+    }
+
+    @keyframes wordmarkSheen {
+      0%, 62%, 100% { background-position: 110% 0; }
+      82% { background-position: -30% 0; }
+    }
+
+    @keyframes barShimmer {
+      0%, 55% { transform: translateX(-120%); }
+      100% { transform: translateX(220%); }
+    }
+
+    @keyframes radarPulse {
+      0% { transform: scale(0.75); opacity: 0.65; }
+      75% { transform: scale(2.3); opacity: 0; }
+      100% { transform: scale(2.3); opacity: 0; }
     }
 
     @keyframes spin {
@@ -572,93 +1762,172 @@
     .hidden {
       display: none !important;
     }
+
+    @media (max-width: 420px) {
+      body {
+        padding: 14px 12px 48px;
+      }
+      .hero-infographic {
+        padding: 17px 15px;
+      }
+      .bento-card {
+        padding: 13px 13px;
+      }
+      .bento-value {
+        font-size: 19px;
+      }
+      .brand-wordmark {
+        font-size: 15px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
   </style>
 </head>
 <body>
-  <main class="container">
+  <!-- Full-bleed Theme Scenic Canvas (Dot Matrix / Liquid Glass Optics / Solar Amber Meridian) -->
+  <canvas id="scenicCanvas" aria-hidden="true"></canvas>
+
+  <main class="page-shell">
+    <!-- Scrollable Top Branding Bar -->
     <header class="topbar">
-      <div class="brand">
-        <div class="brand-icon" aria-hidden="true">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+      <div id="brandLockup" class="brand-lockup" role="button" tabindex="0" aria-label="Focus Lock">
+        <div class="logo-wrap">
+          <div class="logo-aura"></div>
+          <svg class="focus-emblem-svg" viewBox="0 0 108 108" aria-hidden="true">
+            <defs>
+              <linearGradient id="eclipseGradTop" x1="50%" y1="15%" x2="25%" y2="85%">
+                <stop offset="0%" style="stop-color: var(--emblem-crescent-light)" />
+                <stop offset="100%" style="stop-color: var(--emblem-crescent-deep)" />
+              </linearGradient>
+            </defs>
+            <!-- Precision Notched Outer Ring (gap at right / 0 deg) -->
+            <circle class="emblem-ring" cx="54" cy="54" r="32.5" transform="rotate(18 54 54)" />
+            <!-- Luminous Inner Solar Eclipse Crescent -->
+            <path class="emblem-crescent" fill="url(#eclipseGradTop)" d="M 69.5 36.8 A 23.2 23.2 0 1 0 69.5 71.2 A 16.5 16.5 0 1 1 69.5 36.8 Z" />
+            <!-- Focal Dot Halo + Precision Dot -->
+            <circle class="emblem-dot-halo" cx="86.5" cy="54" r="7.4" />
+            <circle class="emblem-dot" cx="86.5" cy="54" r="5" />
           </svg>
         </div>
-        <span class="brand-name">Focus Lock</span>
+        <div class="brand-copy">
+          <span class="brand-wordmark">FOCUS LOCK</span>
+          <div class="brand-subtitle-row">
+            <span id="statusChip" class="status-chip">SHARED STATS</span>
+            <span id="rangeSub" class="range-sub"></span>
+          </div>
+        </div>
       </div>
-      <button id="themeToggle" class="theme-btn" type="button" aria-label="Toggle color theme">
-        <span id="themeLabel">Theme</span>
-      </button>
+
+      <!-- Rank & XP Pill (mirrors TopBarRankXpPill from app StatsScreen) -->
+      <div id="rankXpPill" class="rank-xp-pill hidden" aria-label="Focus Rank and XP">
+        <div class="rank-xp-inner">
+          <span class="rank-bolt" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+            </svg>
+          </span>
+          <span id="rankXpText" class="rank-text">NOVICE · 0 XP</span>
+        </div>
+        <div class="rank-progress-track">
+          <div id="rankProgressFill" class="rank-progress-fill"></div>
+        </div>
+      </div>
     </header>
 
-    <section id="loadingState" class="card state-card">
-      <div class="spinner"></div>
-      <div class="state-title">Loading focus stats</div>
-      <p class="state-desc">Connecting to Focus Lock…</p>
+    <!-- Loading State -->
+    <section id="loadingState" class="panel state-card">
+      <div class="loader-orbit">
+        <div class="loader-ring"></div>
+        <svg width="34" height="34" viewBox="0 0 108 108" aria-hidden="true">
+          <defs>
+            <linearGradient id="eclipseGradLoad" x1="50%" y1="15%" x2="25%" y2="85%">
+              <stop offset="0%" style="stop-color: var(--emblem-crescent-light)" />
+              <stop offset="100%" style="stop-color: var(--emblem-crescent-deep)" />
+            </linearGradient>
+          </defs>
+          <circle cx="54" cy="54" r="32.5" fill="none" stroke="var(--emblem-ring)" stroke-width="5" stroke-dasharray="180 34" transform="rotate(18 54 54)" />
+          <path fill="url(#eclipseGradLoad)" d="M 69.5 36.8 A 23.2 23.2 0 1 0 69.5 71.2 A 16.5 16.5 0 1 1 69.5 36.8 Z" />
+          <circle cx="86.5" cy="54" r="5.2" fill="var(--emblem-ring)" />
+        </svg>
+      </div>
+      <div class="state-title">Loading Focus Stats</div>
+      <p class="state-desc">Syncing precision telemetry from Focus Lock…</p>
     </section>
 
-    <section id="errorState" class="card state-card hidden">
+    <!-- Error State -->
+    <section id="errorState" class="panel state-card hidden">
+      <div class="bento-icon-circle tint-primary" style="width:48px;height:48px;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+      </div>
       <div class="state-title" id="errorTitle">Stats link unavailable</div>
       <p class="state-desc" id="errorDesc">This share link could not be found or has expired.</p>
     </section>
 
-    <section id="statsView" class="hidden" style="display: flex; flex-direction: column; gap: 12px;">
-      <!-- Mode Badge + Range Window + Daily/Overall Toggle -->
-      <div class="card meta-bar">
-        <div class="meta-left">
-          <span id="modeBadge" class="badge badge-snapshot">SNAPSHOT</span>
-          <span id="dateLabel" class="range-caption">—</span>
-        </div>
-        <div id="viewModeToggle" class="segmented" role="tablist" aria-label="Stats view mode">
-          <button id="btnViewDaily" class="seg-btn active" type="button" role="tab" aria-selected="true">Daily</button>
-          <button id="btnViewOverall" class="seg-btn" type="button" role="tab" aria-selected="false">Overall</button>
-        </div>
+    <!-- Main Stats Dashboard -->
+    <section id="statsView" class="hidden" style="display: flex; flex-direction: column; gap: 14px;">
+      <!-- 1. Elastic Morphing Day / Week / Month Switcher (No Overall button) -->
+      <div class="timeframe-shell stagger-item" style="--stagger-delay: 40ms" role="tablist" aria-label="Timeframe">
+        <div id="segIndicator" class="seg-indicator"></div>
+        <button id="tabDay" class="seg-tab active" type="button" role="tab" aria-selected="true" data-tf="day">Day</button>
+        <button id="tabWeek" class="seg-tab" type="button" role="tab" aria-selected="false" data-tf="week">Week</button>
+        <button id="tabMonth" class="seg-tab" type="button" role="tab" aria-selected="false" data-tf="month">Month</button>
       </div>
 
-      <!-- Sleek Date Navigation Bar (Daily View) -->
-      <div id="dateBarWrap" class="date-bar-wrap">
-        <div class="card date-bar">
-          <button id="prevDayBtn" class="nav-arrow-btn" type="button" aria-label="Previous Day" title="Previous Day">
+      <!-- 2. Floating Single-Row Date Navigator Pill + Calendar Popover -->
+      <div id="dateNavWrap" class="date-nav-wrap stagger-item" style="--stagger-delay: 90ms">
+        <div id="dateNavPill" class="date-nav-pill">
+          <button id="prevPeriodBtn" class="nav-circle-btn" type="button" aria-label="Previous period">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
           </button>
 
-          <div class="date-center">
-            <button id="customDateTrigger" class="date-picker-trigger" type="button" aria-label="Select custom date">
-              <span id="selectedDayText">Today</span>
-              <svg id="customChevron" class="custom-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <div class="date-nav-center">
+            <button id="periodLabelBtn" class="date-label-btn" type="button" aria-label="Open calendar picker">
+              <span id="periodLabelText" class="date-label-text">TODAY</span>
+              <svg id="dateChevron" class="date-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="6 9 12 15 18 9"></polyline>
               </svg>
             </button>
 
-            <button id="todayJumpBtn" class="today-jump-btn hidden" type="button">
-              <span id="todayJumpLabel">Today</span>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <button id="jumpCurrentBtn" class="jump-current-btn hidden" type="button">
+              <span id="jumpCurrentLabel">TODAY</span>
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12"></line>
                 <polyline points="12 5 19 12 12 19"></polyline>
               </svg>
             </button>
           </div>
 
-          <button id="nextDayBtn" class="nav-arrow-btn" type="button" aria-label="Next Day" title="Next Day">
+          <button id="nextPeriodBtn" class="nav-circle-btn" type="button" aria-label="Next period">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="9 18 15 12 9 6"></polyline>
             </svg>
           </button>
         </div>
 
-        <!-- Minimal Inline Calendar Popover -->
-        <div id="calendarPopover" class="calendar-popover hidden">
+        <!-- Inline Calendar Popover -->
+        <div id="calendarPopover" class="panel calendar-popover hidden">
           <div class="cal-header">
-            <button id="calPrevMonth" class="nav-arrow-btn" type="button" aria-label="Previous month" style="width:34px;height:34px;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="calPrevMonth" class="nav-circle-btn" type="button" aria-label="Previous month" style="width:32px;height:32px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="15 18 9 12 15 6"></polyline>
               </svg>
             </button>
-            <span id="calMonthTitle" class="cal-month-title">November 2026</span>
-            <button id="calNextMonth" class="nav-arrow-btn" type="button" aria-label="Next month" style="width:34px;height:34px;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <span id="calMonthTitle" class="cal-month-title">December 2026</span>
+            <button id="calNextMonth" class="nav-circle-btn" type="button" aria-label="Next month" style="width:32px;height:32px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="9 18 15 12 9 6"></polyline>
               </svg>
             </button>
@@ -670,32 +1939,193 @@
         </div>
       </div>
 
-      <!-- Hero Focus Time Card -->
-      <div class="card hero-card">
-        <span id="heroMicroLabel" class="micro-label">Total Focus Time</span>
-        <div id="heroTotalTime" class="hero-value">0s</div>
-        <div id="sessionStatusPill" class="session-pill">0 sessions recorded</div>
+      <!-- 3. Unified Hero Infographic + Interactive Capsule Bar Chart -->
+      <div class="panel panel-ornament hero-infographic stagger-item" style="--stagger-delay: 145ms">
+        <div class="hero-top-row">
+          <div class="hero-left">
+            <div class="hero-caption-row">
+              <span id="heroCaptionDot" class="hero-caption-dot"></span>
+              <span id="heroCaption" class="hero-caption">Focus time</span>
+            </div>
+            <div id="heroDuration" class="hero-duration">0s</div>
+          </div>
+          <div id="goalBadgePill" class="goal-pill">4h goal</div>
+        </div>
+
+        <div id="liveSessionBanner" class="live-banner hidden">
+          <span class="pulse-dot"></span>
+          <span id="liveSessionText">Focusing now · 00:00</span>
+        </div>
+
+        <!-- Goal Progress Bar -->
+        <div class="goal-progress-section">
+          <div class="goal-progress-meta">
+            <span id="goalStatusText" class="goal-status-text">4h to daily goal</span>
+            <span id="goalPctBadge" class="goal-pct-badge">0%</span>
+          </div>
+          <div class="goal-track">
+            <div id="goalFillBar" class="goal-fill"></div>
+          </div>
+        </div>
+
+        <!-- Activity Header / Selected Bar Inspection Chip -->
+        <div class="chart-meta-row">
+          <span id="chartActivityLabel" class="chart-activity-label">Hourly activity</span>
+          <button id="selectedBucketPill" class="selected-bucket-pill hidden" type="button" aria-label="Clear bar selection">
+            <span id="selectedBucketTitle">—</span>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+          <span id="goalLineBadge" class="goal-line-badge hidden">4h/day goal</span>
+        </div>
+
+        <!-- Interactive Capsule Pill Bar Chart -->
+        <div id="chartArea">
+          <div id="chartScrollContainer" class="chart-scroll-container">
+            <div id="chartInner" class="chart-inner">
+              <div id="chartPlot" class="chart-plot"></div>
+              <div id="chartAxis" class="chart-axis"></div>
+            </div>
+          </div>
+          <div id="chartFallbackNote" class="chart-fallback-note hidden">
+            Hourly timeline breakdown is included automatically for links created with the latest Focus Lock update. Switch to Week or Month above to explore daily charts.
+          </div>
+        </div>
       </div>
 
-      <!-- 3-Column Metrics -->
-      <div class="metrics-grid">
-        <div class="mini-card">
-          <div id="metricSessions" class="mini-value">0</div>
-          <div class="mini-label">Total Sessions</div>
+      <!-- 4. 2x2 Bento Metrics Capsules -->
+      <div id="bentoGrid" class="bento-grid stagger-item" style="--stagger-delay: 205ms">
+        <!-- Card 1 -->
+        <div class="panel bento-card">
+          <div class="bento-top">
+            <div id="bentoIcon1" class="bento-icon-circle tint-primary"></div>
+          </div>
+          <div class="bento-copy">
+            <div id="bentoVal1" class="bento-value">0</div>
+            <div id="bentoLbl1" class="bento-label">Sessions</div>
+          </div>
         </div>
-        <div class="mini-card">
-          <div id="metricAverage" class="mini-value">0s</div>
-          <div class="mini-label">Average</div>
+        <!-- Card 2 -->
+        <div class="panel bento-card">
+          <div class="bento-top">
+            <div id="bentoIcon2" class="bento-icon-circle tint-secondary"></div>
+          </div>
+          <div class="bento-copy">
+            <div id="bentoVal2" class="bento-value">0m</div>
+            <div id="bentoLbl2" class="bento-label">Average</div>
+          </div>
         </div>
-        <div class="mini-card">
-          <div id="metricLongest" class="mini-value">0s</div>
-          <div class="mini-label">Longest</div>
+        <!-- Card 3 -->
+        <div class="panel bento-card">
+          <div class="bento-top">
+            <div id="bentoIcon3" class="bento-icon-circle tint-primary"></div>
+          </div>
+          <div class="bento-copy">
+            <div id="bentoVal3" class="bento-value">0m</div>
+            <div id="bentoLbl3" class="bento-label">Longest</div>
+          </div>
+        </div>
+        <!-- Card 4 -->
+        <div class="panel bento-card">
+          <div class="bento-top">
+            <div id="bentoIcon4" class="bento-icon-circle tint-primary"></div>
+            <span id="bentoBadge4" class="bento-trailing-badge hidden">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+                <path d="M4 22h16"></path>
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+              </svg>
+              <span id="bentoBadge4Text">Best 0d</span>
+            </span>
+          </div>
+          <div class="bento-copy">
+            <div id="bentoVal4" class="bento-value">0 days</div>
+            <div id="bentoLbl4" class="bento-label">Streak</div>
+          </div>
         </div>
       </div>
 
-      <footer class="footer">
-        <span id="footerModeHint">Shared Focus Lock summary</span>
-        <span id="lastUpdatedText">—</span>
+      <!-- 5. Consistency Heatmap Card -->
+      <div id="heatmapCard" class="panel panel-ornament heatmap-card stagger-item" style="--stagger-delay: 260ms">
+        <div class="heatmap-header">
+          <div class="heatmap-title-group">
+            <div class="bento-icon-circle tint-primary">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+              </svg>
+            </div>
+            <div>
+              <div class="heatmap-title">Consistency</div>
+              <div id="heatmapSub" class="heatmap-sub">0 active days · 14w</div>
+            </div>
+          </div>
+          <div id="heatmapStreakPill" class="heatmap-streak-pill zero">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path>
+            </svg>
+            <span id="heatmapStreakText">0d streak</span>
+          </div>
+        </div>
+
+        <div>
+          <div id="heatmapMonths" class="heatmap-months-row"></div>
+          <div id="heatmapGrid" class="heatmap-grid-wrap"></div>
+        </div>
+
+        <div id="heatmapDetailBar" class="heatmap-detail-bar hidden">
+          <span id="heatmapDetailText" class="heatmap-detail-text">—</span>
+          <button id="heatmapJumpBtn" class="heatmap-jump-btn" type="button">
+            <span>View Day</span>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+        </div>
+
+        <div class="heatmap-footer-row">
+          <span class="heatmap-sub">Tap any active square to inspect</span>
+          <div class="heatmap-legend">
+            <span>Less</span>
+            <span class="legend-swatch" style="background: var(--heat-0);"></span>
+            <span class="legend-swatch" style="background: var(--heat-1);"></span>
+            <span class="legend-swatch" style="background: var(--heat-2);"></span>
+            <span class="legend-swatch" style="background: var(--heat-3);"></span>
+            <span class="legend-swatch" style="background: var(--heat-4);"></span>
+            <span>More</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. Animated Focus Lock Signature Footer -->
+      <footer class="panel brand-footer stagger-item" style="--stagger-delay: 315ms">
+        <div class="footer-brand-left">
+          <svg width="20" height="20" viewBox="0 0 108 108" aria-hidden="true">
+            <defs>
+              <linearGradient id="eclipseGradFoot" x1="50%" y1="15%" x2="25%" y2="85%">
+                <stop offset="0%" style="stop-color: var(--emblem-crescent-light)" />
+                <stop offset="100%" style="stop-color: var(--emblem-crescent-deep)" />
+              </linearGradient>
+            </defs>
+            <circle cx="54" cy="54" r="32.5" fill="none" stroke="var(--emblem-ring)" stroke-width="5.2" stroke-dasharray="180 34" transform="rotate(18 54 54)" />
+            <path fill="url(#eclipseGradFoot)" d="M 69.5 36.8 A 23.2 23.2 0 1 0 69.5 71.2 A 16.5 16.5 0 1 1 69.5 36.8 Z" />
+            <circle cx="86.5" cy="54" r="5.4" fill="var(--emblem-ring)" />
+          </svg>
+          <span class="footer-brand-name">FOCUS LOCK</span>
+          <span id="footerThemeChip" class="theme-chip">DOT</span>
+        </div>
+        <div class="footer-meta-right">
+          <span id="footerModeHint">Shared Focus Lock telemetry</span>
+          <span id="lastUpdatedText"></span>
+        </div>
       </footer>
     </section>
   </main>
@@ -705,27 +2135,363 @@
       const RTDB_BASE = "https://focuslock-b6c0f-default-rtdb.asia-southeast1.firebasedatabase.app";
       const params = new URLSearchParams(window.location.search);
       const shareId = params.get("id");
+      const queryThemeHint = params.get("theme");
 
+      // Theme metadata matching FocusThemeEngine.kt
+      const THEMES = {
+        nothing_dot: {
+          id: "nothing_dot",
+          tag: "DOT",
+          bg: "#000000"
+        },
+        liquid_glass: {
+          id: "liquid_glass",
+          tag: "GLASS",
+          bg: "#020305"
+        },
+        solar_amber: {
+          id: "solar_amber",
+          tag: "SOLAR AMBER",
+          bg: "#070604"
+        }
+      };
+
+      function normalizeTheme(raw) {
+        if (!raw) return "nothing_dot";
+        const s = String(raw).trim().toLowerCase();
+        if (s === "liquid_glass" || s === "glass" || s === "nordic_sage" || s === "cyber_ice") {
+          return "liquid_glass";
+        }
+        if (s === "solar_amber" || s === "amber" || s === "chrono") {
+          return "solar_amber";
+        }
+        return "nothing_dot";
+      }
+
+      let activeThemeId = normalizeTheme(queryThemeHint || "nothing_dot");
+      const themeColorMeta = document.getElementById("themeColorMeta");
+      const footerThemeChip = document.getElementById("footerThemeChip");
+
+      function applyAppTheme(rawTheme) {
+        activeThemeId = normalizeTheme(rawTheme);
+        const cfg = THEMES[activeThemeId] || THEMES.nothing_dot;
+        document.documentElement.setAttribute("data-theme", cfg.id);
+        if (themeColorMeta) themeColorMeta.setAttribute("content", cfg.bg);
+        if (footerThemeChip) footerThemeChip.textContent = cfg.tag;
+      }
+      applyAppTheme(activeThemeId);
+
+      // =======================================================================
+      // FULL-BLEED ATMOSPHERIC SCENIC CANVAS (SCROLL-LINKED LIKE THE APP)
+      // =======================================================================
+      const scenicCanvas = document.getElementById("scenicCanvas");
+      const scenicCtx = scenicCanvas ? scenicCanvas.getContext("2d") : null;
+      let canvasW = 0;
+      let canvasH = 0;
+      let canvasDpr = 1;
+      let scenicStartTime = performance.now();
+
+      function resizeScenicCanvas() {
+        if (!scenicCanvas || !scenicCtx) return;
+        canvasDpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvasW = window.innerWidth;
+        canvasH = window.innerHeight;
+        scenicCanvas.width = Math.floor(canvasW * canvasDpr);
+        scenicCanvas.height = Math.floor(canvasH * canvasDpr);
+        scenicCtx.setTransform(canvasDpr, 0, 0, canvasDpr, 0, 0);
+      }
+      resizeScenicCanvas();
+      window.addEventListener("resize", resizeScenicCanvas, { passive: true });
+
+      function drawScenicFrame(now) {
+        if (!scenicCtx || canvasW <= 0 || canvasH <= 0) {
+          requestAnimationFrame(drawScenicFrame);
+          return;
+        }
+        const ctx = scenicCtx;
+        const w = canvasW;
+        const h = canvasH;
+        const scrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+        const elapsed = (now - scenicStartTime) / 1000;
+        const breath = 0.5 - 0.5 * Math.cos(elapsed * 0.76); // smooth 8.2s breath cycle
+
+        ctx.clearRect(0, 0, w, h);
+
+        if (activeThemeId === "nothing_dot") {
+          // Pure OLED black + glowing red micro-dot matrix at top edge (scrolls away cleanly)
+          ctx.fillStyle = "#000000";
+          ctx.fillRect(0, 0, w, h);
+
+          const pitch = 20;
+          const dotR = 1.28;
+          const haloR = dotR * 3.5;
+          const pinpointR = dotR * 0.44;
+          const cols = Math.max(1, Math.floor((w - pitch) / pitch));
+          const xStart = (w - (cols - 1) * pitch) * 0.5;
+          const topBandH = Math.min(260, h * 0.27);
+          const topRows = Math.max(1, Math.floor(topBandH / pitch));
+          const topPeakAlpha = 0.38 + breath * 0.07;
+
+          if (scrollY < topBandH + haloR) {
+            ctx.save();
+            ctx.translate(0, -scrollY);
+            for (let r = 0; r <= topRows; r++) {
+              const y = pitch * 0.55 + r * pitch;
+              if (y > topBandH) break;
+              if (y - scrollY + haloR < 0) continue;
+              const t = Math.max(0, Math.min(1, 1 - y / topBandH));
+              const vFade = t * t * (3 - 2 * t);
+              const alpha = vFade * topPeakAlpha;
+              if (alpha < 0.01) continue;
+
+              for (let c = 0; c < cols; c++) {
+                const x = xStart + c * pitch;
+                const nx = (x / w - 0.5) * 2;
+                const hFade = Math.max(0.62, Math.min(1, 1 - nx * nx * 0.2));
+                const dotAlpha = alpha * hFade;
+
+                // Soft radial red LED outer bloom
+                const grad = ctx.createRadialGradient(x, y, 0, x, y, haloR);
+                grad.addColorStop(0, "rgba(215, 25, 33, " + (dotAlpha * 0.44).toFixed(3) + ")");
+                grad.addColorStop(0.45, "rgba(215, 25, 33, " + (dotAlpha * 0.14).toFixed(3) + ")");
+                grad.addColorStop(1, "rgba(215, 25, 33, 0)");
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(x, y, haloR, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Crisp Nothing Red diode body
+                ctx.fillStyle = "rgba(255, 59, 68, " + Math.min(0.58, dotAlpha * 1.12).toFixed(3) + ")";
+                ctx.beginPath();
+                ctx.arc(x, y, dotR, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Hot LED pinpoint core
+                ctx.fillStyle = "rgba(255, 154, 160, " + Math.min(0.46, dotAlpha * 0.72).toFixed(3) + ")";
+                ctx.beginPath();
+                ctx.arc(x, y, pinpointR, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+            ctx.restore();
+          }
+        } else if (activeThemeId === "liquid_glass") {
+          ctx.fillStyle = "#020305";
+          ctx.fillRect(0, 0, w, h);
+
+          const drift = 0.5 - 0.5 * Math.cos(elapsed * 0.6);
+          const shiftX = (drift - 0.5) * w * 0.07;
+          const shiftY = (drift - 0.5) * h * 0.035;
+
+          // 1. Upper pearl-slate optical light bloom (scrolls with page)
+          const uX = w * 0.34 + shiftX;
+          const uY = h * 0.13 + shiftY - scrollY;
+          const uR = Math.max(w, h) * 0.62;
+          if (uY + uR > 0) {
+            const g1 = ctx.createRadialGradient(uX, uY, 0, uX, uY, uR);
+            g1.addColorStop(0, "rgba(147, 169, 202, 0.15)");
+            g1.addColorStop(0.5, "rgba(74, 90, 117, 0.055)");
+            g1.addColorStop(1, "rgba(0, 0, 0, 0)");
+            ctx.fillStyle = g1;
+            ctx.beginPath();
+            ctx.arc(uX, uY, uR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 2. Mid-right smoked silver sheen
+          const mX = w * 0.84 - shiftX * 0.7;
+          const mY = h * 0.48 - shiftY;
+          const mR = Math.max(w, h) * 0.46;
+          const g2 = ctx.createRadialGradient(mX, mY, 0, mX, mY, mR);
+          g2.addColorStop(0, "rgba(106, 125, 155, 0.09)");
+          g2.addColorStop(0.55, "rgba(45, 55, 72, 0.03)");
+          g2.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = g2;
+          ctx.beginPath();
+          ctx.arc(mX, mY, mR, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 3. Sweeping gossamer optical refraction curve (scrolls with page)
+          const upperY = Math.min(160, h * 0.145) + (breath - 0.5) * 6;
+          const lift = Math.min(36, h * 0.036);
+          if (scrollY < upperY + lift + 20) {
+            ctx.save();
+            ctx.translate(0, -scrollY);
+
+            const drawCurve = (lineWidth, strokeStyle) => {
+              ctx.beginPath();
+              ctx.moveTo(-w * 0.04, upperY + lift * 0.45);
+              ctx.bezierCurveTo(
+                w * 0.28, upperY - lift,
+                w * 0.72, upperY + lift * 0.95,
+                w * 1.04, upperY - lift * 0.35
+              );
+              ctx.lineWidth = lineWidth;
+              ctx.lineCap = "round";
+              ctx.strokeStyle = strokeStyle;
+              ctx.stroke();
+            };
+
+            const haloGrad = ctx.createLinearGradient(0, 0, w, 0);
+            haloGrad.addColorStop(0, "rgba(187, 208, 238, 0)");
+            haloGrad.addColorStop(0.22, "rgba(187, 208, 238, " + (0.036 + breath * 0.014).toFixed(3) + ")");
+            haloGrad.addColorStop(0.52, "rgba(255, 255, 255, " + (0.055 + breath * 0.016).toFixed(3) + ")");
+            haloGrad.addColorStop(0.8, "rgba(174, 195, 226, 0.03)");
+            haloGrad.addColorStop(1, "rgba(174, 195, 226, 0)");
+            drawCurve(7, haloGrad);
+
+            const coreGrad = ctx.createLinearGradient(0, 0, w, 0);
+            coreGrad.addColorStop(0, "rgba(201, 218, 244, 0)");
+            coreGrad.addColorStop(0.2, "rgba(201, 218, 244, 0.11)");
+            coreGrad.addColorStop(0.52, "rgba(255, 255, 255, " + (0.2 + breath * 0.06).toFixed(3) + ")");
+            coreGrad.addColorStop(0.82, "rgba(201, 218, 244, 0.1)");
+            coreGrad.addColorStop(1, "rgba(201, 218, 244, 0)");
+            drawCurve(0.9, coreGrad);
+
+            ctx.restore();
+          }
+        } else if (activeThemeId === "solar_amber") {
+          ctx.fillStyle = "#070604";
+          ctx.fillRect(0, 0, w, h);
+
+          // 1. Warm solar dusk upper radial bloom (scrolls with page)
+          const sunX = w * 0.5;
+          const sunY = h * 0.08 - scrollY;
+          const sunR = Math.max(w, h) * 0.62;
+          if (sunY + sunR > 0) {
+            const g1 = ctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR);
+            g1.addColorStop(0, "rgba(255, 183, 27, " + (0.12 + breath * 0.03).toFixed(3) + ")");
+            g1.addColorStop(0.45, "rgba(148, 97, 0, 0.045)");
+            g1.addColorStop(1, "rgba(0, 0, 0, 0)");
+            ctx.fillStyle = g1;
+            ctx.beginPath();
+            ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // 2. Upper celestial meridian arc + 5 golden degree ticks + centered diamond (scrolls with page)
+          const apexY = Math.min(138, h * 0.135);
+          const arcR = Math.max(w * 1.2, 420);
+          const cx = w * 0.5;
+          const cy = apexY + arcR;
+          if (scrollY < apexY + 52) {
+            ctx.save();
+            ctx.translate(0, -scrollY);
+
+            const halfSpan = (19 * Math.PI) / 180;
+            const startRad = -Math.PI / 2 - halfSpan;
+            const endRad = -Math.PI / 2 + halfSpan;
+
+            const haloGrad = ctx.createLinearGradient(0, 0, w, 0);
+            haloGrad.addColorStop(0, "rgba(255, 183, 27, 0)");
+            haloGrad.addColorStop(0.22, "rgba(255, 183, 27, " + (0.045 + breath * 0.015).toFixed(3) + ")");
+            haloGrad.addColorStop(0.5, "rgba(255, 216, 115, " + (0.07 + breath * 0.02).toFixed(3) + ")");
+            haloGrad.addColorStop(0.78, "rgba(255, 183, 27, " + (0.045 + breath * 0.015).toFixed(3) + ")");
+            haloGrad.addColorStop(1, "rgba(255, 183, 27, 0)");
+            ctx.beginPath();
+            ctx.arc(cx, cy, arcR, startRad, endRad);
+            ctx.lineWidth = 6;
+            ctx.lineCap = "round";
+            ctx.strokeStyle = haloGrad;
+            ctx.stroke();
+
+            const lineGrad = ctx.createLinearGradient(0, 0, w, 0);
+            lineGrad.addColorStop(0, "rgba(255, 183, 27, 0)");
+            lineGrad.addColorStop(0.2, "rgba(255, 183, 27, 0.15)");
+            lineGrad.addColorStop(0.5, "rgba(255, 223, 138, " + (0.26 + breath * 0.06).toFixed(3) + ")");
+            lineGrad.addColorStop(0.8, "rgba(255, 183, 27, 0.15)");
+            lineGrad.addColorStop(1, "rgba(255, 183, 27, 0)");
+            ctx.beginPath();
+            ctx.arc(cx, cy, arcR, startRad, endRad);
+            ctx.lineWidth = 0.9;
+            ctx.strokeStyle = lineGrad;
+            ctx.stroke();
+
+            // 5 delicate degree ticks + centered golden diamond
+            [-12, -6, 0, 6, 12].forEach(function (degOff) {
+              const rad = ((-90 + degOff) * Math.PI) / 180;
+              const px = cx + arcR * Math.cos(rad);
+              const py = cy + arcR * Math.sin(rad);
+              if (degOff === 0) {
+                const d = 2.6;
+                ctx.fillStyle = "rgba(255, 223, 138, " + (0.45 + breath * 0.2).toFixed(3) + ")";
+                ctx.beginPath();
+                ctx.moveTo(px, py - d);
+                ctx.lineTo(px + d, py);
+                ctx.lineTo(px, py + d);
+                ctx.lineTo(px - d, py);
+                ctx.closePath();
+                ctx.fill();
+              } else {
+                const len = Math.abs(degOff) === 6 ? 4 : 2.8;
+                ctx.strokeStyle = "rgba(255, 183, 27, " + (0.24 + breath * 0.08).toFixed(3) + ")";
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(cx + (arcR - len * 0.5) * Math.cos(rad), cy + (arcR - len * 0.5) * Math.sin(rad));
+                ctx.lineTo(cx + (arcR + len * 0.5) * Math.cos(rad), cy + (arcR + len * 0.5) * Math.sin(rad));
+                ctx.stroke();
+              }
+            });
+
+            ctx.restore();
+          }
+        }
+
+        requestAnimationFrame(drawScenicFrame);
+      }
+      requestAnimationFrame(drawScenicFrame);
+
+      // =======================================================================
+      // BRAND LOGO MICRO-UNLOCK INTERACTION
+      // =======================================================================
+      const brandLockup = document.getElementById("brandLockup");
+      let unlockPulseTimer = null;
+      function triggerLogoPulse() {
+        brandLockup.classList.add("unlocked");
+        if (unlockPulseTimer) clearTimeout(unlockPulseTimer);
+        unlockPulseTimer = setTimeout(function () {
+          brandLockup.classList.remove("unlocked");
+        }, 720);
+      }
+      brandLockup.addEventListener("click", triggerLogoPulse);
+      brandLockup.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          triggerLogoPulse();
+        }
+      });
+
+      // =======================================================================
+      // DOM REFERENCES
+      // =======================================================================
       const loadingEl = document.getElementById("loadingState");
       const errorEl = document.getElementById("errorState");
       const errorTitleEl = document.getElementById("errorTitle");
       const errorDescEl = document.getElementById("errorDesc");
       const statsViewEl = document.getElementById("statsView");
 
-      const modeBadgeEl = document.getElementById("modeBadge");
-      const dateLabelEl = document.getElementById("dateLabel");
-      const viewModeToggleEl = document.getElementById("viewModeToggle");
-      const btnViewDaily = document.getElementById("btnViewDaily");
-      const btnViewOverall = document.getElementById("btnViewOverall");
+      const statusChipEl = document.getElementById("statusChip");
+      const rangeSubEl = document.getElementById("rangeSub");
+      const rankXpPillEl = document.getElementById("rankXpPill");
+      const rankXpTextEl = document.getElementById("rankXpText");
+      const rankProgressFillEl = document.getElementById("rankProgressFill");
 
-      const dateBarWrapEl = document.getElementById("dateBarWrap");
-      const prevDayBtn = document.getElementById("prevDayBtn");
-      const nextDayBtn = document.getElementById("nextDayBtn");
-      const customDateTrigger = document.getElementById("customDateTrigger");
-      const customChevron = document.getElementById("customChevron");
-      const selectedDayTextEl = document.getElementById("selectedDayText");
-      const todayJumpBtn = document.getElementById("todayJumpBtn");
-      const todayJumpLabelEl = document.getElementById("todayJumpLabel");
+      const segIndicatorEl = document.getElementById("segIndicator");
+      const tabButtons = {
+        day: document.getElementById("tabDay"),
+        week: document.getElementById("tabWeek"),
+        month: document.getElementById("tabMonth")
+      };
+
+      const dateNavWrapEl = document.getElementById("dateNavWrap");
+      const dateNavPillEl = document.getElementById("dateNavPill");
+      const prevPeriodBtn = document.getElementById("prevPeriodBtn");
+      const nextPeriodBtn = document.getElementById("nextPeriodBtn");
+      const periodLabelBtn = document.getElementById("periodLabelBtn");
+      const periodLabelTextEl = document.getElementById("periodLabelText");
+      const dateChevronEl = document.getElementById("dateChevron");
+      const jumpCurrentBtn = document.getElementById("jumpCurrentBtn");
+      const jumpCurrentLabelEl = document.getElementById("jumpCurrentLabel");
 
       const calendarPopover = document.getElementById("calendarPopover");
       const calPrevMonth = document.getElementById("calPrevMonth");
@@ -733,40 +2499,66 @@
       const calMonthTitle = document.getElementById("calMonthTitle");
       const calGrid = document.getElementById("calGrid");
 
-      const heroMicroLabelEl = document.getElementById("heroMicroLabel");
-      const heroTotalTimeEl = document.getElementById("heroTotalTime");
-      const sessionStatusPillEl = document.getElementById("sessionStatusPill");
-      const metricSessionsEl = document.getElementById("metricSessions");
-      const metricAverageEl = document.getElementById("metricAverage");
-      const metricLongestEl = document.getElementById("metricLongest");
+      const heroCaptionDotEl = document.getElementById("heroCaptionDot");
+      const heroCaptionEl = document.getElementById("heroCaption");
+      const heroDurationEl = document.getElementById("heroDuration");
+      const goalBadgePillEl = document.getElementById("goalBadgePill");
+      const liveSessionBannerEl = document.getElementById("liveSessionBanner");
+      const liveSessionTextEl = document.getElementById("liveSessionText");
+      const goalStatusTextEl = document.getElementById("goalStatusText");
+      const goalPctBadgeEl = document.getElementById("goalPctBadge");
+      const goalFillBarEl = document.getElementById("goalFillBar");
+
+      const chartActivityLabelEl = document.getElementById("chartActivityLabel");
+      const selectedBucketPillEl = document.getElementById("selectedBucketPill");
+      const selectedBucketTitleEl = document.getElementById("selectedBucketTitle");
+      const goalLineBadgeEl = document.getElementById("goalLineBadge");
+      const chartScrollContainerEl = document.getElementById("chartScrollContainer");
+      const chartInnerEl = document.getElementById("chartInner");
+      const chartPlotEl = document.getElementById("chartPlot");
+      const chartAxisEl = document.getElementById("chartAxis");
+      const chartFallbackNoteEl = document.getElementById("chartFallbackNote");
+
+      const bentoIcon1 = document.getElementById("bentoIcon1");
+      const bentoIcon2 = document.getElementById("bentoIcon2");
+      const bentoIcon3 = document.getElementById("bentoIcon3");
+      const bentoIcon4 = document.getElementById("bentoIcon4");
+      const bentoVal1 = document.getElementById("bentoVal1");
+      const bentoVal2 = document.getElementById("bentoVal2");
+      const bentoVal3 = document.getElementById("bentoVal3");
+      const bentoVal4 = document.getElementById("bentoVal4");
+      const bentoLbl1 = document.getElementById("bentoLbl1");
+      const bentoLbl2 = document.getElementById("bentoLbl2");
+      const bentoLbl3 = document.getElementById("bentoLbl3");
+      const bentoLbl4 = document.getElementById("bentoLbl4");
+      const bentoBadge4 = document.getElementById("bentoBadge4");
+      const bentoBadge4Text = document.getElementById("bentoBadge4Text");
+
+      const heatmapSubEl = document.getElementById("heatmapSub");
+      const heatmapStreakPillEl = document.getElementById("heatmapStreakPill");
+      const heatmapStreakTextEl = document.getElementById("heatmapStreakText");
+      const heatmapMonthsEl = document.getElementById("heatmapMonths");
+      const heatmapGridEl = document.getElementById("heatmapGrid");
+      const heatmapDetailBarEl = document.getElementById("heatmapDetailBar");
+      const heatmapDetailTextEl = document.getElementById("heatmapDetailText");
+      const heatmapJumpBtnEl = document.getElementById("heatmapJumpBtn");
+
       const footerModeHintEl = document.getElementById("footerModeHint");
       const lastUpdatedTextEl = document.getElementById("lastUpdatedText");
 
-      // Theme toggle
-      const themeToggle = document.getElementById("themeToggle");
-      const themeLabel = document.getElementById("themeLabel");
-      const savedTheme = localStorage.getItem("fl_theme");
-      if (savedTheme === "dark" || savedTheme === "light") {
-        document.documentElement.setAttribute("data-theme", savedTheme);
-      }
-      function updateThemeLabel() {
-        const current = document.documentElement.getAttribute("data-theme");
-        const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        const isDark = current ? current === "dark" : prefersDark;
-        themeLabel.textContent = isDark ? "Dark" : "Light";
-      }
-      updateThemeLabel();
-      themeToggle.addEventListener("click", function () {
-        const current = document.documentElement.getAttribute("data-theme");
-        const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-        const isDark = current ? current === "dark" : prefersDark;
-        const next = isDark ? "light" : "dark";
-        document.documentElement.setAttribute("data-theme", next);
-        localStorage.setItem("fl_theme", next);
-        updateThemeLabel();
-      });
+      // SVG Icon Strings matching Material Outlined Icons in StatsInfographicComponents.kt
+      const ICONS = {
+        bolt: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>',
+        clock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>',
+        timer: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><line x1="10" y1="2" x2="14" y2="2"></line><line x1="12" y1="14" x2="15" y2="11"></line><circle cx="12" cy="14" r="8"></circle></svg>',
+        flame: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"></path></svg>',
+        pie: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"></path><path d="M22 12A10 10 0 0 0 12 2v10z"></path></svg>',
+        trend: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>'
+      };
 
-      // Date helpers using YYYY-MM-DD keys
+      // =======================================================================
+      // DATE & MONTH-CLIPPED WEEK HELPERS (EXACT PORT OF FocusStatsRepository.kt)
+      // =======================================================================
       function toDateKey(date) {
         const y = date.getFullYear();
         const m = String(date.getMonth() + 1).padStart(2, "0");
@@ -785,31 +2577,50 @@
         return toDateKey(d);
       }
 
+      function addMonthsToKey(key, delta) {
+        const d = parseDateKey(key);
+        const target = new Date(d.getFullYear(), d.getMonth() + delta, 1);
+        return toDateKey(target);
+      }
+
       function todayKey() {
         return toDateKey(new Date());
       }
 
-      function formatSelectedDayLabel(key) {
-        const nowKey = todayKey();
-        const yestKey = addDaysToKey(nowKey, -1);
-        if (key === nowKey) return "Today";
-        if (key === yestKey) return "Yesterday";
-        const d = parseDateKey(key);
-        const sameYear = d.getFullYear() === new Date().getFullYear();
-        return new Intl.DateTimeFormat(undefined, sameYear
-          ? { weekday: "short", month: "short", day: "numeric" }
-          : { month: "short", day: "numeric", year: "numeric" }
-        ).format(d);
+      function daysInMonth(year, monthIndex) {
+        return new Date(year, monthIndex + 1, 0).getDate();
       }
 
-      let currentRecord = null;
-      let viewMode = "daily"; // "daily" | "overall"
-      let selectedDateKey = todayKey();
-      let calOpen = false;
-      let calYear = new Date().getFullYear();
-      let calMonth = new Date().getMonth();
-      let tickInterval = null;
-      let eventSource = null;
+      function getMonthClippedWeeks(year, monthIndex) {
+        const totalDays = daysInMonth(year, monthIndex);
+        const weeks = [];
+        let cursor = 1;
+        while (cursor <= totalDays) {
+          const startDate = new Date(year, monthIndex, cursor);
+          const jsDow = startDate.getDay(); // 0=Sun, 1=Mon..6=Sat
+          const daysUntilSunday = jsDow === 0 ? 0 : 7 - jsDow;
+          const endDay = Math.min(cursor + daysUntilSunday, totalDays);
+          const endDate = new Date(year, monthIndex, endDay);
+          weeks.push({
+            startDay: cursor,
+            endDay: endDay,
+            startKey: toDateKey(startDate),
+            endKey: toDateKey(endDate),
+            startDate: startDate,
+            endDate: endDate,
+            dayCount: endDay - cursor + 1
+          });
+          cursor = endDay + 1;
+        }
+        return weeks;
+      }
+
+      function findMonthClippedWeek(key) {
+        const d = parseDateKey(key);
+        const weeks = getMonthClippedWeeks(d.getFullYear(), d.getMonth());
+        const dom = d.getDate();
+        return weeks.find(function (w) { return dom >= w.startDay && dom <= w.endDay; }) || weeks[0];
+      }
 
       function getBounds(record) {
         const minKey = record.startDateKey || (record.startDateMs ? toDateKey(new Date(record.startDateMs)) : todayKey());
@@ -823,7 +2634,7 @@
         return { minKey, maxKey };
       }
 
-      function formatReadableDuration(ms) {
+      function formatDurationHero(ms) {
         if (!ms || ms <= 0) return "0s";
         const totalSec = Math.floor(ms / 1000);
         const hrs = Math.floor(totalSec / 3600);
@@ -834,15 +2645,26 @@
         return secs + "s";
       }
 
-      function formatCompactDuration(ms) {
-        if (!ms || ms <= 0) return "0s";
+      function formatDurationShort(ms) {
+        if (!ms || ms <= 0) return "0m";
         const totalMin = Math.floor(ms / 60000);
         const hrs = Math.floor(totalMin / 60);
         const remMin = totalMin % 60;
-        const secs = Math.floor((ms % 60000) / 1000);
-        if (hrs > 0) return hrs + "h " + remMin + "m";
+        if (hrs > 0 && remMin > 0) return hrs + "h " + remMin + "m";
+        if (hrs > 0) return hrs + "h";
         if (totalMin > 0) return totalMin + "m";
-        return secs + "s";
+        return Math.max(1, Math.floor(ms / 1000)) + "s";
+      }
+
+      function formatDurationMinutes(ms) {
+        if (!ms || ms <= 0) return "0m";
+        const totalMin = Math.floor(ms / 60000);
+        const hrs = Math.floor(totalMin / 60);
+        const remMin = totalMin % 60;
+        if (hrs > 0 && remMin > 0) return hrs + "h " + remMin + "m";
+        if (hrs > 0) return hrs + "h";
+        if (totalMin > 0) return totalMin + "m";
+        return Math.floor(ms / 1000) + "s";
       }
 
       function formatTimerClock(ms) {
@@ -850,16 +2672,22 @@
         const hrs = Math.floor(totalSec / 3600);
         const mins = Math.floor((totalSec % 3600) / 60);
         const secs = totalSec % 60;
-        const pad = (n) => String(n).padStart(2, "0");
+        const pad = function (n) { return String(n).padStart(2, "0"); };
         return hrs > 0 ? pad(hrs) + ":" + pad(mins) + ":" + pad(secs) : pad(mins) + ":" + pad(secs);
       }
 
-      function formatDateRange(record) {
+      function formatHourCompact(h24) {
+        if (h24 === 0) return "12 AM";
+        if (h24 < 12) return h24 + " AM";
+        if (h24 === 12) return "12 PM";
+        return (h24 - 12) + " PM";
+      }
+
+      function formatDateRangeCaption(record) {
         const bounds = getBounds(record);
         const start = parseDateKey(bounds.minKey);
-        const fmtFull = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
-        const fmtShort = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
-
+        const fmtFull = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+        const fmtShort = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
         if (record.mode === "live" && record.status === "active") {
           return "Since " + fmtFull.format(start);
         }
@@ -871,50 +2699,404 @@
         return (sameYear ? fmtShort.format(start) : fmtFull.format(start)) + " – " + fmtFull.format(end);
       }
 
-      function showError(title, desc) {
-        loadingEl.classList.add("hidden");
-        statsViewEl.classList.add("hidden");
-        errorTitleEl.textContent = title;
-        errorDescEl.textContent = desc;
-        errorEl.classList.remove("hidden");
+      function animateTextUpdate(el, nextText) {
+        if (el.textContent === nextText) return;
+        el.textContent = nextText;
+        el.classList.remove("metric-roll");
+        void el.offsetWidth;
+        el.classList.add("metric-roll");
+      }
+
+      // =======================================================================
+      // APPLICATION STATE
+      // =======================================================================
+      let currentRecord = null;
+      let timeframe = "day"; // "day" | "week" | "month"
+      let selectedDateKey = todayKey();
+      let selectedBucketIndex = null;
+      let selectedHeatmapKey = null;
+      let calOpen = false;
+      let calYear = new Date().getFullYear();
+      let calMonth = new Date().getMonth();
+      let tickInterval = null;
+      let eventSource = null;
+      let hasMountedOnce = false;
+      let lastChartSignature = "";
+
+      function getActiveSessionInfo(record) {
+        const isLiveActive = record && record.mode === "live" && record.status === "active";
+        const active = (record && record.activeSession) || {};
+        const isActive = Boolean(isLiveActive && active.isActive && Number(active.startTime) > 0);
+        if (!isActive) {
+          return { isActive: false, startTime: 0, dateKey: "", elapsedMs: 0 };
+        }
+        const startTime = Number(active.startTime);
+        const dateKey = active.dateKey || toDateKey(new Date(startTime));
+        const elapsedMs = Math.max(0, Date.now() - startTime);
+        return { isActive: true, startTime, dateKey, elapsedMs };
+      }
+
+      function computeStreaks(record) {
+        const dailyMap = record.dailyStats || {};
+        const activeInfo = getActiveSessionInfo(record);
+        const activeKeys = Object.keys(dailyMap).filter(function (k) {
+          return Number((dailyMap[k] && dailyMap[k].totalFocusMs) || 0) > 0;
+        });
+        if (activeInfo.isActive && activeInfo.dateKey && activeKeys.indexOf(activeInfo.dateKey) === -1) {
+          activeKeys.push(activeInfo.dateKey);
+        }
+        activeKeys.sort();
+
+        // Fallback to server-provided streak metadata when available
+        const storedCurrent =
+          (record.streak && Number(record.streak.current)) ||
+          (record.rankProfile && Number(record.rankProfile.currentStreak)) ||
+          (record.stats && Number(record.stats.currentStreak)) ||
+          0;
+        const storedMax =
+          (record.streak && Number(record.streak.max)) ||
+          (record.rankProfile && Number(record.rankProfile.maxStreak)) ||
+          (record.stats && Number(record.stats.maxStreak)) ||
+          0;
+
+        let computedMax = 0;
+        let run = 0;
+        for (let i = 0; i < activeKeys.length; i++) {
+          if (i === 0 || addDaysToKey(activeKeys[i - 1], 1) === activeKeys[i]) {
+            run++;
+          } else {
+            run = 1;
+          }
+          if (run > computedMax) computedMax = run;
+        }
+
+        let computedCurrent = 0;
+        if (activeKeys.length > 0) {
+          const { maxKey } = getBounds(record);
+          const refKey = record.mode === "live" && record.status === "active" ? todayKey() : maxKey;
+          const prevRef = addDaysToKey(refKey, -1);
+          const latest = activeKeys[activeKeys.length - 1];
+          if (latest === refKey || latest === prevRef) {
+            let cursor = latest;
+            const keySet = new Set(activeKeys);
+            while (keySet.has(cursor)) {
+              computedCurrent++;
+              cursor = addDaysToKey(cursor, -1);
+            }
+          }
+        }
+
+        const current = Math.max(storedCurrent, computedCurrent);
+        const max = Math.max(storedMax, computedMax, current);
+        return { current, max };
+      }
+
+      function sliceActiveSessionIntoHours(activeInfo, targetDayKey) {
+        const map = {};
+        if (!activeInfo.isActive || activeInfo.dateKey !== targetDayKey) return map;
+        const dayStart = parseDateKey(targetDayKey).getTime();
+        const dayEnd = dayStart + 24 * 3600 * 1000;
+        let cursor = activeInfo.startTime;
+        let rem = activeInfo.elapsedMs;
+        const startHour = new Date(activeInfo.startTime).getHours();
+        map[startHour] = { durationMs: 0, sessionCount: 1 };
+
+        while (rem > 0 && cursor < dayEnd) {
+          const d = new Date(cursor);
+          const h = d.getHours();
+          const nextH = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h + 1, 0, 0, 0).getTime();
+          const slice = Math.min(rem, Math.max(1, nextH - cursor));
+          if (!map[h]) map[h] = { durationMs: 0, sessionCount: 0 };
+          map[h].durationMs += slice;
+          cursor += slice;
+          rem -= slice;
+        }
+        return map;
+      }
+
+      function buildPeriodReport(record, tf, anchorKey) {
+        const bounds = getBounds(record);
+        const dailyMap = record.dailyStats || {};
+        const hourlyRoot = record.hourlyStats || null;
+        const activeInfo = getActiveSessionInfo(record);
+        const dailyGoalMinutes = Math.max(1, Number(record.dailyGoalMinutes || 240));
+        const dailyTargetMs = dailyGoalMinutes * 60000;
+        const nowK = todayKey();
+        const latestAnchor = (nowK >= bounds.minKey && nowK <= bounds.maxKey) ? nowK : bounds.maxKey;
+        const streaks = computeStreaks(record);
+
+        function getDayAgg(key) {
+          const raw = dailyMap[key] || { totalFocusMs: 0, sessionCount: 0, averageMs: 0, longestMs: 0 };
+          let totalMs = Number(raw.totalFocusMs || 0);
+          let count = Number(raw.sessionCount || 0);
+          let longestMs = Number(raw.longestMs || 0);
+          const hasLive = activeInfo.isActive && activeInfo.dateKey === key;
+          if (hasLive) {
+            totalMs += activeInfo.elapsedMs;
+            count += 1;
+            longestMs = Math.max(longestMs, activeInfo.elapsedMs);
+          }
+          return { totalMs, count, longestMs, hasLive };
+        }
+
+        if (tf === "day") {
+          const agg = getDayAgg(anchorKey);
+          const avgMs = agg.count > 0 ? Math.floor(agg.totalMs / agg.count) : 0;
+          const d = parseDateKey(anchorKey);
+          const yestKey = addDaysToKey(nowK, -1);
+          const shortFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" }).format(d).toUpperCase();
+          const fullFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }).format(d).toUpperCase();
+          let headerLabel;
+          if (anchorKey === nowK) headerLabel = "TODAY • " + shortFmt;
+          else if (anchorKey === yestKey) headerLabel = "YESTERDAY • " + shortFmt;
+          else headerLabel = fullFmt;
+
+          const hasHourlyData = Boolean(hourlyRoot);
+          const dayHoursObj = (hourlyRoot && hourlyRoot[anchorKey]) || {};
+          const liveHourSlices = sliceActiveSessionIntoHours(activeInfo, anchorKey);
+          const currentHour = anchorKey === nowK ? new Date().getHours() : -1;
+
+          const buckets = [];
+          for (let h = 0; h < 24; h++) {
+            const stored = dayHoursObj[String(h)] || dayHoursObj[h] || null;
+            const liveSlice = liveHourSlices[h] || null;
+            const dur = Number((stored && stored.durationMs) || 0) + Number((liveSlice && liveSlice.durationMs) || 0);
+            const cnt = Number((stored && stored.sessionCount) || 0) + Number((liveSlice && liveSlice.sessionCount) || 0);
+            buckets.push({
+              index: h,
+              axisLabel: "",
+              tooltipTitle: formatHourCompact(h) + " – " + formatHourCompact((h + 1) % 24),
+              durationMs: dur,
+              sessionCount: cnt,
+              isCurrent: h === currentHour
+            });
+          }
+
+          const progressFraction = Math.min(1, Math.max(0, agg.totalMs / dailyTargetMs));
+          const progressPercent = Math.min(999, Math.floor((agg.totalMs / dailyTargetMs) * 100));
+
+          return {
+            timeframe: "day",
+            headerLabel,
+            totalFocusMs: agg.totalMs,
+            sessionCount: agg.count,
+            avgSessionMs: avgMs,
+            longestSessionMs: agg.longestMs,
+            currentStreak: streaks.current,
+            maxStreak: streaks.max,
+            goalTargetMs: dailyTargetMs,
+            dailyTargetMs: dailyTargetMs,
+            progressFraction,
+            progressPercent,
+            remainingToGoalMs: Math.max(0, dailyTargetMs - agg.totalMs),
+            isGoalMet: agg.totalMs >= dailyTargetMs,
+            canStepBack: anchorKey > bounds.minKey,
+            canStepForward: anchorKey < bounds.maxKey,
+            isLatestPeriod: anchorKey === latestAnchor,
+            jumpLabel: latestAnchor === nowK ? "TODAY" : "LATEST",
+            hasLiveInPeriod: agg.hasLive,
+            hasHourlyData: hasHourlyData || agg.hasLive || agg.totalMs === 0,
+            buckets
+          };
+        }
+
+        if (tf === "week") {
+          const slice = findMonthClippedWeek(anchorKey);
+          const latestSlice = findMonthClippedWeek(latestAnchor);
+          const minSlice = findMonthClippedWeek(bounds.minKey);
+          const maxSlice = findMonthClippedWeek(bounds.maxKey);
+
+          let totalMs = 0;
+          let count = 0;
+          let longestMs = 0;
+          let hasLive = false;
+          const buckets = [];
+          const weekdayFmt = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+          const tooltipFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
+
+          for (let offset = 0; offset < slice.dayCount; offset++) {
+            const key = addDaysToKey(slice.startKey, offset);
+            if (key > bounds.maxKey) continue;
+            const d = parseDateKey(key);
+            const agg = getDayAgg(key);
+            totalMs += agg.totalMs;
+            count += agg.count;
+            longestMs = Math.max(longestMs, agg.longestMs);
+            if (agg.hasLive) hasLive = true;
+
+            buckets.push({
+              index: buckets.length,
+              axisLabel: weekdayFmt.format(d).slice(0, 3).toUpperCase() + "\n" + d.getDate(),
+              tooltipTitle: tooltipFmt.format(d),
+              durationMs: agg.totalMs,
+              sessionCount: agg.count,
+              isCurrent: key === nowK
+            });
+          }
+
+          const avgMs = count > 0 ? Math.floor(totalMs / count) : 0;
+          const isCurrentWeek = slice.startKey === latestSlice.startKey;
+          const fmtFull = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
+          const fmtShort = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+          let headerLabel;
+          if (isCurrentWeek && latestAnchor === nowK) {
+            headerLabel = "CURRENT WEEK";
+          } else if (slice.startDay === slice.endDay) {
+            headerLabel = fmtFull.format(slice.startDate).toUpperCase();
+          } else {
+            headerLabel = (fmtShort.format(slice.startDate) + " – " + fmtFull.format(slice.endDate)).toUpperCase();
+          }
+
+          const weekTargetMs = dailyTargetMs * slice.dayCount;
+          const progressFraction = Math.min(1, Math.max(0, totalMs / weekTargetMs));
+          const progressPercent = Math.min(999, Math.floor((totalMs / weekTargetMs) * 100));
+
+          return {
+            timeframe: "week",
+            headerLabel,
+            totalFocusMs: totalMs,
+            sessionCount: count,
+            avgSessionMs: avgMs,
+            longestSessionMs: longestMs,
+            currentStreak: streaks.current,
+            maxStreak: streaks.max,
+            goalTargetMs: weekTargetMs,
+            dailyTargetMs: dailyTargetMs,
+            progressFraction,
+            progressPercent,
+            remainingToGoalMs: Math.max(0, weekTargetMs - totalMs),
+            isGoalMet: totalMs >= weekTargetMs,
+            canStepBack: slice.startKey > minSlice.startKey,
+            canStepForward: slice.startKey < maxSlice.startKey,
+            isLatestPeriod: isCurrentWeek,
+            jumpLabel: latestAnchor === nowK ? "CURRENT" : "LATEST",
+            hasLiveInPeriod: hasLive,
+            hasHourlyData: true,
+            buckets
+          };
+        }
+
+        // MONTH
+        const anchorDate = parseDateKey(anchorKey);
+        const y = anchorDate.getFullYear();
+        const m = anchorDate.getMonth();
+        const totalMonthDays = daysInMonth(y, m);
+        const monthStartKey = toDateKey(new Date(y, m, 1));
+        const minMonthStart = toDateKey(new Date(parseDateKey(bounds.minKey).getFullYear(), parseDateKey(bounds.minKey).getMonth(), 1));
+        const maxMonthStart = toDateKey(new Date(parseDateKey(bounds.maxKey).getFullYear(), parseDateKey(bounds.maxKey).getMonth(), 1));
+        const latestMonthStart = toDateKey(new Date(parseDateKey(latestAnchor).getFullYear(), parseDateKey(latestAnchor).getMonth(), 1));
+
+        let totalMs = 0;
+        let count = 0;
+        let longestMs = 0;
+        let hasLive = false;
+        const buckets = [];
+        const tooltipFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
+
+        for (let dom = 1; dom <= totalMonthDays; dom++) {
+          const d = new Date(y, m, dom);
+          const key = toDateKey(d);
+          if (key > bounds.maxKey) continue;
+          const agg = getDayAgg(key);
+          totalMs += agg.totalMs;
+          count += agg.count;
+          longestMs = Math.max(longestMs, agg.longestMs);
+          if (agg.hasLive) hasLive = true;
+
+          buckets.push({
+            index: buckets.length,
+            axisLabel: String(dom),
+            tooltipTitle: tooltipFmt.format(d),
+            durationMs: agg.totalMs,
+            sessionCount: agg.count,
+            isCurrent: key === nowK
+          });
+        }
+
+        const avgMs = count > 0 ? Math.floor(totalMs / count) : 0;
+        const headerLabel = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(new Date(y, m, 1)).toUpperCase();
+        const monthTargetMs = dailyTargetMs * totalMonthDays;
+        const progressFraction = Math.min(1, Math.max(0, totalMs / monthTargetMs));
+        const progressPercent = Math.min(999, Math.floor((totalMs / monthTargetMs) * 100));
+
+        return {
+          timeframe: "month",
+          headerLabel,
+          totalFocusMs: totalMs,
+          sessionCount: count,
+          avgSessionMs: avgMs,
+          longestSessionMs: longestMs,
+          currentStreak: streaks.current,
+          maxStreak: streaks.max,
+          goalTargetMs: monthTargetMs,
+          dailyTargetMs: dailyTargetMs,
+          progressFraction,
+          progressPercent,
+          remainingToGoalMs: Math.max(0, monthTargetMs - totalMs),
+          isGoalMet: totalMs >= monthTargetMs,
+          canStepBack: monthStartKey > minMonthStart,
+          canStepForward: monthStartKey < maxMonthStart,
+          isLatestPeriod: monthStartKey === latestMonthStart,
+          jumpLabel: latestAnchor === nowK ? "CURRENT" : "LATEST",
+          hasLiveInPeriod: hasLive,
+          hasHourlyData: true,
+          buckets
+        };
+      }
+
+      // =======================================================================
+      // RENDERING FUNCTIONS
+      // =======================================================================
+      function updateTimeframeTabs(animateStretch) {
+        const order = ["day", "week", "month"];
+        const idx = Math.max(0, order.indexOf(timeframe));
+        const tx = idx * 100 + "%";
+        segIndicatorEl.style.setProperty("--seg-x", tx);
+        segIndicatorEl.style.transform = "translateX(" + tx + ")";
+        if (animateStretch) {
+          segIndicatorEl.classList.remove("stretching");
+          void segIndicatorEl.offsetWidth;
+          segIndicatorEl.classList.add("stretching");
+        }
+        order.forEach(function (tf) {
+          const btn = tabButtons[tf];
+          const isAct = tf === timeframe;
+          btn.classList.toggle("active", isAct);
+          btn.setAttribute("aria-selected", isAct ? "true" : "false");
+        });
       }
 
       function renderCalendar() {
         if (!calOpen || !currentRecord) {
           calendarPopover.classList.add("hidden");
-          customChevron.classList.remove("open");
+          dateChevronEl.classList.remove("open");
           return;
         }
         calendarPopover.classList.remove("hidden");
-        customChevron.classList.add("open");
+        dateChevronEl.classList.add("open");
 
         const { minKey, maxKey } = getBounds(currentRecord);
         const monthDate = new Date(calYear, calMonth, 1);
-        calMonthTitle.textContent = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(monthDate);
+        calMonthTitle.textContent = new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric" }).format(monthDate);
 
         const minDate = parseDateKey(minKey);
         const maxDate = parseDateKey(maxKey);
-        const canPrevMonth = calYear > minDate.getFullYear() || (calYear === minDate.getFullYear() && calMonth > minDate.getMonth());
-        const canNextMonth = calYear < maxDate.getFullYear() || (calYear === maxDate.getFullYear() && calMonth < maxDate.getMonth());
-        calPrevMonth.disabled = !canPrevMonth;
-        calNextMonth.disabled = !canNextMonth;
+        calPrevMonth.disabled = !(calYear > minDate.getFullYear() || (calYear === minDate.getFullYear() && calMonth > minDate.getMonth()));
+        calNextMonth.disabled = !(calYear < maxDate.getFullYear() || (calYear === maxDate.getFullYear() && calMonth < maxDate.getMonth()));
 
-        const firstDayOfWeek = monthDate.getDay();
-        const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+        const firstDow = monthDate.getDay();
+        const totalDays = daysInMonth(calYear, calMonth);
         const dailyMap = currentRecord.dailyStats || {};
         const nowK = todayKey();
 
         calGrid.innerHTML = "";
-        for (let i = 0; i < firstDayOfWeek; i++) {
-          const spacer = document.createElement("div");
-          calGrid.appendChild(spacer);
+        for (let i = 0; i < firstDow; i++) {
+          calGrid.appendChild(document.createElement("div"));
         }
 
-        for (let day = 1; day <= daysInMonth; day++) {
-          const d = new Date(calYear, calMonth, day);
-          const key = toDateKey(d);
+        for (let day = 1; day <= totalDays; day++) {
+          const key = toDateKey(new Date(calYear, calMonth, day));
           const inRange = key >= minKey && key <= maxKey;
-
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "cal-day";
@@ -932,6 +3114,7 @@
           if (inRange) {
             btn.addEventListener("click", function () {
               selectedDateKey = key;
+              selectedBucketIndex = null;
               calOpen = false;
               render();
             });
@@ -940,172 +3123,601 @@
         }
       }
 
+      function renderBarChart(report) {
+        if (report.timeframe === "day" && !report.hasHourlyData) {
+          chartScrollContainerEl.classList.add("hidden");
+          chartFallbackNoteEl.classList.remove("hidden");
+          goalLineBadgeEl.classList.add("hidden");
+          return;
+        }
+        chartScrollContainerEl.classList.remove("hidden");
+        chartFallbackNoteEl.classList.add("hidden");
+
+        const buckets = report.buckets || [];
+        const isGoalRefChart = report.timeframe === "week" || report.timeframe === "month";
+        const maxBucketMs = buckets.reduce(function (m, b) { return Math.max(m, b.durationMs); }, 0);
+        const highestMins = maxBucketMs / 60000;
+        const goalMins = report.dailyTargetMs / 60000;
+        const showGoalLine = isGoalRefChart && highestMins >= goalMins * 0.5;
+
+        let scaleMaxMs;
+        if (isGoalRefChart) {
+          const yMaxMins = showGoalLine
+            ? Math.max(highestMins * 1.25, goalMins, 60)
+            : Math.max(highestMins * 1.25, 60);
+          scaleMaxMs = Math.max(3600000, yMaxMins * 60000);
+        } else {
+          scaleMaxMs = Math.max(60000, maxBucketMs);
+        }
+
+        if (isGoalRefChart) {
+          goalLineBadgeEl.classList.remove("hidden");
+          goalLineBadgeEl.textContent = formatDurationShort(report.dailyTargetMs) + "/day goal";
+        } else {
+          goalLineBadgeEl.classList.add("hidden");
+        }
+
+        const slotBarW = report.timeframe === "week" ? 20 : report.timeframe === "month" ? 13 : 9;
+        chartPlotEl.style.setProperty("--slot-bar-w", slotBarW + "px");
+
+        // Horizontal scroll sizing for dense Month views
+        if (report.timeframe === "month" && buckets.length > 16) {
+          chartInnerEl.style.minWidth = Math.max(buckets.length * 24, 340) + "px";
+        } else {
+          chartInnerEl.style.minWidth = "";
+        }
+
+        const chartSig = report.timeframe + "|" + report.headerLabel + "|" + buckets.length;
+        const shouldAnimateRise = chartSig !== lastChartSignature;
+        lastChartSignature = chartSig;
+
+        chartPlotEl.innerHTML = "";
+
+        if (showGoalLine) {
+          const goalRatio = Math.max(0.05, Math.min(1, report.dailyTargetMs / scaleMaxMs));
+          const goalLine = document.createElement("div");
+          goalLine.className = "chart-goal-line";
+          // 134px is usable plot area inside 158px height (20px top + 4px bottom)
+          goalLine.style.bottom = (4 + 134 * goalRatio) + "px";
+          chartPlotEl.appendChild(goalLine);
+        }
+
+        buckets.forEach(function (bucket, idx) {
+          const hasVal = bucket.durationMs > 0;
+          const isSel = hasVal && selectedBucketIndex === idx;
+          const isDimmed = selectedBucketIndex !== null && !isSel;
+
+          const slot = document.createElement("div");
+          slot.className = "bar-slot";
+          if (hasVal) slot.classList.add("interactive");
+          if (bucket.isCurrent) slot.classList.add("is-current");
+          if (isSel) slot.classList.add("selected");
+          if (isDimmed) slot.classList.add("dimmed");
+
+          if (hasVal) {
+            slot.setAttribute("role", "button");
+            slot.setAttribute("tabindex", "0");
+            slot.setAttribute("aria-label", bucket.tooltipTitle + ": " + formatDurationHero(bucket.durationMs));
+            const toggleSel = function (e) {
+              e.stopPropagation();
+              selectedBucketIndex = selectedBucketIndex === idx ? null : idx;
+              render();
+            };
+            slot.addEventListener("click", toggleSel);
+            slot.addEventListener("keydown", function (e) {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                toggleSel(e);
+              }
+            });
+          }
+
+          const spotlight = document.createElement("div");
+          spotlight.className = "bar-spotlight";
+          slot.appendChild(spotlight);
+
+          const track = document.createElement("div");
+          track.className = "bar-track-capsule";
+
+          if (hasVal) {
+            const rawRatio = Math.max(0.08, Math.min(1, bucket.durationMs / scaleMaxMs));
+            const fill = document.createElement("div");
+            fill.className = "bar-fill-capsule";
+            fill.style.height = Math.round(rawRatio * 100) + "%";
+            if (shouldAnimateRise) {
+              fill.style.setProperty("--bar-delay", Math.min(idx * 18, 260) + "ms");
+            } else {
+              fill.style.animation = "none";
+            }
+
+            const beacon = document.createElement("div");
+            beacon.className = "bar-beacon";
+            fill.appendChild(beacon);
+            track.appendChild(fill);
+          } else {
+            const dot = document.createElement("div");
+            dot.className = "bar-zero-dot";
+            track.appendChild(dot);
+          }
+
+          slot.appendChild(track);
+          chartPlotEl.appendChild(slot);
+        });
+
+        // X-Axis Labels
+        chartAxisEl.innerHTML = "";
+        if (report.timeframe === "day") {
+          chartAxisEl.className = "chart-day-axis";
+          ["12a", "6a", "12p", "6p", "12a"].forEach(function (lbl) {
+            const sp = document.createElement("span");
+            sp.textContent = lbl;
+            chartAxisEl.appendChild(sp);
+          });
+        } else {
+          chartAxisEl.className = "chart-axis";
+          buckets.forEach(function (bucket, idx) {
+            const cell = document.createElement("div");
+            cell.className = "axis-cell";
+            const span = document.createElement("span");
+            span.className = "axis-label";
+            if (bucket.isCurrent) span.classList.add("is-current");
+            if (selectedBucketIndex === idx) span.classList.add("selected");
+            span.textContent = bucket.axisLabel;
+            cell.appendChild(span);
+            chartAxisEl.appendChild(cell);
+          });
+        }
+
+        if (shouldAnimateRise && report.timeframe === "month" && report.isLatestPeriod) {
+          requestAnimationFrame(function () {
+            chartScrollContainerEl.scrollLeft = chartScrollContainerEl.scrollWidth;
+          });
+        }
+      }
+
+      function renderBentoMetrics(report, selectedBucket) {
+        if (selectedBucket) {
+          const sharePct = report.totalFocusMs > 0
+            ? Math.min(100, Math.round((selectedBucket.durationMs / report.totalFocusMs) * 100))
+            : 0;
+          const goalPctRaw = report.goalTargetMs > 0
+            ? (selectedBucket.durationMs / report.goalTargetMs) * 100
+            : 0;
+          const goalImpact = selectedBucket.durationMs <= 0
+            ? "0%"
+            : goalPctRaw < 1
+              ? "<1%"
+              : Math.min(999, Math.round(goalPctRaw)) + "%";
+
+          bentoIcon1.className = "bento-icon-circle tint-primary";
+          bentoIcon1.innerHTML = ICONS.bolt;
+          animateTextUpdate(bentoVal1, String(selectedBucket.sessionCount));
+          bentoLbl1.textContent = "Sessions";
+
+          bentoIcon2.className = "bento-icon-circle tint-primary";
+          bentoIcon2.innerHTML = ICONS.clock;
+          animateTextUpdate(bentoVal2, formatDurationHero(selectedBucket.durationMs));
+          bentoLbl2.textContent = "Duration";
+
+          bentoIcon3.className = "bento-icon-circle tint-secondary";
+          bentoIcon3.innerHTML = ICONS.pie;
+          animateTextUpdate(bentoVal3, sharePct + "%");
+          bentoLbl3.textContent = "Share";
+
+          bentoIcon4.className = "bento-icon-circle tint-success";
+          bentoIcon4.innerHTML = ICONS.trend;
+          animateTextUpdate(bentoVal4, goalImpact);
+          bentoLbl4.textContent = "Goal impact";
+          bentoBadge4.classList.add("hidden");
+        } else {
+          const unit = report.currentStreak === 1 ? "day" : "days";
+
+          bentoIcon1.className = "bento-icon-circle tint-primary";
+          bentoIcon1.innerHTML = ICONS.bolt;
+          animateTextUpdate(bentoVal1, String(report.sessionCount));
+          bentoLbl1.textContent = "Sessions";
+
+          bentoIcon2.className = "bento-icon-circle tint-secondary";
+          bentoIcon2.innerHTML = ICONS.clock;
+          animateTextUpdate(bentoVal2, formatDurationMinutes(report.avgSessionMs));
+          bentoLbl2.textContent = "Average";
+
+          bentoIcon3.className = "bento-icon-circle tint-primary";
+          bentoIcon3.innerHTML = ICONS.timer;
+          animateTextUpdate(bentoVal3, formatDurationMinutes(report.longestSessionMs));
+          bentoLbl3.textContent = "Longest";
+
+          bentoIcon4.className = "bento-icon-circle tint-primary";
+          bentoIcon4.innerHTML = ICONS.flame;
+          animateTextUpdate(bentoVal4, report.currentStreak + " " + unit);
+          bentoLbl4.textContent = "Streak";
+          bentoBadge4.classList.remove("hidden");
+          bentoBadge4Text.textContent = "Best " + report.maxStreak + "d";
+        }
+      }
+
+      function renderHeatmap(record) {
+        const bounds = getBounds(record);
+        const dailyMap = record.dailyStats || {};
+        const activeInfo = getActiveSessionInfo(record);
+        const dailyGoalMs = Math.max(1, Number(record.dailyGoalMinutes || 240)) * 60000;
+        const streaks = computeStreaks(record);
+
+        // End of 14-week grid = Sunday of the week containing maxKey
+        const endDate = parseDateKey(bounds.maxKey);
+        const jsDow = endDate.getDay(); // 0=Sun..6=Sat
+        const daysToSunday = jsDow === 0 ? 0 : 7 - jsDow;
+        const gridEnd = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate() + daysToSunday);
+        const totalWeeks = 14;
+        const gridStart = new Date(gridEnd.getFullYear(), gridEnd.getMonth(), gridEnd.getDate() - (totalWeeks * 7 - 1));
+
+        let activeDaysCount = 0;
+        const monthShortFmt = new Intl.DateTimeFormat("en-US", { month: "short" });
+        const detailDateFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
+
+        heatmapMonthsEl.innerHTML = "<span></span>";
+        heatmapGridEl.innerHTML = "";
+
+        // Left day-of-week column
+        const dowCol = document.createElement("div");
+        dowCol.className = "heatmap-dow-col";
+        ["M", "", "W", "", "F", "", "S"].forEach(function (letter) {
+          const cell = document.createElement("div");
+          cell.className = "heatmap-dow-cell";
+          cell.textContent = letter;
+          dowCol.appendChild(cell);
+        });
+        heatmapGridEl.appendChild(dowCol);
+
+        let lastMonthLabel = -1;
+        let selectedCellMeta = null;
+
+        for (let w = 0; w < totalWeeks; w++) {
+          const weekStartDate = new Date(gridStart.getFullYear(), gridStart.getMonth(), gridStart.getDate() + w * 7);
+          const mLabel = document.createElement("span");
+          const wm = weekStartDate.getMonth();
+          if (wm !== lastMonthLabel) {
+            mLabel.textContent = monthShortFmt.format(weekStartDate);
+            lastMonthLabel = wm;
+          }
+          heatmapMonthsEl.appendChild(mLabel);
+
+          const weekCol = document.createElement("div");
+          weekCol.className = "heatmap-week-col";
+
+          for (let dIdx = 0; dIdx < 7; dIdx++) {
+            const cellDate = new Date(weekStartDate.getFullYear(), weekStartDate.getMonth(), weekStartDate.getDate() + dIdx);
+            const key = toDateKey(cellDate);
+            const inRange = key >= bounds.minKey && key <= bounds.maxKey;
+            const raw = dailyMap[key];
+            let durMs = Number((raw && raw.totalFocusMs) || 0);
+            let sessCnt = Number((raw && raw.sessionCount) || 0);
+            if (activeInfo.isActive && activeInfo.dateKey === key) {
+              durMs += activeInfo.elapsedMs;
+              sessCnt += 1;
+            }
+            if (inRange && durMs > 0) activeDaysCount++;
+
+            let lvl = 0;
+            if (durMs > 0) {
+              const r = durMs / dailyGoalMs;
+              if (r >= 1.0) lvl = 4;
+              else if (r >= 0.6) lvl = 3;
+              else if (r >= 0.25) lvl = 2;
+              else lvl = 1;
+            }
+
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "heat-cell lvl-" + lvl;
+            if (!inRange) btn.classList.add("outside");
+            if (inRange && durMs > 0) {
+              btn.classList.add("active-day");
+              btn.setAttribute("aria-label", detailDateFmt.format(cellDate) + ": " + formatDurationHero(durMs));
+              if (selectedHeatmapKey === key) {
+                btn.classList.add("selected-cell");
+                selectedCellMeta = { key, date: cellDate, durMs, sessCnt };
+              }
+              btn.addEventListener("click", function () {
+                selectedHeatmapKey = selectedHeatmapKey === key ? null : key;
+                renderHeatmap(record);
+              });
+            } else {
+              btn.disabled = true;
+            }
+            weekCol.appendChild(btn);
+          }
+
+          heatmapGridEl.appendChild(weekCol);
+        }
+
+        heatmapSubEl.textContent =
+          (activeDaysCount === 1 ? "1 active day" : activeDaysCount + " active days") + " · 14w";
+
+        heatmapStreakPillEl.classList.toggle("zero", streaks.current <= 0);
+        heatmapStreakTextEl.textContent = streaks.current + "d streak";
+
+        if (selectedCellMeta) {
+          heatmapDetailBarEl.classList.remove("hidden");
+          const sWord = selectedCellMeta.sessCnt === 1 ? "session" : "sessions";
+          heatmapDetailTextEl.textContent =
+            detailDateFmt.format(selectedCellMeta.date) +
+            " · " +
+            formatDurationHero(selectedCellMeta.durMs) +
+            " · " +
+            selectedCellMeta.sessCnt +
+            " " +
+            sWord;
+          heatmapJumpBtnEl.onclick = function () {
+            timeframe = "day";
+            selectedDateKey = selectedCellMeta.key;
+            selectedBucketIndex = null;
+            updateTimeframeTabs(true);
+            render();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          };
+        } else {
+          heatmapDetailBarEl.classList.add("hidden");
+        }
+      }
+
+      function showError(title, desc) {
+        loadingEl.classList.add("hidden");
+        statsViewEl.classList.add("hidden");
+        errorTitleEl.textContent = title;
+        errorDescEl.textContent = desc;
+        errorEl.classList.remove("hidden");
+      }
+
       function render() {
         if (!currentRecord) {
           showError("Share link not found", "This link may have been deleted or does not exist.");
           return;
         }
 
+        // Apply link's theme (follows the app theme active when the link was created)
+        applyAppTheme(currentRecord.theme || queryThemeHint || "nothing_dot");
+
         loadingEl.classList.add("hidden");
         errorEl.classList.add("hidden");
         statsViewEl.classList.remove("hidden");
-
-        const supportsDaily = Boolean(currentRecord.startDateKey || currentRecord.dailyStats);
-        viewModeToggleEl.classList.toggle("hidden", !supportsDaily);
-        if (!supportsDaily) {
-          viewMode = "overall";
+        if (!hasMountedOnce) {
+          hasMountedOnce = true;
+          requestAnimationFrame(function () {
+            statsViewEl.classList.add("stats-mounted");
+          });
         }
-
-        btnViewDaily.classList.toggle("active", viewMode === "daily");
-        btnViewDaily.setAttribute("aria-selected", viewMode === "daily" ? "true" : "false");
-        btnViewOverall.classList.toggle("active", viewMode === "overall");
-        btnViewOverall.setAttribute("aria-selected", viewMode === "overall" ? "true" : "false");
 
         const { minKey, maxKey } = getBounds(currentRecord);
         if (selectedDateKey < minKey) selectedDateKey = minKey;
         if (selectedDateKey > maxKey) selectedDateKey = maxKey;
 
+        // Status chip + range window
         const isLive = currentRecord.mode === "live";
         const isLiveActive = isLive && currentRecord.status === "active";
-        const activeSession = currentRecord.activeSession || {};
-        const isInSession = isLiveActive && Boolean(activeSession.isActive) && activeSession.startTime > 0;
-        const activeSessionKey = isInSession
-          ? (activeSession.dateKey || toDateKey(new Date(Number(activeSession.startTime))))
-          : "";
+        const activeInfo = getActiveSessionInfo(currentRecord);
 
         if (isLiveActive) {
-          modeBadgeEl.className = "badge badge-live";
-          modeBadgeEl.innerHTML = '<span class="pulse-dot"></span><span>' + (isInSession ? "LIVE · IN SESSION" : "LIVE") + "</span>";
-          footerModeHintEl.textContent = "Live updates enabled";
+          statusChipEl.className = "status-chip is-live";
+          statusChipEl.innerHTML =
+            '<span class="pulse-dot"></span><span>' +
+            (activeInfo.isActive ? "LIVE · IN SESSION" : "LIVE") +
+            "</span>";
+          footerModeHintEl.textContent = "Live telemetry active";
         } else if (isLive && currentRecord.status === "stopped") {
-          modeBadgeEl.className = "badge badge-ended";
-          modeBadgeEl.textContent = "LIVE · ENDED";
-          footerModeHintEl.textContent = "Live sharing stopped";
+          statusChipEl.className = "status-chip";
+          statusChipEl.textContent = "LIVE · ENDED";
+          footerModeHintEl.textContent = "Live sharing ended";
         } else {
-          modeBadgeEl.className = "badge badge-snapshot";
-          modeBadgeEl.textContent = "SNAPSHOT";
-          footerModeHintEl.textContent = "Static date snapshot";
+          statusChipEl.className = "status-chip is-snapshot";
+          statusChipEl.textContent = "SNAPSHOT";
+          footerModeHintEl.textContent = "Shared snapshot";
         }
+        rangeSubEl.textContent = "· " + formatDateRangeCaption(currentRecord);
 
-        dateLabelEl.textContent = formatDateRange(currentRecord);
-
-        // Date bar visibility & state
-        dateBarWrapEl.classList.toggle("hidden", viewMode !== "daily");
-        if (viewMode === "daily") {
-          prevDayBtn.disabled = selectedDateKey <= minKey;
-          nextDayBtn.disabled = selectedDateKey >= maxKey;
-          selectedDayTextEl.textContent = formatSelectedDayLabel(selectedDateKey);
-
-          const nowK = todayKey();
-          const jumpTargetKey = (nowK >= minKey && nowK <= maxKey) ? nowK : maxKey;
-          const showJump = selectedDateKey !== jumpTargetKey;
-          todayJumpBtn.classList.toggle("hidden", !showJump);
-          todayJumpLabelEl.textContent = jumpTargetKey === nowK ? "Today" : "Latest";
-          renderCalendar();
-        }
-
-        // Compute displayed metrics (either for selected day or overall)
-        let baseStats;
-        let includeActiveHere = false;
-        if (viewMode === "daily") {
-          const dailyMap = currentRecord.dailyStats || {};
-          baseStats = dailyMap[selectedDateKey] || { totalFocusMs: 0, sessionCount: 0, averageMs: 0, longestMs: 0 };
-          includeActiveHere = isInSession && selectedDateKey === activeSessionKey;
-          heroMicroLabelEl.textContent = "Focus Time · " + formatSelectedDayLabel(selectedDateKey);
+        // Rank & XP Top Bar Pill
+        const rankProfile = currentRecord.rankProfile || null;
+        const xpVal = rankProfile ? Number(rankProfile.totalXp || 0) : Number((currentRecord.stats && currentRecord.stats.totalXp) || 0);
+        const rankTitle = (rankProfile && rankProfile.rank) || (currentRecord.stats && currentRecord.stats.rank) || "";
+        if (rankTitle) {
+          rankXpPillEl.classList.remove("hidden");
+          rankXpTextEl.textContent = rankTitle.toUpperCase() + " · " + xpVal + " XP";
+          const pct = rankProfile && rankProfile.progressToNextRank != null
+            ? Math.max(5, Math.min(100, Math.round(Number(rankProfile.progressToNextRank) * 100)))
+            : 45;
+          rankProgressFillEl.style.width = pct + "%";
         } else {
-          baseStats = currentRecord.stats || { totalFocusMs: 0, sessionCount: 0, averageMs: 0, longestMs: 0 };
-          includeActiveHere = isInSession;
-          heroMicroLabelEl.textContent = "Overall Focus Time";
+          rankXpPillEl.classList.add("hidden");
         }
 
-        const baseTotalMs = Number(baseStats.totalFocusMs || 0);
-        const baseCount = Number(baseStats.sessionCount || 0);
-        const baseLongestMs = Number(baseStats.longestMs || 0);
+        // Build current Day / Week / Month period report
+        const report = buildPeriodReport(currentRecord, timeframe, selectedDateKey);
 
-        const activeElapsedMs = includeActiveHere ? Math.max(0, Date.now() - Number(activeSession.startTime)) : 0;
-        const effectiveTotalMs = baseTotalMs + activeElapsedMs;
-        const effectiveCount = baseCount + (includeActiveHere ? 1 : 0);
-        const effectiveLongestMs = includeActiveHere ? Math.max(baseLongestMs, activeElapsedMs) : baseLongestMs;
-        const effectiveAvgMs = effectiveCount > 0 ? Math.floor(effectiveTotalMs / effectiveCount) : 0;
+        // Validate selectedBucketIndex
+        if (
+          selectedBucketIndex !== null &&
+          (!report.buckets[selectedBucketIndex] || report.buckets[selectedBucketIndex].durationMs <= 0)
+        ) {
+          selectedBucketIndex = null;
+        }
+        const selectedBucket = selectedBucketIndex !== null ? report.buckets[selectedBucketIndex] : null;
 
-        heroTotalTimeEl.textContent = formatReadableDuration(effectiveTotalMs);
-        metricSessionsEl.textContent = String(effectiveCount);
-        metricAverageEl.textContent = formatCompactDuration(effectiveAvgMs);
-        metricLongestEl.textContent = formatCompactDuration(effectiveLongestMs);
+        // Date navigator state
+        periodLabelTextEl.textContent = report.headerLabel;
+        prevPeriodBtn.disabled = !report.canStepBack;
+        nextPeriodBtn.disabled = !report.canStepForward;
+        jumpCurrentBtn.classList.toggle("hidden", report.isLatestPeriod);
+        jumpCurrentLabelEl.textContent = report.jumpLabel;
+        renderCalendar();
 
-        if (includeActiveHere) {
-          sessionStatusPillEl.className = "session-pill active-now";
-          sessionStatusPillEl.textContent = "Focusing now · " + formatTimerClock(activeElapsedMs);
+        // Hero Infographic Header
+        const defaultCaption =
+          timeframe === "day" ? "Focus time" : timeframe === "week" ? "Weekly focus" : "Monthly focus";
+        heroCaptionEl.textContent = selectedBucket ? selectedBucket.tooltipTitle : defaultCaption;
+        heroCaptionEl.classList.toggle("inspecting", Boolean(selectedBucket));
+        heroCaptionDotEl.classList.toggle("visible", Boolean(selectedBucket));
+
+        const heroMs = selectedBucket ? selectedBucket.durationMs : report.totalFocusMs;
+        animateTextUpdate(heroDurationEl, formatDurationHero(heroMs));
+
+        const goalPillText =
+          timeframe === "day"
+            ? formatDurationShort(report.dailyTargetMs) + " goal"
+            : timeframe === "week"
+              ? formatDurationShort(report.goalTargetMs) + " wk"
+              : formatDurationShort(report.goalTargetMs) + " mo";
+        goalBadgePillEl.textContent = goalPillText;
+        goalBadgePillEl.classList.toggle("goal-met", report.isGoalMet);
+
+        // Live session ticker banner inside hero
+        if (report.hasLiveInPeriod && activeInfo.isActive) {
+          liveSessionBannerEl.classList.remove("hidden");
+          liveSessionTextEl.textContent = "Focusing now · " + formatTimerClock(activeInfo.elapsedMs);
         } else {
-          sessionStatusPillEl.className = "session-pill";
-          sessionStatusPillEl.textContent =
-            effectiveCount === 1 ? "1 session recorded" : effectiveCount + " sessions recorded";
+          liveSessionBannerEl.classList.add("hidden");
         }
+
+        // Goal progress bar
+        let statusStr;
+        if (report.isGoalMet) {
+          statusStr = "Goal reached";
+        } else if (report.totalFocusMs === 0) {
+          statusStr = formatDurationShort(report.remainingToGoalMs) + " to " + (timeframe === "day" ? "daily" : timeframe === "week" ? "weekly" : "monthly") + " goal";
+        } else {
+          statusStr = formatDurationShort(report.remainingToGoalMs) + " remaining";
+        }
+        goalStatusTextEl.textContent = statusStr;
+        goalStatusTextEl.classList.toggle("goal-met", report.isGoalMet);
+
+        goalPctBadgeEl.textContent = report.progressPercent + "%";
+        goalPctBadgeEl.classList.toggle("goal-met", report.isGoalMet);
+
+        goalFillBarEl.classList.toggle("goal-met", report.isGoalMet);
+        const barWidthPct = report.progressFraction > 0 ? Math.max(3, Math.round(report.progressFraction * 100)) : 0;
+        goalFillBarEl.style.width = barWidthPct + "%";
+
+        // Activity label vs selected bar inspection pill
+        if (selectedBucket) {
+          chartActivityLabelEl.classList.add("hidden");
+          selectedBucketPillEl.classList.remove("hidden");
+          selectedBucketTitleEl.textContent = selectedBucket.tooltipTitle;
+        } else {
+          selectedBucketPillEl.classList.add("hidden");
+          chartActivityLabelEl.classList.remove("hidden");
+          chartActivityLabelEl.textContent =
+            timeframe === "day" ? "Hourly activity" : timeframe === "week" ? "Daily activity" : "Monthly activity";
+        }
+
+        renderBarChart(report);
+        renderBentoMetrics(report, selectedBucket);
+        renderHeatmap(currentRecord);
 
         if (currentRecord.updatedAt) {
           const updatedDate = new Date(currentRecord.updatedAt);
           lastUpdatedTextEl.textContent =
-            "Updated " + updatedDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+            "· " + updatedDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
         } else {
           lastUpdatedTextEl.textContent = "";
         }
       }
 
-      // Navigation handlers
-      btnViewDaily.addEventListener("click", function () {
-        viewMode = "daily";
-        calOpen = false;
-        render();
+      // =======================================================================
+      // NAVIGATION & GESTURE HANDLERS
+      // =======================================================================
+      ["day", "week", "month"].forEach(function (tf) {
+        tabButtons[tf].addEventListener("click", function () {
+          if (timeframe === tf) return;
+          timeframe = tf;
+          selectedBucketIndex = null;
+          calOpen = false;
+          updateTimeframeTabs(true);
+          render();
+        });
       });
 
-      btnViewOverall.addEventListener("click", function () {
-        viewMode = "overall";
-        calOpen = false;
-        render();
-      });
-
-      prevDayBtn.addEventListener("click", function () {
+      function stepBackward() {
         if (!currentRecord) return;
         const { minKey } = getBounds(currentRecord);
-        const prev = addDaysToKey(selectedDateKey, -1);
-        if (prev >= minKey) {
-          selectedDateKey = prev;
-          calOpen = false;
-          render();
+        if (timeframe === "day") {
+          const prev = addDaysToKey(selectedDateKey, -1);
+          if (prev >= minKey) selectedDateKey = prev;
+        } else if (timeframe === "week") {
+          const slice = findMonthClippedWeek(selectedDateKey);
+          const candidate = addDaysToKey(slice.startKey, -1);
+          selectedDateKey = candidate < minKey ? minKey : candidate;
+        } else {
+          const candidate = addMonthsToKey(selectedDateKey, -1);
+          selectedDateKey = candidate < minKey ? minKey : candidate;
         }
-      });
+        selectedBucketIndex = null;
+        calOpen = false;
+        render();
+      }
 
-      nextDayBtn.addEventListener("click", function () {
+      function stepForward() {
         if (!currentRecord) return;
         const { maxKey } = getBounds(currentRecord);
-        const next = addDaysToKey(selectedDateKey, 1);
-        if (next <= maxKey) {
-          selectedDateKey = next;
-          calOpen = false;
-          render();
+        if (timeframe === "day") {
+          const next = addDaysToKey(selectedDateKey, 1);
+          if (next <= maxKey) selectedDateKey = next;
+        } else if (timeframe === "week") {
+          const slice = findMonthClippedWeek(selectedDateKey);
+          const candidate = addDaysToKey(slice.endKey, 1);
+          selectedDateKey = candidate > maxKey ? maxKey : candidate;
+        } else {
+          const candidate = addMonthsToKey(selectedDateKey, 1);
+          selectedDateKey = candidate > maxKey ? maxKey : candidate;
         }
-      });
+        selectedBucketIndex = null;
+        calOpen = false;
+        render();
+      }
 
-      todayJumpBtn.addEventListener("click", function () {
+      prevPeriodBtn.addEventListener("click", stepBackward);
+      nextPeriodBtn.addEventListener("click", stepForward);
+
+      jumpCurrentBtn.addEventListener("click", function () {
         if (!currentRecord) return;
         const { minKey, maxKey } = getBounds(currentRecord);
         const nowK = todayKey();
         selectedDateKey = (nowK >= minKey && nowK <= maxKey) ? nowK : maxKey;
+        selectedBucketIndex = null;
         calOpen = false;
         render();
       });
 
-      function toggleCalendar() {
+      selectedBucketPillEl.addEventListener("click", function () {
+        selectedBucketIndex = null;
+        render();
+      });
+
+      // Swipe left/right on date navigator pill
+      let swipeStartX = 0;
+      let swipeStartY = 0;
+      dateNavPillEl.addEventListener("touchstart", function (e) {
+        if (e.touches.length !== 1) return;
+        swipeStartX = e.touches[0].clientX;
+        swipeStartY = e.touches[0].clientY;
+      }, { passive: true });
+      dateNavPillEl.addEventListener("touchend", function (e) {
+        if (!e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - swipeStartX;
+        const dy = e.changedTouches[0].clientY - swipeStartY;
+        if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          if (dx > 0 && !prevPeriodBtn.disabled) stepBackward();
+          else if (dx < 0 && !nextPeriodBtn.disabled) stepForward();
+        }
+      }, { passive: true });
+
+      periodLabelBtn.addEventListener("click", function () {
         calOpen = !calOpen;
         if (calOpen) {
-          const selDate = parseDateKey(selectedDateKey);
-          calYear = selDate.getFullYear();
-          calMonth = selDate.getMonth();
+          const d = parseDateKey(selectedDateKey);
+          calYear = d.getFullYear();
+          calMonth = d.getMonth();
         }
         renderCalendar();
-      }
-
-      customDateTrigger.addEventListener("click", toggleCalendar);
+      });
 
       calPrevMonth.addEventListener("click", function () {
         calMonth--;
@@ -1126,12 +3738,15 @@
       });
 
       document.addEventListener("click", function (e) {
-        if (calOpen && !dateBarWrapEl.contains(e.target)) {
+        if (calOpen && !dateNavWrapEl.contains(e.target)) {
           calOpen = false;
           renderCalendar();
         }
       });
 
+      // =======================================================================
+      // FIREBASE REALTIME DATABASE FETCH & LIVE SSE STREAM
+      // =======================================================================
       function applyRtdbPatch(path, data) {
         if (path === "/") {
           currentRecord = data;
@@ -1160,14 +3775,7 @@
       }
 
       function syncTicker() {
-        const shouldTick =
-          currentRecord &&
-          currentRecord.mode === "live" &&
-          currentRecord.status === "active" &&
-          currentRecord.activeSession &&
-          currentRecord.activeSession.isActive &&
-          currentRecord.activeSession.startTime > 0;
-
+        const shouldTick = getActiveSessionInfo(currentRecord).isActive;
         if (shouldTick && !tickInterval) {
           tickInterval = setInterval(render, 1000);
         } else if (!shouldTick && tickInterval) {
@@ -1177,6 +3785,8 @@
       }
 
       async function init() {
+        updateTimeframeTabs(false);
+
         if (!shareId || !/^[a-zA-Z0-9_-]{4,32}$/.test(shareId)) {
           showError("Invalid share link", "Open a valid link generated from the Focus Lock app.");
           return;

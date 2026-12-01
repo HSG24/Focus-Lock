@@ -36,15 +36,20 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 23
+    const val CURRENT_RELEASE_ID = 24
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 23,
+            releaseId = 24,
             versionLabel = "Latest Update",
-            headline = "Refreshed visual experience",
-            summary = "Cleaner aesthetics and refined visual details throughout the app.",
+            headline = "Immersive themed share stats & visual polish",
+            summary = "Redesigned web share stats matching the app's themes and aesthetics.",
             items = listOf(
+                WhatsNewItem(
+                    title = "Upgraded Share Stats Page",
+                    description = "Completely redesigned shared stat links to match the app's Stats aesthetics with Day, Week, and Month views, interactive charts, animated Focus Lock branding, and automatic Dot, Glass, or Solar Amber theming based on your active theme when creating a link.",
+                    category = WhatsNewCategory.NEW
+                ),
                 WhatsNewItem(
                     title = "Visual Enhancements",
                     description = "Refined the Dot theme with a pure uniform OLED black screen, wider-spaced glowing red matrix dots, and cleaner visual polish across the app.",

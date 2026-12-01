@@ -469,6 +469,7 @@ class StatsRepositoryAndUiTest {
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_section_new").assertIsDisplayed()
         composeRule.onNodeWithText("NEW").assertIsDisplayed()
+        composeRule.onNodeWithText("Upgraded Share Stats Page").assertIsDisplayed()
         composeRule.onNodeWithText("Visual Enhancements").assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_section_fixes").assertDoesNotExist()
         composeRule.onNodeWithTag("whats_new_previous_toggle").assertDoesNotExist()

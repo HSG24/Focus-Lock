@@ -141,12 +141,13 @@ class FocusFinalReleaseTest {
     }
 
     @Test
-    fun whatsNew_containsLatestHighlightsInRelease23() {
-        assertEquals(23, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
+    fun whatsNew_containsLatestHighlightsInRelease24() {
+        assertEquals(24, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
         assertEquals(1, FocusWhatsNewCatalog.releases.size)
         val items = FocusWhatsNewCatalog.releases.first().items
-        assertEquals(1, items.size)
-        assertEquals("Visual Enhancements", items[0].title)
+        assertEquals(2, items.size)
+        assertEquals("Upgraded Share Stats Page", items[0].title)
+        assertEquals("Visual Enhancements", items[1].title)
     }
 
     @Test

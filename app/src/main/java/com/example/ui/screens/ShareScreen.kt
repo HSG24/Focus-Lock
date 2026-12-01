@@ -592,7 +592,9 @@ fun ShareScreen(
                                                 sessions = latestSessions,
                                                 startDateMs = rangeStartDateMs,
                                                 endDateMs = rangeEndDateMs,
-                                                xpState = FocusXpRepository.getCurrent(context)
+                                                xpState = FocusXpRepository.getCurrent(context),
+                                                appTheme = settingsState.appTheme,
+                                                dailyGoalMinutes = settingsState.dailyGoalMinutes
                                             )
                                         }
                                         isCreatingLink = false
