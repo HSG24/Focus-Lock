@@ -96,7 +96,7 @@ class AppLauncherActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (hasPaused && System.currentTimeMillis() - launchStartedAtMs > 500L) {
+        if (hasPaused && System.currentTimeMillis() - launchStartedAtMs > 250L) {
             sendLockAction("MAXIMIZE")
             finish()
             @Suppress("DEPRECATION")

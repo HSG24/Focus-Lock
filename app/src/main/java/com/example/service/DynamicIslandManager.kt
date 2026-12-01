@@ -4,14 +4,17 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.media.AudioManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.runtime.Immutable
 import com.example.LockService
+import com.example.data.DynamicIslandCoexistenceMode
 import com.example.data.FocusSchedule
 import com.example.data.FocusScheduleRepository
 import com.example.data.FocusSettingsRepository
+import com.example.data.FocusSettingsState
 import com.example.data.FocusXpRepository
 import com.example.data.FocusXpState
 import com.example.data.NotificationBlockerRepository
@@ -64,6 +67,7 @@ data class DynamicIslandEssentialApp(
 
 enum class ActiveIslandKind {
     NONE,
+    ALIGNMENT_GUIDE,
     SETTINGS_PREVIEW,
     ESSENTIAL_APP,
     SCHEDULE_WARNING,
@@ -79,11 +83,14 @@ data class DynamicIslandUiState(
     val pendingCelebrationsCount: Int = 0,
     val notificationSummaryPending: Boolean = false,
     val settingsPreviewActive: Boolean = false,
+    val alignmentGuideActive: Boolean = false,
+    val alignmentGuideToken: Long = 0L,
     val isExpanded: Boolean = false
 ) {
     val activeKind: ActiveIslandKind
         get() = when {
             essentialApp != null -> ActiveIslandKind.ESSENTIAL_APP
+            alignmentGuideActive -> ActiveIslandKind.ALIGNMENT_GUIDE
             settingsPreviewActive -> ActiveIslandKind.SETTINGS_PREVIEW
             notificationSummaryPending && isExpanded -> ActiveIslandKind.NOTIFICATION_SUMMARY
             activeCelebration != null -> ActiveIslandKind.CELEBRATION
@@ -98,6 +105,7 @@ data class DynamicIslandUiState(
     val canExpandOnTap: Boolean
         get() = when (activeKind) {
             ActiveIslandKind.NONE,
+            ActiveIslandKind.ALIGNMENT_GUIDE,
             ActiveIslandKind.ESSENTIAL_APP -> false
             ActiveIslandKind.SETTINGS_PREVIEW,
             ActiveIslandKind.SCHEDULE_WARNING,
@@ -126,6 +134,11 @@ object DynamicIslandManager {
 
     private val pendingCelebrations = ArrayDeque<DynamicIslandCelebration>()
     private var initializedFromPrefs = false
+    private var alignmentGuideSeq = 0L
+    private var lastTapHandledAtMs = 0L
+
+    @Volatile
+    internal var serviceStartPending: Boolean = false
 
     @Synchronized
     fun ensureInitialized(context: Context) {
@@ -137,10 +150,11 @@ object DynamicIslandManager {
         pendingCelebrations.addAll(restoredQueue)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
         val hasSummaryItems = NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()
-        val notifPending = settings.dynamicIslandNotificationSummaryEnabled &&
+        val notifPending = settings.dynamicIslandEnabled &&
+            settings.dynamicIslandNotificationSummaryEnabled &&
             prefs.getBoolean(KEY_NOTIF_SUMMARY_PENDING, false) &&
             hasSummaryItems
-        if (!notifPending && prefs.getBoolean(KEY_NOTIF_SUMMARY_PENDING, false)) {
+        if (!hasSummaryItems && prefs.getBoolean(KEY_NOTIF_SUMMARY_PENDING, false)) {
             prefs.edit().putBoolean(KEY_NOTIF_SUMMARY_PENDING, false).apply()
         }
         initializedFromPrefs = true
@@ -148,6 +162,48 @@ object DynamicIslandManager {
             notificationSummaryPending = notifPending,
             pendingCelebrationsCount = pendingCelebrations.size
         )
+    }
+
+    @Synchronized
+    fun onMasterEnabledChanged(context: Context, enabled: Boolean) {
+        val appCtx = context.applicationContext
+        ensureInitialized(appCtx)
+        if (!enabled) {
+            val hadUnreadSummary = _uiState.value.notificationSummaryPending ||
+                prefs(appCtx).getBoolean(KEY_NOTIF_SUMMARY_PENDING, false)
+            prefs(appCtx).edit().putBoolean(KEY_NOTIF_SUMMARY_PENDING, false).apply()
+            _uiState.value = DynamicIslandUiState(
+                pendingCelebrationsCount = pendingCelebrations.size
+            )
+            if (hadUnreadSummary && NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()) {
+                NotificationBlockerRepository.openLastSummarySheet(appCtx)
+            }
+            syncServiceLocked(appCtx)
+        } else {
+            refreshActiveScheduleWarning(appCtx)
+            onDeviceOrLockUnlocked(appCtx)
+        }
+    }
+
+    fun isExternalIslandActive(context: Context): Boolean {
+        val appCtx = context.applicationContext
+        val audioActive = runCatching {
+            val am = appCtx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            am != null && (
+                am.isMusicActive ||
+                    am.mode == AudioManager.MODE_IN_CALL ||
+                    am.mode == AudioManager.MODE_IN_COMMUNICATION
+                )
+        }.getOrDefault(false)
+        return audioActive || FocusNotificationBlockerService.hasActiveExternalLiveActivity
+    }
+
+    fun shouldStackBelowCutout(context: Context, settings: FocusSettingsState): Boolean {
+        return when (settings.dynamicIslandCoexistenceMode) {
+            DynamicIslandCoexistenceMode.CUTOUT -> false
+            DynamicIslandCoexistenceMode.ALWAYS_BELOW -> true
+            DynamicIslandCoexistenceMode.AUTO_STACK -> isExternalIslandActive(context)
+        }
     }
 
     @Synchronized
@@ -163,7 +219,7 @@ object DynamicIslandManager {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
-        if (!settings.dynamicIslandEssentialAppEnabled) {
+        if (!settings.dynamicIslandEnabled || !settings.dynamicIslandEssentialAppEnabled) {
             hideEssentialAppMode(appCtx)
             return
         }
@@ -201,7 +257,10 @@ object DynamicIslandManager {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
-        if (!settings.dynamicIslandScheduleWarningEnabled || schedule.warningMinutesBefore <= 0) {
+        if (!settings.dynamicIslandEnabled ||
+            !settings.dynamicIslandScheduleWarningEnabled ||
+            schedule.warningMinutesBefore <= 0
+        ) {
             return
         }
         val nowMs = System.currentTimeMillis()
@@ -213,20 +272,19 @@ object DynamicIslandManager {
         val dismissedKey = prefs(appCtx).getString(KEY_DISMISSED_WARNING_KEY, null)
         if (dismissedKey == occurrenceKey) return
 
+        val nextWarning = DynamicIslandScheduleWarning(
+            scheduleId = schedule.id,
+            scheduleName = schedule.name,
+            startTimeMs = startTimeMs,
+            endTimeMs = endTimeMs,
+            warningMinutesBefore = schedule.warningMinutesBefore
+        )
         val currentWarning = _uiState.value.scheduleWarning
-        if (currentWarning?.occurrenceKey == occurrenceKey) {
+        if (currentWarning == nextWarning && DynamicIslandService.isRunning) {
             return
         }
 
-        _uiState.value = _uiState.value.copy(
-            scheduleWarning = DynamicIslandScheduleWarning(
-                scheduleId = schedule.id,
-                scheduleName = schedule.name,
-                startTimeMs = startTimeMs,
-                endTimeMs = endTimeMs,
-                warningMinutesBefore = schedule.warningMinutesBefore
-            )
-        )
+        _uiState.value = _uiState.value.copy(scheduleWarning = nextWarning)
         syncServiceLocked(appCtx)
     }
 
@@ -236,7 +294,10 @@ object DynamicIslandManager {
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
         val existing = _uiState.value.scheduleWarning
-        if (!settings.dynamicIslandScheduleWarningEnabled || LockService.isRunning) {
+        if (!settings.dynamicIslandEnabled ||
+            !settings.dynamicIslandScheduleWarningEnabled ||
+            LockService.isRunning
+        ) {
             if (existing != null) {
                 _uiState.value = _uiState.value.copy(
                     scheduleWarning = null,
@@ -248,8 +309,12 @@ object DynamicIslandManager {
         }
 
         val schedules = FocusScheduleRepository.getCurrent(appCtx).schedules
-        val nextWindow = FocusScheduleRepository.findNextUpcomingWindow(schedules, nowMs)
-        if (nextWindow == null || nextWindow.isCurrentlyActive || nextWindow.schedule.warningMinutesBefore <= 0) {
+        val nextWarnWindow = schedules
+            .mapNotNull { FocusScheduleRepository.computeNextOccurrence(it, nowMs) }
+            .filter { !it.isCurrentlyActive && it.startTimeMs > nowMs && it.schedule.warningMinutesBefore > 0 }
+            .minByOrNull { it.startTimeMs }
+
+        if (nextWarnWindow == null) {
             if (existing != null) {
                 _uiState.value = _uiState.value.copy(
                     scheduleWarning = null,
@@ -260,16 +325,16 @@ object DynamicIslandManager {
             return
         }
 
-        val warningLeadMs = nextWindow.schedule.warningMinutesBefore * 60_000L
-        val warningTriggerMs = nextWindow.startTimeMs - warningLeadMs
-        if (nowMs in warningTriggerMs until nextWindow.startTimeMs) {
+        val warningLeadMs = nextWarnWindow.schedule.warningMinutesBefore * 60_000L
+        val warningTriggerMs = nextWarnWindow.startTimeMs - warningLeadMs
+        if (nowMs in warningTriggerMs until nextWarnWindow.startTimeMs) {
             showScheduleWarning(
                 context = appCtx,
-                schedule = nextWindow.schedule,
-                startTimeMs = nextWindow.startTimeMs,
-                endTimeMs = nextWindow.endTimeMs
+                schedule = nextWarnWindow.schedule,
+                startTimeMs = nextWarnWindow.startTimeMs,
+                endTimeMs = nextWarnWindow.endTimeMs
             )
-        } else if (existing != null && nowMs >= existing.startTimeMs) {
+        } else if (existing != null) {
             _uiState.value = _uiState.value.copy(
                 scheduleWarning = null,
                 isExpanded = if (_uiState.value.activeKind == ActiveIslandKind.SCHEDULE_WARNING) false else _uiState.value.isExpanded
@@ -310,7 +375,7 @@ object DynamicIslandManager {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
-        if (!settings.dynamicIslandCelebrationEnabled) return
+        if (!settings.dynamicIslandEnabled || !settings.dynamicIslandCelebrationEnabled) return
 
         val prefs = prefs(appCtx)
         val todayKey = FocusXpRepository.dateKeyForMs(System.currentTimeMillis())
@@ -390,14 +455,62 @@ object DynamicIslandManager {
         syncServiceLocked(appCtx)
     }
 
+    /**
+     * Atomically transitions Dynamic Island state when a Focus Lock session ends so we never
+     * stop-then-restart the service (which previously could race and drop the Notification Summary).
+     */
+    @Synchronized
+    fun onFocusSessionEnded(
+        context: Context,
+        showNotificationSummaryIfAvailable: Boolean
+    ) {
+        val appCtx = context.applicationContext
+        ensureInitialized(appCtx)
+        val settings = FocusSettingsRepository.getCurrent(appCtx)
+
+        val shouldShowSummary = showNotificationSummaryIfAvailable &&
+            settings.dynamicIslandEnabled &&
+            settings.dynamicIslandNotificationSummaryEnabled &&
+            NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()
+
+        val nextNotifPending = if (shouldShowSummary) {
+            prefs(appCtx).edit().putBoolean(KEY_NOTIF_SUMMARY_PENDING, true).apply()
+            true
+        } else {
+            _uiState.value.notificationSummaryPending
+        }
+
+        _uiState.value = _uiState.value.copy(
+            essentialApp = null,
+            notificationSummaryPending = nextNotifPending,
+            isExpanded = false
+        )
+
+        if (settings.dynamicIslandEnabled && settings.dynamicIslandCelebrationEnabled) {
+            promoteNextCelebrationIfUnlockedLocked(appCtx)
+        }
+        syncServiceLocked(appCtx)
+    }
+
     @Synchronized
     fun onDeviceOrLockUnlocked(context: Context) {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
+        if (!settings.dynamicIslandEnabled) {
+            syncServiceLocked(appCtx)
+            return
+        }
         if (!settings.dynamicIslandCelebrationEnabled && pendingCelebrations.isNotEmpty()) {
             pendingCelebrations.clear()
             persistCelebrationQueueLocked(appCtx)
+        }
+        // Restore persistent Notification Summary if unread and not dismissed via OK yet
+        val persistedNotifPending = settings.dynamicIslandNotificationSummaryEnabled &&
+            prefs(appCtx).getBoolean(KEY_NOTIF_SUMMARY_PENDING, false) &&
+            NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()
+        if (persistedNotifPending && !_uiState.value.notificationSummaryPending) {
+            _uiState.value = _uiState.value.copy(notificationSummaryPending = true)
         }
         promoteNextCelebrationIfUnlockedLocked(appCtx)
         syncServiceLocked(appCtx)
@@ -421,7 +534,7 @@ object DynamicIslandManager {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
-        if (!settings.dynamicIslandNotificationSummaryEnabled) return
+        if (!settings.dynamicIslandEnabled || !settings.dynamicIslandNotificationSummaryEnabled) return
         val hasItems = NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()
         if (!hasItems) return
 
@@ -461,10 +574,33 @@ object DynamicIslandManager {
     }
 
     @Synchronized
+    fun showAlignmentGuide(context: Context) {
+        val appCtx = context.applicationContext
+        ensureInitialized(appCtx)
+        alignmentGuideSeq += 1L
+        _uiState.value = _uiState.value.copy(
+            alignmentGuideActive = true,
+            alignmentGuideToken = alignmentGuideSeq,
+            isExpanded = false
+        )
+        syncServiceLocked(appCtx)
+    }
+
+    @Synchronized
+    fun hideAlignmentGuide(context: Context) {
+        val appCtx = context.applicationContext
+        ensureInitialized(appCtx)
+        if (!_uiState.value.alignmentGuideActive) return
+        _uiState.value = _uiState.value.copy(alignmentGuideActive = false)
+        syncServiceLocked(appCtx)
+    }
+
+    @Synchronized
     fun showSettingsPreview(context: Context) {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         _uiState.value = _uiState.value.copy(
+            alignmentGuideActive = false,
             settingsPreviewActive = true,
             isExpanded = false
         )
@@ -475,17 +611,23 @@ object DynamicIslandManager {
     fun hideSettingsPreview(context: Context) {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
-        if (!_uiState.value.settingsPreviewActive) return
-        val wasPreview = _uiState.value.activeKind == ActiveIslandKind.SETTINGS_PREVIEW
-        _uiState.value = _uiState.value.copy(
+        val current = _uiState.value
+        if (!current.settingsPreviewActive && !current.alignmentGuideActive) return
+        val wasPreview = current.activeKind == ActiveIslandKind.SETTINGS_PREVIEW
+        _uiState.value = current.copy(
+            alignmentGuideActive = false,
             settingsPreviewActive = false,
-            isExpanded = if (wasPreview) false else _uiState.value.isExpanded
+            isExpanded = if (wasPreview) false else current.isExpanded
         )
         syncServiceLocked(appCtx)
     }
 
     @Synchronized
     fun toggleExpandedOnIslandClick(context: Context) {
+        val now = System.currentTimeMillis()
+        if (now - lastTapHandledAtMs < 240L) return
+        lastTapHandledAtMs = now
+
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val current = _uiState.value
@@ -500,6 +642,7 @@ object DynamicIslandManager {
                 _uiState.value = current.copy(isExpanded = !current.isExpanded)
                 syncServiceLocked(appCtx)
             }
+            ActiveIslandKind.ALIGNMENT_GUIDE,
             ActiveIslandKind.NONE -> Unit
         }
     }
@@ -520,6 +663,7 @@ object DynamicIslandManager {
                 _uiState.value = current.copy(isExpanded = false)
                 syncServiceLocked(appCtx)
             }
+            ActiveIslandKind.ALIGNMENT_GUIDE,
             ActiveIslandKind.ESSENTIAL_APP,
             ActiveIslandKind.NONE -> {
                 _uiState.value = current.copy(isExpanded = false)
@@ -579,29 +723,40 @@ object DynamicIslandManager {
         val canDraw = runCatching { Settings.canDrawOverlays(appCtx) }.getOrDefault(false)
 
         if (!canDraw || !shouldKeepServiceAlive) {
-            if (DynamicIslandService.isRunning) {
+            // Only stop immediately once startForeground() has completed; otherwise the pending
+            // onStartCommand() will call startForeground() first and immediately shut down cleanly.
+            if (DynamicIslandService.isRunning && DynamicIslandService.isForegroundStarted && !serviceStartPending) {
                 runCatching {
-                    appCtx.startService(
-                        Intent(appCtx, DynamicIslandService::class.java).apply {
-                            action = DynamicIslandService.ACTION_STOP
-                        }
-                    )
+                    appCtx.stopService(Intent(appCtx, DynamicIslandService::class.java))
                 }
             }
+            return
+        }
+
+        // If the foreground service is already running and observing uiState, it reacts immediately.
+        if (DynamicIslandService.isRunning && DynamicIslandService.isForegroundStarted) {
             return
         }
 
         val intent = Intent(appCtx, DynamicIslandService::class.java).apply {
             action = DynamicIslandService.ACTION_SYNC
         }
-        runCatching {
-            if (DynamicIslandService.isRunning) {
-                appCtx.startService(intent)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        serviceStartPending = true
+        val started = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 appCtx.startForegroundService(intent)
             } else {
                 appCtx.startService(intent)
             }
+            true
+        }.getOrElse {
+            runCatching {
+                appCtx.startService(intent)
+                true
+            }.getOrDefault(false)
+        }
+        if (!started) {
+            serviceStartPending = false
         }
     }
 

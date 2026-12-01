@@ -62,6 +62,38 @@ enum class DynamicIslandTheme(
     }
 }
 
+enum class DynamicIslandCoexistenceMode(
+    val id: String,
+    val shortLabel: String,
+    val description: String
+) {
+    AUTO_STACK(
+        id = "auto_stack",
+        shortLabel = "Auto",
+        description = "Drops cleanly below when music or another Dynamic Island is active."
+    ),
+    ALWAYS_BELOW(
+        id = "always_below",
+        shortLabel = "Below",
+        description = "Always floats neatly underneath the camera cutout so other island apps never overlap."
+    ),
+    CUTOUT(
+        id = "cutout",
+        shortLabel = "Cutout",
+        description = "Always stays right at the camera punch hole."
+    );
+
+    companion object {
+        fun fromName(raw: String?): DynamicIslandCoexistenceMode {
+            if (raw.isNullOrBlank()) return AUTO_STACK
+            return entries.firstOrNull {
+                it.name.equals(raw.trim(), ignoreCase = true) ||
+                    it.id.equals(raw.trim(), ignoreCase = true)
+            } ?: AUTO_STACK
+        }
+    }
+}
+
 @Immutable
 data class AllowedApp(
     val id: String,
@@ -97,12 +129,15 @@ data class FocusSettingsState(
     val widgetShowRankXpTag: Boolean = true,
     val activeLiveShareId: String? = null,
     val activeLiveShareStartDateMs: Long = 0L,
+    val dynamicIslandEnabled: Boolean = true,
     val dynamicIslandTheme: DynamicIslandTheme = DynamicIslandTheme.DOT,
+    val dynamicIslandCoexistenceMode: DynamicIslandCoexistenceMode = DynamicIslandCoexistenceMode.AUTO_STACK,
     val dynamicIslandOffsetXFraction: Float = 0f,
     val dynamicIslandTopOffsetDp: Int = 6,
-    val dynamicIslandScale: Float = 1.0f,
+    val dynamicIslandScale: Float = FocusSettingsRepository.DEFAULT_DI_SCALE,
     val dynamicIslandEssentialAppEnabled: Boolean = true,
     val dynamicIslandScheduleWarningEnabled: Boolean = true,
+    val dynamicIslandScheduleWarningMinutes: Int = FocusSettingsRepository.DEFAULT_DI_SCHEDULE_WARNING_MIN,
     val dynamicIslandCelebrationEnabled: Boolean = true,
     val dynamicIslandCelebrationDurationSec: Int = 5,
     val dynamicIslandNotificationSummaryEnabled: Boolean = true
@@ -129,12 +164,15 @@ object FocusSettingsRepository {
     private const val KEY_WIDGET_RANK_XP = "widget_show_rank_xp"
     private const val KEY_ACTIVE_LIVE_SHARE_ID = "active_live_share_id"
     private const val KEY_ACTIVE_LIVE_SHARE_START_MS = "active_live_share_start_ms"
+    private const val KEY_DI_MASTER_ENABLED = "dynamic_island_master_enabled"
     private const val KEY_DI_THEME = "dynamic_island_theme"
+    private const val KEY_DI_COEXISTENCE_MODE = "dynamic_island_coexistence_mode"
     private const val KEY_DI_OFFSET_X_FRAC = "dynamic_island_offset_x_frac"
     private const val KEY_DI_TOP_OFFSET_DP = "dynamic_island_top_offset_dp"
     private const val KEY_DI_SCALE = "dynamic_island_scale"
     private const val KEY_DI_ESSENTIAL_ENABLED = "dynamic_island_essential_enabled"
     private const val KEY_DI_SCHEDULE_WARNING_ENABLED = "dynamic_island_schedule_warning_enabled"
+    private const val KEY_DI_SCHEDULE_WARNING_MIN = "dynamic_island_schedule_warning_min"
     private const val KEY_DI_CELEBRATION_ENABLED = "dynamic_island_celebration_enabled"
     private const val KEY_DI_CELEBRATION_DURATION_SEC = "dynamic_island_celebration_duration_sec"
     private const val KEY_DI_NOTIF_SUMMARY_ENABLED = "dynamic_island_notif_summary_enabled"
@@ -142,10 +180,15 @@ object FocusSettingsRepository {
     const val MIN_PILL_BUTTON_SIZE_DP = 28
     const val MAX_PILL_BUTTON_SIZE_DP = 52
     const val DEFAULT_PILL_BUTTON_SIZE_DP = 40
-    const val MIN_DI_SCALE = 0.75f
-    const val MAX_DI_SCALE = 1.35f
+    const val MIN_DI_SCALE = 0.50f
+    const val MAX_DI_SCALE = 1.00f
+    const val DEFAULT_DI_SCALE = 0.75f
     const val MIN_DI_TOP_OFFSET_DP = 0
-    const val MAX_DI_TOP_OFFSET_DP = 32
+    const val MAX_DI_TOP_OFFSET_DP = 40
+    const val DEFAULT_DI_TOP_OFFSET_DP = 6
+    const val MIN_DI_SCHEDULE_WARNING_MIN = 1
+    const val MAX_DI_SCHEDULE_WARNING_MIN = 30
+    const val DEFAULT_DI_SCHEDULE_WARNING_MIN = 5
     const val MIN_DI_CELEBRATION_SEC = 3
     const val MAX_DI_CELEBRATION_SEC = 15
 
@@ -262,15 +305,21 @@ object FocusSettingsRepository {
             widgetShowRankXpTag = prefs.getBoolean(KEY_WIDGET_RANK_XP, true),
             activeLiveShareId = prefs.getString(KEY_ACTIVE_LIVE_SHARE_ID, null)?.takeIf { it.isNotBlank() },
             activeLiveShareStartDateMs = prefs.getLong(KEY_ACTIVE_LIVE_SHARE_START_MS, 0L),
+            dynamicIslandEnabled = prefs.getBoolean(KEY_DI_MASTER_ENABLED, true),
             dynamicIslandTheme = DynamicIslandTheme.fromName(
                 prefs.getString(KEY_DI_THEME, DynamicIslandTheme.DOT.name)
             ),
+            dynamicIslandCoexistenceMode = DynamicIslandCoexistenceMode.fromName(
+                prefs.getString(KEY_DI_COEXISTENCE_MODE, DynamicIslandCoexistenceMode.AUTO_STACK.name)
+            ),
             dynamicIslandOffsetXFraction = prefs.getFloat(KEY_DI_OFFSET_X_FRAC, 0f).coerceIn(-1f, 1f),
-            dynamicIslandTopOffsetDp = prefs.getInt(KEY_DI_TOP_OFFSET_DP, 6)
+            dynamicIslandTopOffsetDp = prefs.getInt(KEY_DI_TOP_OFFSET_DP, DEFAULT_DI_TOP_OFFSET_DP)
                 .coerceIn(MIN_DI_TOP_OFFSET_DP, MAX_DI_TOP_OFFSET_DP),
-            dynamicIslandScale = prefs.getFloat(KEY_DI_SCALE, 1.0f).coerceIn(MIN_DI_SCALE, MAX_DI_SCALE),
+            dynamicIslandScale = prefs.getFloat(KEY_DI_SCALE, DEFAULT_DI_SCALE).coerceIn(MIN_DI_SCALE, MAX_DI_SCALE),
             dynamicIslandEssentialAppEnabled = prefs.getBoolean(KEY_DI_ESSENTIAL_ENABLED, true),
             dynamicIslandScheduleWarningEnabled = prefs.getBoolean(KEY_DI_SCHEDULE_WARNING_ENABLED, true),
+            dynamicIslandScheduleWarningMinutes = prefs.getInt(KEY_DI_SCHEDULE_WARNING_MIN, DEFAULT_DI_SCHEDULE_WARNING_MIN)
+                .coerceIn(MIN_DI_SCHEDULE_WARNING_MIN, MAX_DI_SCHEDULE_WARNING_MIN),
             dynamicIslandCelebrationEnabled = prefs.getBoolean(KEY_DI_CELEBRATION_ENABLED, true),
             dynamicIslandCelebrationDurationSec = prefs.getInt(KEY_DI_CELEBRATION_DURATION_SEC, 5)
                 .coerceIn(MIN_DI_CELEBRATION_SEC, MAX_DI_CELEBRATION_SEC),
@@ -366,8 +415,18 @@ object FocusSettingsRepository {
         setActiveLiveShare(context, null, 0L)
     }
 
+    fun setDynamicIslandEnabled(context: Context, enabled: Boolean) {
+        update(context) { putBoolean(KEY_DI_MASTER_ENABLED, enabled) }
+        runCatching { com.example.service.DynamicIslandManager.onMasterEnabledChanged(context, enabled) }
+        runCatching { com.example.service.ScheduleAlarmScheduler.syncAllAlarms(context) }
+    }
+
     fun setDynamicIslandTheme(context: Context, theme: DynamicIslandTheme) {
         update(context) { putString(KEY_DI_THEME, theme.name) }
+    }
+
+    fun setDynamicIslandCoexistenceMode(context: Context, mode: DynamicIslandCoexistenceMode) {
+        update(context) { putString(KEY_DI_COEXISTENCE_MODE, mode.name) }
     }
 
     fun setDynamicIslandOffsetXFraction(context: Context, fraction: Float) {
@@ -390,7 +449,23 @@ object FocusSettingsRepository {
 
     fun setDynamicIslandScheduleWarningEnabled(context: Context, enabled: Boolean) {
         update(context) { putBoolean(KEY_DI_SCHEDULE_WARNING_ENABLED, enabled) }
-        com.example.service.ScheduleAlarmScheduler.syncAllAlarms(context)
+        runCatching { com.example.service.ScheduleAlarmScheduler.syncAllAlarms(context) }
+        runCatching { com.example.service.DynamicIslandManager.refreshActiveScheduleWarning(context) }
+    }
+
+    fun setDynamicIslandScheduleWarningMinutes(
+        context: Context,
+        minutes: Int,
+        applyToExistingSchedules: Boolean = true
+    ) {
+        val clamped = minutes.coerceIn(MIN_DI_SCHEDULE_WARNING_MIN, MAX_DI_SCHEDULE_WARNING_MIN)
+        update(context) { putInt(KEY_DI_SCHEDULE_WARNING_MIN, clamped) }
+        if (applyToExistingSchedules) {
+            FocusScheduleRepository.applyWarningMinutesToActiveSchedules(context, clamped)
+        } else {
+            runCatching { com.example.service.ScheduleAlarmScheduler.syncAllAlarms(context) }
+            runCatching { com.example.service.DynamicIslandManager.refreshActiveScheduleWarning(context) }
+        }
     }
 
     fun setDynamicIslandCelebrationEnabled(context: Context, enabled: Boolean) {

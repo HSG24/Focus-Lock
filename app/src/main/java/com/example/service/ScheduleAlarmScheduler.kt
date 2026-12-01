@@ -85,22 +85,26 @@ object ScheduleAlarmScheduler {
         scheduleReliableAlarm(appCtx, am, nextFuture.startTimeMs, startIntent, REQ_NEXT_START)
 
         val settings = FocusSettingsRepository.getCurrent(appCtx)
-        if (settings.dynamicIslandScheduleWarningEnabled && nextFuture.schedule.warningMinutesBefore > 0) {
-            val warningTriggerMs = nextFuture.startTimeMs - nextFuture.schedule.warningMinutesBefore * 60_000L
-            if (warningTriggerMs <= nowMs && nowMs < nextFuture.startTimeMs) {
+        val nextWarnFuture = occurrences
+            .filter { !it.isCurrentlyActive && it.startTimeMs > nowMs && it.schedule.warningMinutesBefore > 0 }
+            .minByOrNull { it.startTimeMs }
+        if (settings.dynamicIslandScheduleWarningEnabled && nextWarnFuture != null) {
+            val warningTriggerMs = nextWarnFuture.startTimeMs - nextWarnFuture.schedule.warningMinutesBefore * 60_000L
+            if (warningTriggerMs <= nowMs && nowMs < nextWarnFuture.startTimeMs) {
                 DynamicIslandManager.showScheduleWarning(
                     context = appCtx,
-                    schedule = nextFuture.schedule,
-                    startTimeMs = nextFuture.startTimeMs,
-                    endTimeMs = nextFuture.endTimeMs
+                    schedule = nextWarnFuture.schedule,
+                    startTimeMs = nextWarnFuture.startTimeMs,
+                    endTimeMs = nextWarnFuture.endTimeMs
                 )
             } else if (warningTriggerMs > nowMs) {
+                DynamicIslandManager.refreshActiveScheduleWarning(appCtx, nowMs)
                 val warningIntent = Intent(appCtx, ScheduleAlarmReceiver::class.java).apply {
                     action = ACTION_SCHEDULE_WARNING
-                    putExtra(EXTRA_SCHEDULE_ID, nextFuture.schedule.id)
-                    putExtra(EXTRA_SCHEDULE_NAME, nextFuture.schedule.name)
-                    putExtra(EXTRA_START_TIME_MS, nextFuture.startTimeMs)
-                    putExtra(EXTRA_END_TIME_MS, nextFuture.endTimeMs)
+                    putExtra(EXTRA_SCHEDULE_ID, nextWarnFuture.schedule.id)
+                    putExtra(EXTRA_SCHEDULE_NAME, nextWarnFuture.schedule.name)
+                    putExtra(EXTRA_START_TIME_MS, nextWarnFuture.startTimeMs)
+                    putExtra(EXTRA_END_TIME_MS, nextWarnFuture.endTimeMs)
                 }
                 scheduleReliableAlarm(appCtx, am, warningTriggerMs, warningIntent, REQ_NEXT_WARNING)
             }

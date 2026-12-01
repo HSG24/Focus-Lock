@@ -15,21 +15,76 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
     @Volatile
     private var lastBlockedTimestampMs: Long = 0L
 
+    @Volatile
+    private var lastHomeSnapBackTimestampMs: Long = 0L
+
+    @Volatile
+    private var cachedHomePackages: Set<String> = emptySet()
+
+    @Volatile
+    private var cachedHomePackagesAtMs: Long = 0L
+
+    private fun getCachedHomePackages(): Set<String> {
+        val now = System.currentTimeMillis()
+        if (cachedHomePackages.isNotEmpty() && now - cachedHomePackagesAtMs < 60_000L) {
+            return cachedHomePackages
+        }
+        val resolved = runCatching {
+            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_HOME)
+            }
+            packageManager.queryIntentActivities(homeIntent, 0)
+                .mapNotNull { it.activityInfo?.packageName }
+                .toSet()
+        }.getOrDefault(emptySet())
+        cachedHomePackages = resolved
+        cachedHomePackagesAtMs = now
+        return resolved
+    }
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
         if (LockService.currentSessionStartTimeMs <= 0L) return
 
+        val eventType = event.eventType
+        val pkg = event.packageName?.toString().orEmpty()
+
+        // Essential app escape protection: if Focus Lock is minimized for an essential app
+        // and the user presses Home / switches to the launcher, snap right back to Focus Lock.
+        if (eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            LockService.isRunning &&
+            LockService.isMinimizedNow &&
+            pkg.isNotBlank() &&
+            pkg != packageName
+        ) {
+            val homePackages = getCachedHomePackages()
+            if (pkg in homePackages) {
+                val now = System.currentTimeMillis()
+                val elapsedSinceMinimize = now - LockService.minimizeTimestampMs
+                val readyToSnap = LockService.hasObservedEssentialAppResume || elapsedSinceMinimize >= 1_200L
+                if (readyToSnap && now - lastHomeSnapBackTimestampMs >= 250L) {
+                    lastHomeSnapBackTimestampMs = now
+                    runCatching {
+                        startService(
+                            Intent(this, LockService::class.java).apply {
+                                action = LockService.ACTION_MAXIMIZE
+                            }
+                        )
+                    }
+                    return
+                }
+            }
+        }
+
         val settings = FocusSettingsRepository.getCurrent(this)
         if (!settings.blockPowerMenuDuringLock) return
 
-        val eventType = event.eventType
         if (eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             eventType != AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
         ) {
             return
         }
 
-        val pkg = event.packageName?.toString().orEmpty()
         if (pkg != "com.android.systemui" && pkg != "android") {
             return
         }

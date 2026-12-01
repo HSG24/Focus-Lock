@@ -13,8 +13,19 @@ import com.example.data.NotificationBlockerRepository
 
 class FocusNotificationBlockerService : NotificationListenerService() {
 
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        refreshExternalLiveActivityState()
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        super.onNotificationRemoved(sbn)
+        refreshExternalLiveActivityState()
+    }
+
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val notification = sbn ?: return
+        refreshExternalLiveActivityState()
         if (LockService.currentSessionStartTimeMs <= 0L) return
 
         val settings = FocusSettingsRepository.getCurrent(this)
@@ -64,7 +75,37 @@ class FocusNotificationBlockerService : NotificationListenerService() {
         }.getOrNull().orEmpty().ifBlank { pkg }
     }
 
+    private fun refreshExternalLiveActivityState() {
+        val active = runCatching { activeNotifications }.getOrNull() ?: return
+        val hasExternal = active.any { sbn ->
+            val pkg = sbn.packageName.orEmpty()
+            if (pkg.isBlank() || pkg == packageName) return@any false
+            val notif = sbn.notification ?: return@any false
+            val isOngoing = (notif.flags and Notification.FLAG_ONGOING_EVENT) != 0
+            val cat = notif.category
+            val hasMediaSession = notif.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true
+            val isMediaOrLiveCategory = cat == Notification.CATEGORY_TRANSPORT ||
+                cat == Notification.CATEGORY_CALL ||
+                cat == Notification.CATEGORY_NAVIGATION ||
+                cat == Notification.CATEGORY_STOPWATCH ||
+                cat == Notification.CATEGORY_PROGRESS
+            val usesChronometer = notif.extras?.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false) == true
+            val isKnownIslandApp = pkg.contains("dynamicspot", ignoreCase = true) ||
+                pkg.contains("dynamicisland", ignoreCase = true) ||
+                pkg.contains("dynamicbar", ignoreCase = true)
+            hasMediaSession || (isOngoing && (isMediaOrLiveCategory || usesChronometer)) || (isOngoing && isKnownIslandApp)
+        }
+        hasActiveExternalLiveActivity = hasExternal
+        lastLiveActivityCheckMs = System.currentTimeMillis()
+    }
+
     companion object {
+        @Volatile
+        var hasActiveExternalLiveActivity: Boolean = false
+
+        @Volatile
+        var lastLiveActivityCheckMs: Long = 0L
+
         private val EXEMPT_CALL_PACKAGES = setOf(
             "com.android.dialer",
             "com.google.android.dialer",

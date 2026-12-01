@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.BackupValidationResult
+import com.example.data.DynamicIslandCoexistenceMode
 import com.example.data.DynamicIslandTheme
 import com.example.data.FocusBackupManager
 import com.example.data.FocusOnboardingRepository
@@ -15,6 +16,9 @@ import com.example.data.FocusXpRepository
 import com.example.data.LockAppLayout
 import com.example.data.QuizDifficulty
 import com.example.data.ScheduleRepeatMode
+import com.example.service.ActiveIslandKind
+import com.example.service.DynamicIslandManager
+import com.example.ui.components.DynamicIslandDimensions
 import com.example.ui.components.LockAppsTrayMetrics
 import com.example.ui.theme.AppVisualTheme
 import org.junit.Assert.assertEquals
@@ -160,13 +164,21 @@ class FocusFinalReleaseTest {
     fun dynamicIslandSettings_persistAndClampCleanly() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val initial = FocusSettingsRepository.getCurrent(context)
+        assertTrue(initial.dynamicIslandEnabled)
         assertEquals(DynamicIslandTheme.DOT, initial.dynamicIslandTheme)
+        assertEquals(DynamicIslandCoexistenceMode.AUTO_STACK, initial.dynamicIslandCoexistenceMode)
+        assertEquals(FocusSettingsRepository.DEFAULT_DI_SCALE, initial.dynamicIslandScale, 0.001f)
         assertTrue(initial.dynamicIslandEssentialAppEnabled)
         assertTrue(initial.dynamicIslandScheduleWarningEnabled)
         assertTrue(initial.dynamicIslandCelebrationEnabled)
         assertTrue(initial.dynamicIslandNotificationSummaryEnabled)
 
+        FocusSettingsRepository.setDynamicIslandEnabled(context, false)
+        assertFalse(FocusSettingsRepository.getCurrent(context).dynamicIslandEnabled)
+        FocusSettingsRepository.setDynamicIslandEnabled(context, true)
+
         FocusSettingsRepository.setDynamicIslandTheme(context, DynamicIslandTheme.MATERIAL_YOU)
+        FocusSettingsRepository.setDynamicIslandCoexistenceMode(context, DynamicIslandCoexistenceMode.ALWAYS_BELOW)
         FocusSettingsRepository.setDynamicIslandOffsetXFraction(context, 1.8f)
         FocusSettingsRepository.setDynamicIslandTopOffsetDp(context, 99)
         FocusSettingsRepository.setDynamicIslandScale(context, 2.5f)
@@ -176,12 +188,68 @@ class FocusFinalReleaseTest {
 
         val updated = FocusSettingsRepository.getCurrent(context)
         assertEquals(DynamicIslandTheme.MATERIAL_YOU, updated.dynamicIslandTheme)
+        assertEquals(DynamicIslandCoexistenceMode.ALWAYS_BELOW, updated.dynamicIslandCoexistenceMode)
         assertEquals(1.0f, updated.dynamicIslandOffsetXFraction, 0.001f)
         assertEquals(FocusSettingsRepository.MAX_DI_TOP_OFFSET_DP, updated.dynamicIslandTopOffsetDp)
         assertEquals(FocusSettingsRepository.MAX_DI_SCALE, updated.dynamicIslandScale, 0.001f)
+        assertEquals(1.0f, updated.dynamicIslandScale, 0.001f)
         assertEquals(FocusSettingsRepository.MAX_DI_CELEBRATION_SEC, updated.dynamicIslandCelebrationDurationSec)
         assertFalse(updated.dynamicIslandEssentialAppEnabled)
         assertFalse(updated.dynamicIslandNotificationSummaryEnabled)
+
+        FocusSettingsRepository.setDynamicIslandScale(context, 0.1f)
+        assertEquals(0.50f, FocusSettingsRepository.getCurrent(context).dynamicIslandScale, 0.001f)
+
+        // Compact dimensions: 50% -> 116dp × 24dp, 100% -> 188dp × 32dp
+        assertEquals(116f, DynamicIslandDimensions.pillWidthDp(0.50f, 412f), 0.01f)
+        assertEquals(24f, DynamicIslandDimensions.pillHeightDp(0.50f), 0.01f)
+        assertEquals(188f, DynamicIslandDimensions.pillWidthDp(1.00f, 412f), 0.01f)
+        assertEquals(32f, DynamicIslandDimensions.pillHeightDp(1.00f), 0.01f)
+
+        // Schedule countdown warning lead time clamping (1..30 min) and propagation
+        val sched = FocusScheduleRepository.createNewSchedule(
+            name = "Evening Study",
+            startHour = 20,
+            startMinute = 0,
+            endHour = 21,
+            endMinute = 0,
+            repeatMode = ScheduleRepeatMode.DAILY,
+            customDays = emptySet(),
+            warningMinutesBefore = 10
+        )
+        FocusScheduleRepository.addOrUpdateSchedule(context, sched)
+        FocusSettingsRepository.setDynamicIslandScheduleWarningMinutes(context, 0)
+        assertEquals(
+            FocusSettingsRepository.MIN_DI_SCHEDULE_WARNING_MIN,
+            FocusSettingsRepository.getCurrent(context).dynamicIslandScheduleWarningMinutes
+        )
+        FocusSettingsRepository.setDynamicIslandScheduleWarningMinutes(context, 2)
+        assertEquals(2, FocusSettingsRepository.getCurrent(context).dynamicIslandScheduleWarningMinutes)
+        assertEquals(
+            2,
+            FocusScheduleRepository.getCurrent(context).schedules.first { it.id == sched.id }.warningMinutesBefore
+        )
+    }
+
+    @Test
+    fun dynamicIslandManager_alignmentGuideTakesPriorityAndClearsCleanly() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        FocusSettingsRepository.setDynamicIslandEnabled(context, true)
+        DynamicIslandManager.hideSettingsPreview(context)
+        DynamicIslandManager.showSettingsPreview(context)
+        assertEquals(ActiveIslandKind.SETTINGS_PREVIEW, DynamicIslandManager.uiState.value.activeKind)
+
+        DynamicIslandManager.showAlignmentGuide(context)
+        assertTrue(DynamicIslandManager.uiState.value.alignmentGuideActive)
+        assertEquals(ActiveIslandKind.ALIGNMENT_GUIDE, DynamicIslandManager.uiState.value.activeKind)
+        assertFalse(DynamicIslandManager.uiState.value.canExpandOnTap)
+
+        DynamicIslandManager.hideAlignmentGuide(context)
+        assertFalse(DynamicIslandManager.uiState.value.alignmentGuideActive)
+        assertEquals(ActiveIslandKind.SETTINGS_PREVIEW, DynamicIslandManager.uiState.value.activeKind)
+
+        DynamicIslandManager.hideSettingsPreview(context)
+        assertEquals(ActiveIslandKind.NONE, DynamicIslandManager.uiState.value.activeKind)
     }
 
     @Test

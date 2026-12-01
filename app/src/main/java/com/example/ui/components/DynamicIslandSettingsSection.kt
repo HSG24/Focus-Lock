@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -13,23 +14,27 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CenterFocusWeak
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.ChevronLeft
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Layers
-import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
@@ -37,31 +42,34 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.DynamicIslandCoexistenceMode
 import com.example.data.DynamicIslandTheme
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
-import com.example.data.NotificationBlockerState
 import com.example.service.DynamicIslandManager
-import com.example.service.DynamicIslandUiState
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
 import kotlin.math.abs
@@ -77,480 +85,848 @@ fun DynamicIslandStudioSubPage(
     val palette = LocalFocusTheme.current
     val haptics = rememberFocusHaptics()
     val islandUiState by DynamicIslandManager.uiState.collectAsState()
+    val masterEnabled = settingsState.dynamicIslandEnabled
     val isLivePreviewActive = islandUiState.settingsPreviewActive
+    val isAlignmentGuideActive = islandUiState.alignmentGuideActive
+    var expandedTipKey by remember { mutableStateOf<String?>(null) }
 
-    // Automatically close temporary Settings alignment preview when navigating back
+    val controlsAlpha by animateFloatAsState(
+        targetValue = if (masterEnabled) 1f else 0.38f,
+        label = "di_master_controls_alpha"
+    )
+
+    // Automatically close temporary Settings preview & alignment guide when leaving the page
     DisposableEffect(Unit) {
         onDispose {
             DynamicIslandManager.hideSettingsPreview(context)
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        // 1. Live Alignment & Scale Card
-        ThemedSettingsSectionCard(
-            title = "CAMERA CUTOUT ALIGNMENT",
-            trailingAction = {
-                Text(
-                    text = if (isLivePreviewActive) "LIVE ON SCREEN" else "PREVIEW",
-                    fontFamily = JetBrainsMono,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isLivePreviewActive) palette.primary else palette.textSecondary
-                )
-            }
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                // Interactive Mock Bezel + Real-Time Dynamic Island Thumbnail
-                IslandAlignmentMockPreview(
-                    settingsState = settingsState
-                )
+    fun toggleTip(key: String) {
+        haptics.tick()
+        expandedTipKey = if (expandedTipKey == key) null else key
+    }
 
-                if (!hasOverlayPermission) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = palette.primaryContainer.copy(alpha = 0.7f),
-                        border = BorderStroke(1.dp, palette.primaryBorderTint),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Text(
-                                text = "Grant \"Display over other apps\" so Dynamic Island can float over your status bar and camera punch hole.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontSize = 12.sp,
-                                color = palette.textPrimary
-                            )
-                            SettingsActionButton(
-                                text = "Allow Display Over Apps",
-                                icon = Icons.Outlined.Layers,
-                                style = SettingsButtonStyle.PRIMARY,
-                                onClick = onOpenOverlaySettings,
-                                testTag = "di_grant_overlay_button"
-                            )
-                        }
-                    }
-                } else {
-                    SettingsActionButton(
-                        text = if (isLivePreviewActive) "Hide Live Screen Preview" else "Show Live Preview at Punch Hole",
-                        icon = if (isLivePreviewActive) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
-                        style = if (isLivePreviewActive) SettingsButtonStyle.PRIMARY else SettingsButtonStyle.SECONDARY,
-                        onClick = {
-                            if (isLivePreviewActive) {
-                                DynamicIslandManager.hideSettingsPreview(context)
-                            } else {
-                                DynamicIslandManager.showSettingsPreview(context)
-                            }
-                        },
-                        testTag = "di_live_preview_toggle"
-                    )
-                }
-
-                ThemedDivider(palette = palette)
-
-                // Horizontal X Position Slider
-                var lastXBucket by remember { mutableIntStateOf((settingsState.dynamicIslandOffsetXFraction * 20f).roundToInt()) }
-                val xPercent = (settingsState.dynamicIslandOffsetXFraction * 100f).roundToInt()
-                val xLabel = when {
-                    abs(xPercent) <= 2 -> "Center"
-                    xPercent < 0 -> "Left ${abs(xPercent)}%"
-                    else -> "Right ${xPercent}%"
-                }
-
-                IslandSliderBlock(
-                    label = "HORIZONTAL POSITION",
-                    valueBadge = xLabel,
-                    resetLabel = if (abs(xPercent) > 2) "Center" else null,
-                    onReset = {
-                        haptics.confirm()
-                        FocusSettingsRepository.setDynamicIslandOffsetXFraction(context, 0f)
-                    },
-                    value = settingsState.dynamicIslandOffsetXFraction,
-                    valueRange = -1f..1f,
-                    onValueChange = { raw ->
-                        val snapped = if (abs(raw) < 0.04f) 0f else raw
-                        val bucket = (snapped * 20f).roundToInt()
-                        if (bucket != lastXBucket) {
-                            lastXBucket = bucket
-                            haptics.tick()
-                        }
-                        FocusSettingsRepository.setDynamicIslandOffsetXFraction(context, snapped)
-                    },
-                    leftHint = "Left Edge",
-                    centerHint = "Center",
-                    rightHint = "Right Edge",
-                    testTag = "di_offset_x_slider"
-                )
-
-                ThemedDivider(palette = palette)
-
-                // Vertical Top Y Offset Slider
-                var lastYOffset by remember { mutableIntStateOf(settingsState.dynamicIslandTopOffsetDp) }
-                IslandSliderBlock(
-                    label = "VERTICAL TOP OFFSET",
-                    valueBadge = "${settingsState.dynamicIslandTopOffsetDp}dp",
-                    resetLabel = if (settingsState.dynamicIslandTopOffsetDp != 6) "Default" else null,
-                    onReset = {
-                        haptics.confirm()
-                        FocusSettingsRepository.setDynamicIslandTopOffsetDp(context, 6)
-                    },
-                    value = settingsState.dynamicIslandTopOffsetDp.toFloat(),
-                    valueRange = FocusSettingsRepository.MIN_DI_TOP_OFFSET_DP.toFloat()..
-                        FocusSettingsRepository.MAX_DI_TOP_OFFSET_DP.toFloat(),
-                    onValueChange = { raw ->
-                        val next = raw.roundToInt().coerceIn(
-                            FocusSettingsRepository.MIN_DI_TOP_OFFSET_DP,
-                            FocusSettingsRepository.MAX_DI_TOP_OFFSET_DP
-                        )
-                        if (next != lastYOffset) {
-                            lastYOffset = next
-                            haptics.tick()
-                        }
-                        FocusSettingsRepository.setDynamicIslandTopOffsetDp(context, next)
-                    },
-                    leftHint = "${FocusSettingsRepository.MIN_DI_TOP_OFFSET_DP}dp Top",
-                    centerHint = null,
-                    rightHint = "${FocusSettingsRepository.MAX_DI_TOP_OFFSET_DP}dp Lower",
-                    testTag = "di_top_offset_slider"
-                )
-
-                ThemedDivider(palette = palette)
-
-                // Island Size Scale Slider
-                var lastScalePct by remember { mutableIntStateOf((settingsState.dynamicIslandScale * 100f).roundToInt()) }
-                val scalePct = (settingsState.dynamicIslandScale * 100f).roundToInt()
-                IslandSliderBlock(
-                    label = "ISLAND SIZE",
-                    valueBadge = "${scalePct}%",
-                    resetLabel = if (scalePct != 100) "100%" else null,
-                    onReset = {
-                        haptics.confirm()
-                        FocusSettingsRepository.setDynamicIslandScale(context, 1.0f)
-                    },
-                    value = settingsState.dynamicIslandScale,
-                    valueRange = FocusSettingsRepository.MIN_DI_SCALE..FocusSettingsRepository.MAX_DI_SCALE,
-                    onValueChange = { raw ->
-                        val stepped = ((raw * 20f).roundToInt() / 20f).coerceIn(
-                            FocusSettingsRepository.MIN_DI_SCALE,
-                            FocusSettingsRepository.MAX_DI_SCALE
-                        )
-                        val pct = (stepped * 100f).roundToInt()
-                        if (pct != lastScalePct) {
-                            lastScalePct = pct
-                            haptics.tick()
-                        }
-                        FocusSettingsRepository.setDynamicIslandScale(context, stepped)
-                    },
-                    leftHint = "75% Compact",
-                    centerHint = "100%",
-                    rightHint = "135% Large",
-                    testTag = "di_scale_slider"
-                )
-            }
+    fun triggerRealAlignmentGuide() {
+        if (masterEnabled && hasOverlayPermission) {
+            DynamicIslandManager.showAlignmentGuide(context)
         }
+    }
 
-        // 2. Independent Island Theme Card
-        ThemedSettingsSectionCard(
-            title = "ISLAND THEME",
-            trailingAction = {
-                Text(
-                    text = "INDEPENDENT",
-                    fontFamily = JetBrainsMono,
-                    fontSize = 10.sp,
-                    color = palette.textSecondary
-                )
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // 1. Master Dynamic Island On/Off Card at the top
+        val masterShape = remember { RoundedCornerShape(24.dp) }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusGlassPanel(shape = masterShape, palette = palette)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    DynamicIslandThemeOptionCard(
-                        theme = DynamicIslandTheme.DOT,
-                        selected = settingsState.dynamicIslandTheme == DynamicIslandTheme.DOT,
-                        onSelect = {
-                            haptics.segment()
-                            FocusSettingsRepository.setDynamicIslandTheme(context, DynamicIslandTheme.DOT)
-                        },
-                        modifier = Modifier.weight(1f)
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (masterEnabled) palette.primaryContainer else palette.surfaceElevated
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CenterFocusWeak,
+                            contentDescription = null,
+                            tint = if (masterEnabled) palette.primary else palette.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    Text(
+                        text = "Dynamic Island",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textPrimary
                     )
-                    DynamicIslandThemeOptionCard(
-                        theme = DynamicIslandTheme.MATERIAL_YOU,
-                        selected = settingsState.dynamicIslandTheme == DynamicIslandTheme.MATERIAL_YOU,
-                        onSelect = {
-                            haptics.segment()
-                            FocusSettingsRepository.setDynamicIslandTheme(context, DynamicIslandTheme.MATERIAL_YOU)
-                        },
-                        modifier = Modifier.weight(1f)
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (masterEnabled) palette.primaryContainer else palette.surfaceElevated
+                    ) {
+                        Text(
+                            text = if (masterEnabled) "ON" else "OFF",
+                            fontFamily = JetBrainsMono,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (masterEnabled) palette.primary else palette.textSecondary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                    InfoTipIconButton(
+                        expanded = expandedTipKey == "master",
+                        contentDescription = "About Dynamic Island",
+                        onClick = { toggleTip("master") }
                     )
                 }
 
-                Text(
-                    text = "Dynamic Island keeps its chosen look across Dot, Glass, and Solar Amber app themes.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontSize = 11.5.sp,
-                    color = palette.textSecondary
+                Switch(
+                    checked = masterEnabled,
+                    onCheckedChange = { enabled ->
+                        haptics.toggle(enabled)
+                        FocusSettingsRepository.setDynamicIslandEnabled(context, enabled)
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = palette.onPrimary,
+                        checkedTrackColor = palette.primary,
+                        uncheckedThumbColor = palette.textSecondary,
+                        uncheckedTrackColor = palette.surfaceElevated,
+                        uncheckedBorderColor = Color.Transparent
+                    ),
+                    modifier = Modifier.testTag("switch_di_master")
                 )
             }
+
+            ExpandableInfoTip(
+                visible = expandedTipKey == "master",
+                text = "Turn off to disable all Focus Lock islands at once. Notification summaries fall back to the in-app popup and essential apps use the floating return button."
+            )
         }
 
-        // 3. Per-Feature Dynamic Islands
-        ThemedSettingsSectionCard(title = "DYNAMIC ISLAND MODULES") {
-            Column(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+        // Everything below dims and disables cleanly when master Dynamic Island is OFF
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .alpha(controlsAlpha),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // 2. Island Theme
+            ThemedSettingsSectionCard(
+                title = "THEME",
+                trailingAction = {
+                    InfoTipIconButton(
+                        expanded = expandedTipKey == "theme",
+                        contentDescription = "About Island Theme",
+                        onClick = { toggleTip("theme") }
+                    )
+                }
             ) {
-                ThemedSettingsSwitchRow(
-                    title = "Essential App Mode",
-                    subtitle = "Shows timer pill when using allowed apps. Replaces the floating button; tap island to return to lock screen.",
-                    checked = settingsState.dynamicIslandEssentialAppEnabled,
-                    onCheckedChange = { enabled ->
-                        FocusSettingsRepository.setDynamicIslandEssentialAppEnabled(context, enabled)
-                        if (!enabled) {
-                            DynamicIslandManager.hideEssentialAppMode(context)
-                        }
-                    },
-                    testTag = "switch_di_essential"
-                )
-
-                ThemedDivider(palette = palette)
-
-                ThemedSettingsSwitchRow(
-                    title = "Schedule Countdown Warning",
-                    subtitle = "Counts down before a scheduled lock starts. Tap to open Start Now card; set lead minutes per schedule.",
-                    checked = settingsState.dynamicIslandScheduleWarningEnabled,
-                    onCheckedChange = { enabled ->
-                        FocusSettingsRepository.setDynamicIslandScheduleWarningEnabled(context, enabled)
-                        DynamicIslandManager.refreshActiveScheduleWarning(context)
-                    },
-                    testTag = "switch_di_schedule_warning"
-                )
-
-                ThemedDivider(palette = palette)
-
-                ThemedSettingsSwitchRow(
-                    title = "Streak, Goal & Rank Celebrations",
-                    subtitle = "Shows milestone celebrations after Focus Lock and your phone are unlocked.",
-                    checked = settingsState.dynamicIslandCelebrationEnabled,
-                    onCheckedChange = { enabled ->
-                        FocusSettingsRepository.setDynamicIslandCelebrationEnabled(context, enabled)
-                    },
-                    testTag = "switch_di_celebration"
-                )
-
-                AnimatedVisibility(
-                    visible = settingsState.dynamicIslandCelebrationEnabled,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically()
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(palette.surfaceElevated.copy(alpha = 0.72f))
-                            .border(0.75.dp, palette.border, RoundedCornerShape(18.dp))
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        DynamicIslandThemeOptionCard(
+                            theme = DynamicIslandTheme.DOT,
+                            selected = settingsState.dynamicIslandTheme == DynamicIslandTheme.DOT,
+                            enabled = masterEnabled,
+                            onSelect = {
+                                haptics.segment()
+                                FocusSettingsRepository.setDynamicIslandTheme(context, DynamicIslandTheme.DOT)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        DynamicIslandThemeOptionCard(
+                            theme = DynamicIslandTheme.MATERIAL_YOU,
+                            selected = settingsState.dynamicIslandTheme == DynamicIslandTheme.MATERIAL_YOU,
+                            enabled = masterEnabled,
+                            onSelect = {
+                                haptics.segment()
+                                FocusSettingsRepository.setDynamicIslandTheme(context, DynamicIslandTheme.MATERIAL_YOU)
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    ExpandableInfoTip(
+                        visible = expandedTipKey == "theme",
+                        text = "Independent from your app theme. Dot uses monochrome OLED with crimson accents; Material You adapts to your wallpaper colors."
+                    )
+                }
+            }
+
+            // 3. Position & Size + Show Live Preview directly underneath
+            ThemedSettingsSectionCard(
+                title = "POSITION & SIZE",
+                trailingAction = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (isAlignmentGuideActive || isLivePreviewActive) {
+                            Text(
+                                text = if (isAlignmentGuideActive) "ALIGNING" else "LIVE",
+                                fontFamily = JetBrainsMono,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.primary
+                            )
+                        }
+                        InfoTipIconButton(
+                            expanded = expandedTipKey == "position",
+                            contentDescription = "About Position and Size",
+                            onClick = { toggleTip("position") }
+                        )
+                    }
+                }
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    ExpandableInfoTip(
+                        visible = expandedTipKey == "position",
+                        text = "Adjusting any slider flashes a white outline pill at the exact spot where your real Dynamic Island appears so you can line it up with your camera cutout."
+                    )
+
+                    if (!hasOverlayPermission) {
+                        SettingsActionButton(
+                            text = "Allow Display Over Apps",
+                            icon = Icons.Outlined.Layers,
+                            style = SettingsButtonStyle.PRIMARY,
+                            enabled = masterEnabled,
+                            onClick = onOpenOverlaySettings,
+                            testTag = "di_grant_overlay_button"
+                        )
+                        ThemedDivider(palette = palette)
+                    }
+
+                    // Horizontal X Position
+                    var lastXBucket by remember {
+                        mutableIntStateOf((settingsState.dynamicIslandOffsetXFraction * 20f).roundToInt())
+                    }
+                    val xPercent = (settingsState.dynamicIslandOffsetXFraction * 100f).roundToInt()
+                    val xLabel = when {
+                        abs(xPercent) <= 2 -> "Center"
+                        xPercent < 0 -> "L ${abs(xPercent)}%"
+                        else -> "R ${xPercent}%"
+                    }
+
+                    CompactAdjustmentRow(
+                        label = "Horizontal",
+                        valueBadge = xLabel,
+                        resetLabel = if (abs(xPercent) > 2) "Reset" else null,
+                        enabled = masterEnabled,
+                        onReset = {
+                            haptics.confirm()
+                            FocusSettingsRepository.setDynamicIslandOffsetXFraction(context, 0f)
+                            triggerRealAlignmentGuide()
+                        },
+                        value = settingsState.dynamicIslandOffsetXFraction,
+                        valueRange = -1f..1f,
+                        onValueChange = { raw ->
+                            val snapped = if (abs(raw) < 0.04f) 0f else raw
+                            val bucket = (snapped * 20f).roundToInt()
+                            if (bucket != lastXBucket) {
+                                lastXBucket = bucket
+                                haptics.tick()
+                            }
+                            FocusSettingsRepository.setDynamicIslandOffsetXFraction(context, snapped)
+                            triggerRealAlignmentGuide()
+                        },
+                        decreaseIcon = Icons.Outlined.ChevronLeft,
+                        decreaseDescription = "Move island left",
+                        onDecrease = {
+                            haptics.tick()
+                            val next = (settingsState.dynamicIslandOffsetXFraction - 0.05f).coerceIn(-1f, 1f)
+                            val snapped = if (abs(next) < 0.03f) 0f else next
+                            FocusSettingsRepository.setDynamicIslandOffsetXFraction(context, snapped)
+                            triggerRealAlignmentGuide()
+                        },
+                        increaseIcon = Icons.Outlined.ChevronRight,
+                        increaseDescription = "Move island right",
+                        onIncrease = {
+                            haptics.tick()
+                            val next = (settingsState.dynamicIslandOffsetXFraction + 0.05f).coerceIn(-1f, 1f)
+                            val snapped = if (abs(next) < 0.03f) 0f else next
+                            FocusSettingsRepository.setDynamicIslandOffsetXFraction(context, snapped)
+                            triggerRealAlignmentGuide()
+                        },
+                        testTag = "di_offset_x_slider"
+                    )
+
+                    ThemedDivider(palette = palette)
+
+                    // Vertical Y Offset
+                    var lastYOffset by remember { mutableIntStateOf(settingsState.dynamicIslandTopOffsetDp) }
+                    CompactAdjustmentRow(
+                        label = "Vertical",
+                        valueBadge = "${settingsState.dynamicIslandTopOffsetDp}dp",
+                        resetLabel = if (settingsState.dynamicIslandTopOffsetDp != FocusSettingsRepository.DEFAULT_DI_TOP_OFFSET_DP) "Reset" else null,
+                        enabled = masterEnabled,
+                        onReset = {
+                            haptics.confirm()
+                            FocusSettingsRepository.setDynamicIslandTopOffsetDp(
+                                context,
+                                FocusSettingsRepository.DEFAULT_DI_TOP_OFFSET_DP
+                            )
+                            triggerRealAlignmentGuide()
+                        },
+                        value = settingsState.dynamicIslandTopOffsetDp.toFloat(),
+                        valueRange = FocusSettingsRepository.MIN_DI_TOP_OFFSET_DP.toFloat()..
+                            FocusSettingsRepository.MAX_DI_TOP_OFFSET_DP.toFloat(),
+                        onValueChange = { raw ->
+                            val next = raw.roundToInt().coerceIn(
+                                FocusSettingsRepository.MIN_DI_TOP_OFFSET_DP,
+                                FocusSettingsRepository.MAX_DI_TOP_OFFSET_DP
+                            )
+                            if (next != lastYOffset) {
+                                lastYOffset = next
+                                haptics.tick()
+                            }
+                            FocusSettingsRepository.setDynamicIslandTopOffsetDp(context, next)
+                            triggerRealAlignmentGuide()
+                        },
+                        decreaseIcon = Icons.Outlined.KeyboardArrowUp,
+                        decreaseDescription = "Move island up",
+                        onDecrease = {
+                            haptics.tick()
+                            val next = (settingsState.dynamicIslandTopOffsetDp - 1).coerceIn(
+                                FocusSettingsRepository.MIN_DI_TOP_OFFSET_DP,
+                                FocusSettingsRepository.MAX_DI_TOP_OFFSET_DP
+                            )
+                            FocusSettingsRepository.setDynamicIslandTopOffsetDp(context, next)
+                            triggerRealAlignmentGuide()
+                        },
+                        increaseIcon = Icons.Outlined.KeyboardArrowDown,
+                        increaseDescription = "Move island down",
+                        onIncrease = {
+                            haptics.tick()
+                            val next = (settingsState.dynamicIslandTopOffsetDp + 1).coerceIn(
+                                FocusSettingsRepository.MIN_DI_TOP_OFFSET_DP,
+                                FocusSettingsRepository.MAX_DI_TOP_OFFSET_DP
+                            )
+                            FocusSettingsRepository.setDynamicIslandTopOffsetDp(context, next)
+                            triggerRealAlignmentGuide()
+                        },
+                        testTag = "di_top_offset_slider"
+                    )
+
+                    ThemedDivider(palette = palette)
+
+                    // Island Size (50% compact .. 100% largest)
+                    var lastScalePct by remember {
+                        mutableIntStateOf((settingsState.dynamicIslandScale * 100f).roundToInt())
+                    }
+                    val scalePct = (settingsState.dynamicIslandScale * 100f).roundToInt()
+                    val defaultScalePct = (FocusSettingsRepository.DEFAULT_DI_SCALE * 100f).roundToInt()
+                    CompactAdjustmentRow(
+                        label = "Size",
+                        valueBadge = "${scalePct}%",
+                        resetLabel = if (scalePct != defaultScalePct) "Reset" else null,
+                        enabled = masterEnabled,
+                        onReset = {
+                            haptics.confirm()
+                            FocusSettingsRepository.setDynamicIslandScale(
+                                context,
+                                FocusSettingsRepository.DEFAULT_DI_SCALE
+                            )
+                            triggerRealAlignmentGuide()
+                        },
+                        value = settingsState.dynamicIslandScale.coerceIn(
+                            FocusSettingsRepository.MIN_DI_SCALE,
+                            FocusSettingsRepository.MAX_DI_SCALE
+                        ),
+                        valueRange = FocusSettingsRepository.MIN_DI_SCALE..FocusSettingsRepository.MAX_DI_SCALE,
+                        onValueChange = { raw ->
+                            val stepped = ((raw * 20f).roundToInt() / 20f).coerceIn(
+                                FocusSettingsRepository.MIN_DI_SCALE,
+                                FocusSettingsRepository.MAX_DI_SCALE
+                            )
+                            val pct = (stepped * 100f).roundToInt()
+                            if (pct != lastScalePct) {
+                                lastScalePct = pct
+                                haptics.tick()
+                            }
+                            FocusSettingsRepository.setDynamicIslandScale(context, stepped)
+                            triggerRealAlignmentGuide()
+                        },
+                        decreaseIcon = Icons.Outlined.Remove,
+                        decreaseDescription = "Decrease island size",
+                        onDecrease = {
+                            haptics.tick()
+                            val next = (((settingsState.dynamicIslandScale - 0.05f) * 20f).roundToInt() / 20f).coerceIn(
+                                FocusSettingsRepository.MIN_DI_SCALE,
+                                FocusSettingsRepository.MAX_DI_SCALE
+                            )
+                            FocusSettingsRepository.setDynamicIslandScale(context, next)
+                            triggerRealAlignmentGuide()
+                        },
+                        increaseIcon = Icons.Outlined.Add,
+                        increaseDescription = "Increase island size",
+                        onIncrease = {
+                            haptics.tick()
+                            val next = (((settingsState.dynamicIslandScale + 0.05f) * 20f).roundToInt() / 20f).coerceIn(
+                                FocusSettingsRepository.MIN_DI_SCALE,
+                                FocusSettingsRepository.MAX_DI_SCALE
+                            )
+                            FocusSettingsRepository.setDynamicIslandScale(context, next)
+                            triggerRealAlignmentGuide()
+                        },
+                        testTag = "di_scale_slider"
+                    )
+
+                    ThemedDivider(palette = palette)
+
+                    // Coexistence with other Dynamic Island apps
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Timer,
-                                    contentDescription = null,
-                                    tint = palette.primary,
-                                    modifier = Modifier.size(15.dp)
-                                )
                                 Text(
-                                    text = "Celebration Stay Duration",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontSize = 12.5.sp,
+                                    text = "Other Island Apps",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Medium,
                                     color = palette.textPrimary
+                                )
+                                InfoTipIconButton(
+                                    expanded = expandedTipKey == "coexistence",
+                                    contentDescription = "About Other Island Apps",
+                                    onClick = { toggleTip("coexistence") }
                                 )
                             }
                             Text(
-                                text = "${settingsState.dynamicIslandCelebrationDurationSec}s",
+                                text = settingsState.dynamicIslandCoexistenceMode.shortLabel,
                                 fontFamily = JetBrainsMono,
-                                fontSize = 12.sp,
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = palette.primary
                             )
                         }
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.surfaceElevated.copy(alpha = 0.85f))
+                                .border(0.75.dp, palette.border, RoundedCornerShape(50))
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            listOf(3, 5, 8, 12, 15).forEach { sec ->
-                                val selected = settingsState.dynamicIslandCelebrationDurationSec == sec
+                            DynamicIslandCoexistenceMode.entries.forEach { mode ->
+                                val selected = settingsState.dynamicIslandCoexistenceMode == mode
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(32.dp)
+                                        .height(34.dp)
                                         .clip(RoundedCornerShape(50))
-                                        .background(
-                                            if (selected) palette.primary else palette.surface.copy(alpha = 0.85f)
-                                        )
-                                        .border(
-                                            width = 0.75.dp,
-                                            color = if (selected) palette.primary else palette.border,
-                                            shape = RoundedCornerShape(50)
-                                        )
-                                        .clickable {
-                                            haptics.tick()
-                                            FocusSettingsRepository.setDynamicIslandCelebrationDurationSec(context, sec)
-                                        },
+                                        .background(if (selected) palette.primary else Color.Transparent)
+                                        .clickable(enabled = masterEnabled) {
+                                            haptics.segment()
+                                            FocusSettingsRepository.setDynamicIslandCoexistenceMode(context, mode)
+                                            triggerRealAlignmentGuide()
+                                        }
+                                        .testTag("di_coexistence_${mode.id}"),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "${sec}s",
+                                        text = mode.shortLabel,
                                         fontFamily = JetBrainsMono,
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                         color = if (selected) palette.onPrimary else palette.textSecondary
                                     )
                                 }
                             }
                         }
 
-                        var lastDurationSec by remember { mutableIntStateOf(settingsState.dynamicIslandCelebrationDurationSec) }
-                        Slider(
-                            value = settingsState.dynamicIslandCelebrationDurationSec.toFloat(),
-                            onValueChange = { raw ->
-                                val sec = raw.roundToInt().coerceIn(
-                                    FocusSettingsRepository.MIN_DI_CELEBRATION_SEC,
-                                    FocusSettingsRepository.MAX_DI_CELEBRATION_SEC
-                                )
-                                if (sec != lastDurationSec) {
-                                    lastDurationSec = sec
-                                    haptics.tick()
+                        ExpandableInfoTip(
+                            visible = expandedTipKey == "coexistence",
+                            text = "Auto detects music, calls, or another Dynamic Island app and stacks Focus Lock neatly underneath so both stay clean and tappable. Below always docks under the cutout; Cutout always sits on the camera."
+                        )
+                    }
+
+                    if (hasOverlayPermission) {
+                        ThemedDivider(palette = palette)
+
+                        SettingsActionButton(
+                            text = if (isLivePreviewActive) "Hide Live Preview" else "Show Live Preview",
+                            icon = if (isLivePreviewActive) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            style = if (isLivePreviewActive) SettingsButtonStyle.PRIMARY else SettingsButtonStyle.SECONDARY,
+                            enabled = masterEnabled,
+                            onClick = {
+                                if (isLivePreviewActive) {
+                                    DynamicIslandManager.hideSettingsPreview(context)
+                                } else {
+                                    DynamicIslandManager.showSettingsPreview(context)
                                 }
-                                FocusSettingsRepository.setDynamicIslandCelebrationDurationSec(context, sec)
                             },
-                            valueRange = FocusSettingsRepository.MIN_DI_CELEBRATION_SEC.toFloat()..
-                                FocusSettingsRepository.MAX_DI_CELEBRATION_SEC.toFloat(),
-                            colors = SliderDefaults.colors(
-                                thumbColor = palette.primary,
-                                activeTrackColor = palette.primary,
-                                inactiveTrackColor = palette.borderHighlight
-                            ),
-                            modifier = Modifier.fillMaxWidth().testTag("di_celebration_duration_slider")
+                            testTag = "di_live_preview_toggle"
                         )
                     }
                 }
+            }
 
-                ThemedDivider(palette = palette)
+            // 4. Modules — minimal single-line switches with tap-to-reveal info tips
+            ThemedSettingsSectionCard(title = "MODULES") {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Module 1: Essential App Mode
+                    MinimalModuleToggleRow(
+                        title = "Essential App Mode",
+                        checked = settingsState.dynamicIslandEssentialAppEnabled,
+                        enabled = masterEnabled,
+                        tipExpanded = expandedTipKey == "mod_essential",
+                        tipText = "Shows your live focus timer while inside an allowed app. Tap the island once to jump straight back to the Focus Lock screen.",
+                        onToggleTip = { toggleTip("mod_essential") },
+                        onCheckedChange = { enabled ->
+                            FocusSettingsRepository.setDynamicIslandEssentialAppEnabled(context, enabled)
+                            if (!enabled) {
+                                DynamicIslandManager.hideEssentialAppMode(context)
+                            }
+                        },
+                        testTag = "switch_di_essential"
+                    )
 
-                ThemedSettingsSwitchRow(
-                    title = "Notification Summary Island",
-                    subtitle = "Shows silenced alerts in Dynamic Island after unlock until you read them and tap OK (turn off for in-app popup).",
-                    checked = settingsState.dynamicIslandNotificationSummaryEnabled,
-                    onCheckedChange = { enabled ->
-                        FocusSettingsRepository.setDynamicIslandNotificationSummaryEnabled(context, enabled)
-                        DynamicIslandManager.onNotificationSummarySettingChanged(context, enabled)
-                    },
-                    testTag = "switch_di_notif_summary"
-                )
+                    ThemedDivider(palette = palette)
+
+                    // Module 2: Schedule Countdown Warning
+                    val warningMins = settingsState.dynamicIslandScheduleWarningMinutes
+                    MinimalModuleToggleRow(
+                        title = "Schedule Warning",
+                        valueChip = if (settingsState.dynamicIslandScheduleWarningEnabled) "${warningMins}m" else null,
+                        checked = settingsState.dynamicIslandScheduleWarningEnabled,
+                        enabled = masterEnabled,
+                        tipExpanded = expandedTipKey == "mod_schedule",
+                        tipText = "Displays a compact countdown timer before a scheduled lock starts. Tap to expand and tap Start Now to lock early.",
+                        onToggleTip = { toggleTip("mod_schedule") },
+                        onCheckedChange = { enabled ->
+                            FocusSettingsRepository.setDynamicIslandScheduleWarningEnabled(context, enabled)
+                        },
+                        testTag = "switch_di_schedule_warning"
+                    )
+
+                    AnimatedVisibility(
+                        visible = settingsState.dynamicIslandScheduleWarningEnabled,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp, bottom = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(1, 2, 5, 10, 15, 30).forEach { mins ->
+                                    val selected = warningMins == mins
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .height(32.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(
+                                                if (selected) palette.primary else palette.surfaceElevated.copy(alpha = 0.85f)
+                                            )
+                                            .border(
+                                                width = 0.75.dp,
+                                                color = if (selected) palette.primary else palette.border,
+                                                shape = RoundedCornerShape(50)
+                                            )
+                                            .clickable(enabled = masterEnabled) {
+                                                haptics.tick()
+                                                FocusSettingsRepository.setDynamicIslandScheduleWarningMinutes(context, mins)
+                                            }
+                                            .testTag("di_schedule_warning_min_$mins"),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "${mins}m",
+                                            fontFamily = JetBrainsMono,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (selected) palette.onPrimary else palette.textSecondary
+                                        )
+                                    }
+                                }
+                            }
+
+                            var lastWarningMin by remember { mutableIntStateOf(warningMins) }
+                            Slider(
+                                value = warningMins.toFloat(),
+                                enabled = masterEnabled,
+                                onValueChange = { raw ->
+                                    val mins = raw.roundToInt().coerceIn(
+                                        FocusSettingsRepository.MIN_DI_SCHEDULE_WARNING_MIN,
+                                        FocusSettingsRepository.MAX_DI_SCHEDULE_WARNING_MIN
+                                    )
+                                    if (mins != lastWarningMin) {
+                                        lastWarningMin = mins
+                                        haptics.tick()
+                                    }
+                                    FocusSettingsRepository.setDynamicIslandScheduleWarningMinutes(context, mins)
+                                },
+                                valueRange = FocusSettingsRepository.MIN_DI_SCHEDULE_WARNING_MIN.toFloat()..
+                                    FocusSettingsRepository.MAX_DI_SCHEDULE_WARNING_MIN.toFloat(),
+                                colors = SliderDefaults.colors(
+                                    thumbColor = palette.primary,
+                                    activeTrackColor = palette.primary,
+                                    inactiveTrackColor = palette.borderHighlight
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(28.dp)
+                                    .testTag("di_schedule_warning_slider")
+                            )
+                        }
+                    }
+
+                    ThemedDivider(palette = palette)
+
+                    // Module 3: Streak, Goal & Rank Celebrations
+                    val staySec = settingsState.dynamicIslandCelebrationDurationSec
+                    MinimalModuleToggleRow(
+                        title = "Milestone Celebrations",
+                        valueChip = if (settingsState.dynamicIslandCelebrationEnabled) "${staySec}s" else null,
+                        checked = settingsState.dynamicIslandCelebrationEnabled,
+                        enabled = masterEnabled,
+                        tipExpanded = expandedTipKey == "mod_celebration",
+                        tipText = "Celebrates streaks, daily goal hits, and rank-ups in the island. If earned during a lock, it waits until your phone is unlocked.",
+                        onToggleTip = { toggleTip("mod_celebration") },
+                        onCheckedChange = { enabled ->
+                            FocusSettingsRepository.setDynamicIslandCelebrationEnabled(context, enabled)
+                        },
+                        testTag = "switch_di_celebration"
+                    )
+
+                    AnimatedVisibility(
+                        visible = settingsState.dynamicIslandCelebrationEnabled,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 2.dp, bottom = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(3, 5, 8, 12, 15).forEach { sec ->
+                                val selected = staySec == sec
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(32.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            if (selected) palette.primary else palette.surfaceElevated.copy(alpha = 0.85f)
+                                        )
+                                        .border(
+                                            width = 0.75.dp,
+                                            color = if (selected) palette.primary else palette.border,
+                                            shape = RoundedCornerShape(50)
+                                        )
+                                        .clickable(enabled = masterEnabled) {
+                                            haptics.tick()
+                                            FocusSettingsRepository.setDynamicIslandCelebrationDurationSec(context, sec)
+                                        }
+                                        .testTag("di_celebration_sec_$sec"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "${sec}s",
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (selected) palette.onPrimary else palette.textSecondary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    ThemedDivider(palette = palette)
+
+                    // Module 4: Notification Summary Island
+                    MinimalModuleToggleRow(
+                        title = "Notification Summary",
+                        checked = settingsState.dynamicIslandNotificationSummaryEnabled,
+                        enabled = masterEnabled,
+                        tipExpanded = expandedTipKey == "mod_notif",
+                        tipText = "Holds your silenced notification digest in the island after a session instead of popping up in-app. Tap to expand & scroll; stays until you tap OK.",
+                        onToggleTip = { toggleTip("mod_notif") },
+                        onCheckedChange = { enabled ->
+                            FocusSettingsRepository.setDynamicIslandNotificationSummaryEnabled(context, enabled)
+                            DynamicIslandManager.onNotificationSummarySettingChanged(context, enabled)
+                        },
+                        testTag = "switch_di_notif_summary"
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun IslandAlignmentMockPreview(
-    settingsState: FocusSettingsState
+private fun InfoTipIconButton(
+    expanded: Boolean,
+    contentDescription: String,
+    onClick: () -> Unit
 ) {
     val palette = LocalFocusTheme.current
-    val spec = rememberDynamicIslandVisualSpec(settingsState.dynamicIslandTheme)
-    val previewUi = remember { DynamicIslandUiState(settingsPreviewActive = true) }
-    val emptyBlocker = remember { NotificationBlockerState() }
-    val nowMs = remember { System.currentTimeMillis() }
-
-    BoxWithConstraints(
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(78.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(Color(0xFF06070A))
-            .border(1.dp, palette.borderHighlight.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(if (expanded) palette.primaryContainer else Color.Transparent)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
-        val availPx = constraints.maxWidth.toFloat()
-        val maxShiftPx = availPx * 0.24f
-        val xOffsetPx = (settingsState.dynamicIslandOffsetXFraction.coerceIn(-1f, 1f) * maxShiftPx).roundToInt()
-        val yOffsetPx = ((settingsState.dynamicIslandTopOffsetDp / 32f) * 14f).roundToInt()
-
-        // Status bar time & signal markers for punch-hole context
-        Text(
-            text = "9:41",
-            fontFamily = JetBrainsMono,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = palette.textSecondary,
-            modifier = Modifier.align(Alignment.TopStart).padding(top = 6.dp)
-        )
-        Text(
-            text = "5G  100%",
-            fontFamily = JetBrainsMono,
-            fontSize = 10.sp,
-            color = palette.textSecondary.copy(alpha = 0.78f),
-            modifier = Modifier.align(Alignment.TopEnd).padding(top = 7.dp)
-        )
-
-        SmallDynamicIslandPill(
-            uiState = previewUi,
-            spec = spec,
-            blockerState = emptyBlocker,
-            nowMs = nowMs,
-            scale = (settingsState.dynamicIslandScale * 0.88f).coerceIn(0.68f, 1.15f),
-            onClick = {},
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset { IntOffset(x = xOffsetPx, y = yOffsetPx) }
-        )
-
-        Text(
-            text = "TOP STATUS BAR SIMULATOR",
-            fontFamily = JetBrainsMono,
-            fontSize = 9.sp,
-            letterSpacing = 0.9.sp,
-            color = palette.textSecondary.copy(alpha = 0.6f),
-            modifier = Modifier.align(Alignment.BottomCenter)
+        Icon(
+            imageVector = Icons.Outlined.Info,
+            contentDescription = contentDescription,
+            tint = if (expanded) palette.primary else palette.textSecondary.copy(alpha = 0.75f),
+            modifier = Modifier.size(16.dp)
         )
     }
 }
 
 @Composable
-private fun IslandSliderBlock(
+private fun ExpandableInfoTip(
+    visible: Boolean,
+    text: String
+) {
+    val palette = LocalFocusTheme.current
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn() + expandVertically(),
+        exit = fadeOut() + shrinkVertically()
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            color = palette.textSecondary,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.surfaceElevated.copy(alpha = 0.72f))
+                .border(0.75.dp, palette.border.copy(alpha = 0.75f), RoundedCornerShape(14.dp))
+                .padding(horizontal = 12.dp, vertical = 9.dp)
+        )
+    }
+}
+
+@Composable
+private fun MinimalModuleToggleRow(
+    title: String,
+    checked: Boolean,
+    enabled: Boolean,
+    tipExpanded: Boolean,
+    tipText: String,
+    onToggleTip: () -> Unit,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String,
+    valueChip: String? = null
+) {
+    val palette = LocalFocusTheme.current
+    val haptics = rememberFocusHaptics()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (valueChip != null) {
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Text(
+                        text = valueChip,
+                        fontFamily = JetBrainsMono,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.primaryContainer)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    )
+                }
+                InfoTipIconButton(
+                    expanded = tipExpanded,
+                    contentDescription = "About $title",
+                    onClick = onToggleTip
+                )
+            }
+
+            Switch(
+                checked = checked,
+                enabled = enabled,
+                onCheckedChange = { next ->
+                    haptics.toggle(next)
+                    onCheckedChange(next)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = palette.onPrimary,
+                    checkedTrackColor = palette.primary,
+                    uncheckedThumbColor = palette.textSecondary,
+                    uncheckedTrackColor = palette.surfaceElevated,
+                    uncheckedBorderColor = Color.Transparent
+                ),
+                modifier = Modifier.testTag(testTag)
+            )
+        }
+
+        ExpandableInfoTip(visible = tipExpanded, text = tipText)
+    }
+}
+
+@Composable
+private fun CompactAdjustmentRow(
     label: String,
     valueBadge: String,
     resetLabel: String?,
+    enabled: Boolean,
     onReset: () -> Unit,
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
-    leftHint: String,
-    centerHint: String?,
-    rightHint: String,
+    decreaseIcon: ImageVector,
+    decreaseDescription: String,
+    onDecrease: () -> Unit,
+    increaseIcon: ImageVector,
+    increaseDescription: String,
+    onIncrease: () -> Unit,
     testTag: String
 ) {
     val palette = LocalFocusTheme.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -558,11 +934,10 @@ private fun IslandSliderBlock(
         ) {
             Text(
                 text = label,
-                fontFamily = JetBrainsMono,
-                fontSize = 10.5.sp,
-                letterSpacing = 0.8.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textSecondary
+                style = MaterialTheme.typography.titleMedium,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = palette.textPrimary
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -572,68 +947,90 @@ private fun IslandSliderBlock(
                     Text(
                         text = resetLabel,
                         fontFamily = JetBrainsMono,
-                        fontSize = 10.sp,
+                        fontSize = 9.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.textSecondary,
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(palette.surfaceElevated)
                             .border(0.75.dp, palette.border, RoundedCornerShape(50))
-                            .clickable(onClick = onReset)
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                            .clickable(enabled = enabled, onClick = onReset)
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = palette.primaryContainer
-                ) {
-                    Text(
-                        text = valueBadge,
-                        fontFamily = JetBrainsMono,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.primary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                    )
-                }
+                Text(
+                    text = valueBadge,
+                    fontFamily = JetBrainsMono,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.primary
+                )
             }
         }
 
-        Slider(
-            value = value,
-            onValueChange = onValueChange,
-            valueRange = valueRange,
-            colors = SliderDefaults.colors(
-                thumbColor = palette.primary,
-                activeTrackColor = palette.primary,
-                inactiveTrackColor = palette.borderHighlight
-            ),
-            modifier = Modifier.fillMaxWidth().testTag(testTag)
-        )
-
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = leftHint,
-                fontFamily = JetBrainsMono,
-                fontSize = 9.5.sp,
-                color = palette.textSecondary
+            NudgeStepButton(
+                icon = decreaseIcon,
+                contentDescription = decreaseDescription,
+                enabled = enabled,
+                onClick = onDecrease,
+                testTag = "${testTag}_dec"
             )
-            if (centerHint != null) {
-                Text(
-                    text = centerHint,
-                    fontFamily = JetBrainsMono,
-                    fontSize = 9.5.sp,
-                    color = palette.textSecondary
-                )
-            }
-            Text(
-                text = rightHint,
-                fontFamily = JetBrainsMono,
-                fontSize = 9.5.sp,
-                color = palette.textSecondary
+            Slider(
+                value = value,
+                enabled = enabled,
+                onValueChange = onValueChange,
+                valueRange = valueRange,
+                colors = SliderDefaults.colors(
+                    thumbColor = palette.primary,
+                    activeTrackColor = palette.primary,
+                    inactiveTrackColor = palette.borderHighlight
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .testTag(testTag)
+            )
+            NudgeStepButton(
+                icon = increaseIcon,
+                contentDescription = increaseDescription,
+                enabled = enabled,
+                onClick = onIncrease,
+                testTag = "${testTag}_inc"
+            )
+        }
+    }
+}
+
+@Composable
+private fun NudgeStepButton(
+    icon: ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    val palette = LocalFocusTheme.current
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        color = palette.surfaceElevated.copy(alpha = 0.85f),
+        border = BorderStroke(0.75.dp, palette.border),
+        modifier = Modifier
+            .size(34.dp)
+            .testTag(testTag)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = palette.textPrimary,
+                modifier = Modifier.size(16.dp)
             )
         }
     }
@@ -643,12 +1040,13 @@ private fun IslandSliderBlock(
 private fun DynamicIslandThemeOptionCard(
     theme: DynamicIslandTheme,
     selected: Boolean,
+    enabled: Boolean,
     onSelect: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val palette = LocalFocusTheme.current
     val spec = rememberDynamicIslandVisualSpec(theme)
-    val shape = remember { RoundedCornerShape(20.dp) }
+    val shape = remember { RoundedCornerShape(18.dp) }
     val borderColor by animateColorAsState(
         targetValue = if (selected) palette.primary else palette.border,
         animationSpec = spring(stiffness = 400f),
@@ -662,48 +1060,42 @@ private fun DynamicIslandThemeOptionCard(
                 if (selected) palette.primaryContainer.copy(alpha = 0.55f)
                 else palette.surfaceElevated.copy(alpha = 0.65f)
             )
-            .border(if (selected) 1.4.dp else 0.85.dp, borderColor, shape)
-            .clickable(onClick = onSelect)
-            .padding(12.dp)
+            .border(if (selected) 1.3.dp else 0.75.dp, borderColor, shape)
+            .clickable(enabled = enabled, onClick = onSelect)
+            .padding(horizontal = 11.dp, vertical = 10.dp)
             .testTag("di_theme_option_${theme.id}"),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Miniature capsule swatch
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(34.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .height(28.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xFF060709)),
             contentAlignment = Alignment.Center
         ) {
             Row(
                 modifier = Modifier
-                    .height(22.dp)
-                    .width(98.dp)
+                    .height(18.dp)
+                    .width(82.dp)
                     .clip(RoundedCornerShape(50))
                     .background(spec.smallPillFill)
-                    .border(0.9.dp, spec.smallPillBorder, RoundedCornerShape(50))
-                    .padding(horizontal = 8.dp),
+                    .border(0.8.dp, spec.smallPillBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
+                        .size(6.dp)
                         .clip(CircleShape)
                         .background(spec.dotLedColor)
                 )
-                Icon(
-                    imageVector = Icons.Outlined.CenterFocusWeak,
-                    contentDescription = null,
-                    tint = spec.palette.textSecondary.copy(alpha = 0.6f),
-                    modifier = Modifier.size(10.dp)
-                )
                 Text(
-                    text = if (theme == DynamicIslandTheme.DOT) "DOT" else "MAT U",
-                    fontFamily = spec.palette.displayFont,
-                    fontSize = 8.5.sp,
+                    text = "05:00",
+                    fontFamily = JetBrainsMono,
+                    fontSize = 8.sp,
                     fontWeight = FontWeight.Bold,
                     color = spec.palette.textPrimary
                 )
@@ -718,8 +1110,8 @@ private fun DynamicIslandThemeOptionCard(
             Text(
                 text = theme.displayName,
                 style = MaterialTheme.typography.titleMedium,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = palette.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -729,19 +1121,9 @@ private fun DynamicIslandThemeOptionCard(
                     imageVector = Icons.Outlined.CheckCircle,
                     contentDescription = "Selected",
                     tint = palette.primary,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }
-
-        Text(
-            text = theme.subtitle,
-            style = MaterialTheme.typography.bodyMedium,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
-            color = palette.textSecondary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
     }
 }

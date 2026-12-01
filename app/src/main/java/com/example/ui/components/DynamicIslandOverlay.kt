@@ -82,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.DynamicIslandTheme
+import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
 import com.example.data.NotificationBlockerState
 import com.example.service.ActiveIslandKind
@@ -241,6 +242,41 @@ fun buildDynamicIslandVisualSpec(
     )
 }
 
+/**
+ * Shared sizing geometry between [com.example.service.DynamicIslandService] and
+ * [SmallDynamicIslandPill] so the WindowManager hitbox and visible capsule stay pixel-locked.
+ *
+ * Scale 0.50 -> 116dp × 24dp (ultra-compact)
+ * Scale 0.75 -> 152dp × 28dp (default balanced)
+ * Scale 1.00 -> 188dp × 32dp (previous smallest size is now the largest)
+ */
+object DynamicIslandDimensions {
+    const val MIN_SCALE = FocusSettingsRepository.MIN_DI_SCALE
+    const val MAX_SCALE = FocusSettingsRepository.MAX_DI_SCALE
+    const val MIN_WIDTH_DP = 116f
+    const val MAX_WIDTH_DP = 188f
+    const val MIN_HEIGHT_DP = 24f
+    const val MAX_HEIGHT_DP = 32f
+    const val SMALL_TOUCH_APRON_H_DP = 6f
+    const val SMALL_TOUCH_APRON_BOTTOM_DP = 14f
+
+    fun normalizedProgress(scale: Float): Float {
+        val clamped = scale.coerceIn(MIN_SCALE, MAX_SCALE)
+        return ((clamped - MIN_SCALE) / (MAX_SCALE - MIN_SCALE)).coerceIn(0f, 1f)
+    }
+
+    fun pillWidthDp(scale: Float, screenWidthDp: Float): Float {
+        val t = normalizedProgress(scale)
+        val raw = MIN_WIDTH_DP + (MAX_WIDTH_DP - MIN_WIDTH_DP) * t
+        return raw.coerceAtMost((screenWidthDp - 16f).coerceAtLeast(MIN_WIDTH_DP))
+    }
+
+    fun pillHeightDp(scale: Float): Float {
+        val t = normalizedProgress(scale)
+        return MIN_HEIGHT_DP + (MAX_HEIGHT_DP - MIN_HEIGHT_DP) * t
+    }
+}
+
 @Composable
 fun DynamicIslandOverlayRoot(
     uiState: DynamicIslandUiState,
@@ -255,8 +291,8 @@ fun DynamicIslandOverlayRoot(
 ) {
     val spec = rememberDynamicIslandVisualSpec(settings.dynamicIslandTheme)
     val scale = settings.dynamicIslandScale.coerceIn(
-        FocusSettingsRepositorySafeBounds.MIN_SCALE,
-        FocusSettingsRepositorySafeBounds.MAX_SCALE
+        DynamicIslandDimensions.MIN_SCALE,
+        DynamicIslandDimensions.MAX_SCALE
     )
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
@@ -305,15 +341,11 @@ fun DynamicIslandOverlayRoot(
     }
 }
 
-private object FocusSettingsRepositorySafeBounds {
-    const val MIN_SCALE = 0.75f
-    const val MAX_SCALE = 1.35f
-}
-
 /**
  * Compact capsule aligned to the front camera punch hole.
- * Uses explicit scaled dimensions rather than scale transformations so Android's
- * WindowManager WRAP_CONTENT hitbox matches the pill pixel-for-pixel.
+ * Uses a symmetric 3-zone wing layout (Left Wing | Center Camera Gap | Right Wing) so content
+ * never clips, wraps, or touches the front camera cutout even at the smallest 116dp × 24dp size.
+ * Wraps interactive pills with an invisible touch apron below/beside the capsule for effortless taps.
  */
 @Composable
 fun SmallDynamicIslandPill(
@@ -345,42 +377,64 @@ fun SmallDynamicIslandPill(
         label = "led_pulse"
     )
 
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp.coerceAtLeast(300).toFloat()
+    val t = DynamicIslandDimensions.normalizedProgress(scale)
+    val pillWidthDp = DynamicIslandDimensions.pillWidthDp(scale, screenWidthDp)
+    val pillHeightDp = DynamicIslandDimensions.pillHeightDp(scale)
     val pillShape = RoundedCornerShape(50)
-    val pillHeight = (36f * scale).dp
-    val hPad = (12f * scale).dp
-    val minPillWidth = (182f * scale).dp
-    val maxPillWidth = (318f * scale).dp
+    val hPad = (7f + 4f * t).dp
 
+    if (uiState.activeKind == ActiveIslandKind.ALIGNMENT_GUIDE) {
+        // Real-location calibration guide: pure white island with crisp black outline
+        // matching the exact footprint of the live Dynamic Island at the phone's camera cutout.
+        Box(
+            modifier = modifier
+                .height(pillHeightDp.dp)
+                .width(pillWidthDp.dp)
+                .clip(pillShape)
+                .background(Color.White)
+                .border(width = 2.dp, color = Color.Black, shape = pillShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val cx = size.width * 0.5f
+                val cy = size.height * 0.5f
+                val strokePx = 1.4.dp.toPx()
+                val ringRadius = (size.height * 0.25f).coerceIn(3.5.dp.toPx(), 8.dp.toPx())
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.85f),
+                    radius = ringRadius,
+                    center = Offset(cx, cy),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokePx)
+                )
+                drawCircle(
+                    color = Color.Black,
+                    radius = 1.5.dp.toPx(),
+                    center = Offset(cx, cy)
+                )
+                val tickInset = 10.dp.toPx()
+                val tickHalfH = (size.height * 0.16f).coerceAtLeast(2.5.dp.toPx())
+                drawLine(
+                    color = Color.Black.copy(alpha = 0.55f),
+                    start = Offset(tickInset, cy - tickHalfH),
+                    end = Offset(tickInset, cy + tickHalfH),
+                    strokeWidth = strokePx
+                )
+                drawLine(
+                    color = Color.Black.copy(alpha = 0.55f),
+                    start = Offset(size.width - tickInset, cy - tickHalfH),
+                    end = Offset(size.width - tickInset, cy + tickHalfH),
+                    strokeWidth = strokePx
+                )
+            }
+        }
+        return
+    }
+
+    // Transparent touch apron expands the vertical tap target to 38-46dp while keeping the visible
+    // pill ultra-sleek (24-32dp) and anchored to exact y = windowY.
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
-            .height(pillHeight)
-            .widthIn(min = minPillWidth, max = maxPillWidth)
-            .clip(pillShape)
-            .background(spec.smallPillFill)
-            .background(spec.smallPillGlowBrush)
-            .drawBehind {
-                if (spec.theme == DynamicIslandTheme.DOT) {
-                    val step = 6.dp.toPx() * scale
-                    var x = step * 0.8f
-                    while (x < size.width - step * 0.5f) {
-                        var y = step * 0.7f
-                        while (y < size.height - step * 0.4f) {
-                            drawCircle(
-                                color = Color.White.copy(alpha = 0.045f),
-                                radius = (0.75f * scale).dp.toPx(),
-                                center = Offset(x, y)
-                            )
-                            y += step
-                        }
-                        x += step
-                    }
-                }
-            }
-            .border(width = 1.dp, brush = spec.smallPillBorder, shape = pillShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
@@ -388,70 +442,143 @@ fun SmallDynamicIslandPill(
                 haptics.tap()
                 onClick()
             }
-            .padding(horizontal = hPad),
-        contentAlignment = Alignment.Center
+            .padding(
+                start = DynamicIslandDimensions.SMALL_TOUCH_APRON_H_DP.dp,
+                end = DynamicIslandDimensions.SMALL_TOUCH_APRON_H_DP.dp,
+                bottom = DynamicIslandDimensions.SMALL_TOUCH_APRON_BOTTOM_DP.dp
+            ),
+        contentAlignment = Alignment.TopCenter
     ) {
-        AnimatedContent(
-            targetState = uiState.activeKind,
-            transitionSpec = {
-                (fadeIn(tween(220)) + scaleIn(initialScale = 0.94f, animationSpec = tween(220)))
-                    .togetherWith(fadeOut(tween(160)) + scaleOut(targetScale = 0.94f, animationSpec = tween(160)))
-            },
-            label = "small_island_mode"
-        ) { kind ->
-            when (kind) {
-                ActiveIslandKind.ESSENTIAL_APP -> {
-                    val info = uiState.essentialApp
-                    if (info != null) {
-                        SmallEssentialAppContent(
-                            info = info,
+        Box(
+            modifier = Modifier
+                .graphicsLayer {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+                .height(pillHeightDp.dp)
+                .width(pillWidthDp.dp)
+                .clip(pillShape)
+                .background(spec.smallPillFill)
+                .background(spec.smallPillGlowBrush)
+                .drawBehind {
+                    if (spec.theme == DynamicIslandTheme.DOT) {
+                        val step = (5.2f + 1.2f * t).dp.toPx()
+                        var x = step * 0.8f
+                        while (x < size.width - step * 0.5f) {
+                            var y = step * 0.7f
+                            while (y < size.height - step * 0.4f) {
+                                drawCircle(
+                                    color = Color.White.copy(alpha = 0.045f),
+                                    radius = 0.65.dp.toPx(),
+                                    center = Offset(x, y)
+                                )
+                                y += step
+                            }
+                            x += step
+                        }
+                    }
+                }
+                .border(width = 1.dp, brush = spec.smallPillBorder, shape = pillShape)
+                .padding(horizontal = hPad),
+            contentAlignment = Alignment.Center
+        ) {
+            AnimatedContent(
+                targetState = uiState.activeKind,
+                transitionSpec = {
+                    (fadeIn(tween(200)) + scaleIn(initialScale = 0.94f, animationSpec = tween(200)))
+                        .togetherWith(fadeOut(tween(150)) + scaleOut(targetScale = 0.94f, animationSpec = tween(150)))
+                },
+                label = "small_island_mode"
+            ) { kind ->
+                when (kind) {
+                    ActiveIslandKind.ESSENTIAL_APP -> {
+                        val info = uiState.essentialApp
+                        if (info != null) {
+                            SmallEssentialAppContent(
+                                info = info,
+                                spec = spec,
+                                nowMs = nowMs,
+                                progress = t,
+                                pillWidthDp = pillWidthDp,
+                                ledPulse = ledPulse
+                            )
+                        }
+                    }
+                    ActiveIslandKind.SCHEDULE_WARNING -> {
+                        val warning = uiState.scheduleWarning
+                        if (warning != null) {
+                            SmallScheduleWarningContent(
+                                warning = warning,
+                                spec = spec,
+                                nowMs = nowMs,
+                                progress = t,
+                                ledPulse = ledPulse
+                            )
+                        }
+                    }
+                    ActiveIslandKind.CELEBRATION -> {
+                        val cel = uiState.activeCelebration
+                        if (cel != null) {
+                            SmallCelebrationContent(
+                                celebration = cel,
+                                spec = spec,
+                                progress = t,
+                                pillWidthDp = pillWidthDp,
+                                ledPulse = ledPulse
+                            )
+                        }
+                    }
+                    ActiveIslandKind.NOTIFICATION_SUMMARY -> {
+                        SmallNotificationSummaryContent(
+                            blockerState = blockerState,
                             spec = spec,
-                            nowMs = nowMs,
-                            scale = scale,
+                            progress = t,
+                            pillWidthDp = pillWidthDp,
                             ledPulse = ledPulse
                         )
                     }
-                }
-                ActiveIslandKind.SCHEDULE_WARNING -> {
-                    val warning = uiState.scheduleWarning
-                    if (warning != null) {
-                        SmallScheduleWarningContent(
-                            warning = warning,
+                    ActiveIslandKind.SETTINGS_PREVIEW -> {
+                        SmallSettingsPreviewContent(
                             spec = spec,
-                            nowMs = nowMs,
-                            scale = scale,
+                            progress = t,
                             ledPulse = ledPulse
                         )
                     }
+                    ActiveIslandKind.ALIGNMENT_GUIDE,
+                    ActiveIslandKind.NONE -> Unit
                 }
-                ActiveIslandKind.CELEBRATION -> {
-                    val cel = uiState.activeCelebration
-                    if (cel != null) {
-                        SmallCelebrationContent(
-                            celebration = cel,
-                            spec = spec,
-                            scale = scale,
-                            ledPulse = ledPulse
-                        )
-                    }
-                }
-                ActiveIslandKind.NOTIFICATION_SUMMARY -> {
-                    SmallNotificationSummaryContent(
-                        blockerState = blockerState,
-                        spec = spec,
-                        scale = scale,
-                        ledPulse = ledPulse
-                    )
-                }
-                ActiveIslandKind.SETTINGS_PREVIEW -> {
-                    SmallSettingsPreviewContent(
-                        spec = spec,
-                        scale = scale,
-                        ledPulse = ledPulse
-                    )
-                }
-                ActiveIslandKind.NONE -> Unit
             }
+        }
+    }
+}
+
+/**
+ * Symmetric 3-zone layout keeping a clean center gap for the front camera punch hole so neither
+ * wing can ever collide with the camera cutout at any width (116dp..188dp).
+ */
+@Composable
+private fun CompactCameraWingRow(
+    progress: Float,
+    leftContent: @Composable () -> Unit,
+    rightContent: @Composable () -> Unit
+) {
+    val cameraGapDp = (20f + 6f * progress).dp
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            leftContent()
+        }
+        Spacer(modifier = Modifier.width(cameraGapDp))
+        Box(
+            modifier = Modifier.weight(1f),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            rightContent()
         }
     }
 }
@@ -461,74 +588,73 @@ private fun SmallEssentialAppContent(
     info: DynamicIslandEssentialApp,
     spec: DynamicIslandVisualSpec,
     nowMs: Long,
-    scale: Float,
+    progress: Float,
+    pillWidthDp: Float,
     ledPulse: Float
 ) {
     val palette = spec.palette
     val timerText = if (info.isScheduled && info.scheduledEndMs != null && info.scheduledEndMs > 0L) {
-        formatShortCountdown(info.scheduledEndMs - nowMs)
+        formatCompactCountdown(info.scheduledEndMs - nowMs)
     } else {
-        formatElapsed(nowMs - info.sessionStartMs)
+        formatCompactElapsed(nowMs - info.sessionStartMs)
     }
+    val badgeSize = (16f + 4f * progress).dp
+    val iconSize = (9.5f + 2f * progress).dp
+    val textSp = (9.5f + 1.5f * progress).sp
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((6f * scale).dp),
-            modifier = Modifier.weight(1f, fill = false)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size((20f * scale).dp)
-                    .clip(CircleShape)
-                    .background(palette.primary.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center
+    CompactCameraWingRow(
+        progress = progress,
+        leftContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = "Return to Focus Lock",
-                    tint = palette.primary,
-                    modifier = Modifier.size((11f * scale).dp)
+                Box(
+                    modifier = Modifier
+                        .size(badgeSize)
+                        .clip(CircleShape)
+                        .background(palette.primary.copy(alpha = 0.20f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = "Return to Focus Lock",
+                        tint = palette.primary,
+                        modifier = Modifier.size(iconSize)
+                    )
+                }
+                PulsingStatusDot(
+                    color = spec.dotLedColor,
+                    pulse = ledPulse,
+                    dotDp = 5.5f + 1.5f * progress
                 )
+                if (pillWidthDp >= 166f) {
+                    Text(
+                        text = info.appLabel,
+                        fontFamily = palette.displayFont,
+                        fontSize = (9f + 1f * progress).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textPrimary,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
-            Text(
-                text = info.appLabel.uppercase(),
-                fontFamily = palette.displayFont,
-                fontSize = (10.5f * scale).sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = (0.5f * scale).sp,
-                color = palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        // Camera punch-hole clear space bridge
-        Spacer(modifier = Modifier.width((20f * scale).dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((5f * scale).dp)
-        ) {
-            PulsingStatusDot(
-                color = spec.dotLedColor,
-                pulse = ledPulse,
-                scale = scale
-            )
+        },
+        rightContent = {
             Text(
                 text = timerText,
                 fontFamily = palette.numeralFont,
-                fontSize = (11f * scale).sp,
+                fontSize = textSp,
                 fontWeight = FontWeight.Bold,
                 color = palette.textPrimary,
+                maxLines = 1,
+                softWrap = false,
                 style = TextStyle(fontFeatureSettings = "tnum")
             )
         }
-    }
+    )
 }
 
 @Composable
@@ -536,266 +662,245 @@ private fun SmallScheduleWarningContent(
     warning: DynamicIslandScheduleWarning,
     spec: DynamicIslandVisualSpec,
     nowMs: Long,
-    scale: Float,
+    progress: Float,
     ledPulse: Float
 ) {
     val palette = spec.palette
     val remainingMs = (warning.startTimeMs - nowMs).coerceAtLeast(0L)
-    val countdownText = formatShortCountdown(remainingMs)
+    val countdownText = formatCompactCountdown(remainingMs)
+    val badgeSize = (16f + 4f * progress).dp
+    val iconSize = (9.5f + 2f * progress).dp
+    val textSp = (9.5f + 1.5f * progress).sp
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((6f * scale).dp),
-            modifier = Modifier.weight(1f, fill = false)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size((20f * scale).dp)
-                    .clip(CircleShape)
-                    .background(palette.warning.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center
+    // Small island stays super clean: icon + pulsing amber dot on left, just the countdown timer on right.
+    CompactCameraWingRow(
+        progress = progress,
+        leftContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.Schedule,
-                    contentDescription = "Upcoming Schedule",
-                    tint = palette.warning,
-                    modifier = Modifier.size((12f * scale).dp)
+                Box(
+                    modifier = Modifier
+                        .size(badgeSize)
+                        .clip(CircleShape)
+                        .background(palette.warning.copy(alpha = 0.20f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Schedule,
+                        contentDescription = "Upcoming Schedule",
+                        tint = palette.warning,
+                        modifier = Modifier.size(iconSize)
+                    )
+                }
+                PulsingStatusDot(
+                    color = palette.warning,
+                    pulse = ledPulse,
+                    dotDp = 5.5f + 1.5f * progress
                 )
             }
-            Text(
-                text = warning.scheduleName,
-                fontFamily = palette.displayFont,
-                fontSize = (10.5f * scale).sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-
-        Spacer(modifier = Modifier.width((18f * scale).dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((4f * scale).dp)
-        ) {
-            PulsingStatusDot(
-                color = palette.warning,
-                pulse = ledPulse,
-                scale = scale
-            )
+        },
+        rightContent = {
             Text(
                 text = countdownText,
                 fontFamily = palette.numeralFont,
-                fontSize = (11.5f * scale).sp,
+                fontSize = textSp,
                 fontWeight = FontWeight.Bold,
                 color = palette.warning,
+                maxLines = 1,
+                softWrap = false,
                 style = TextStyle(fontFeatureSettings = "tnum")
             )
-            Icon(
-                imageVector = Icons.Outlined.KeyboardArrowDown,
-                contentDescription = "Expand",
-                tint = palette.textSecondary,
-                modifier = Modifier.size((13f * scale).dp)
-            )
         }
-    }
+    )
 }
 
 @Composable
 private fun SmallCelebrationContent(
     celebration: DynamicIslandCelebration,
     spec: DynamicIslandVisualSpec,
-    scale: Float,
+    progress: Float,
+    pillWidthDp: Float,
     ledPulse: Float
 ) {
     val palette = spec.palette
     val accent = celebrationAccentColor(celebration.type, palette)
     val icon = celebrationIcon(celebration.type)
+    val badgeSize = (16f + 4f * progress).dp
+    val iconSize = (9.5f + 2f * progress).dp
+    val compactLabel = if (pillWidthDp < 156f) {
+        when (celebration.type) {
+            DynamicIslandCelebrationType.STREAK -> "${celebration.streakDays}D"
+            DynamicIslandCelebrationType.DAILY_GOAL -> "${celebration.goalPercent}%"
+            DynamicIslandCelebrationType.RANK_UP -> "RANK+"
+        }
+    } else {
+        celebration.badgeText.ifBlank { celebration.title }
+    }
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((6f * scale).dp),
-            modifier = Modifier.weight(1f, fill = false)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size((20f * scale).dp)
-                    .clip(CircleShape)
-                    .background(accent.copy(alpha = 0.20f)),
-                contentAlignment = Alignment.Center
+    CompactCameraWingRow(
+        progress = progress,
+        leftContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size((12f * scale).dp)
+                Box(
+                    modifier = Modifier
+                        .size(badgeSize)
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.22f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = celebration.title,
+                        tint = accent,
+                        modifier = Modifier.size(iconSize)
+                    )
+                }
+                PulsingStatusDot(
+                    color = accent,
+                    pulse = ledPulse,
+                    dotDp = 5.5f + 1.5f * progress
                 )
             }
+        },
+        rightContent = {
             Text(
-                text = celebration.title,
-                fontFamily = palette.displayFont,
-                fontSize = (10.5f * scale).sp,
+                text = compactLabel,
+                fontFamily = JetBrainsMono,
+                fontSize = (9f + 1.2f * progress).sp,
                 fontWeight = FontWeight.Bold,
-                color = palette.textPrimary,
+                color = accent,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }
-
-        Spacer(modifier = Modifier.width((16f * scale).dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((5f * scale).dp)
-        ) {
-            PulsingStatusDot(color = accent, pulse = ledPulse, scale = scale)
-            if (celebration.badgeText.isNotBlank()) {
-                Text(
-                    text = celebration.badgeText,
-                    fontFamily = JetBrainsMono,
-                    fontSize = (9.5f * scale).sp,
-                    fontWeight = FontWeight.Bold,
-                    color = accent
-                )
-            }
-        }
-    }
+    )
 }
 
 @Composable
 private fun SmallNotificationSummaryContent(
     blockerState: NotificationBlockerState,
     spec: DynamicIslandVisualSpec,
-    scale: Float,
+    progress: Float,
+    pillWidthDp: Float,
     ledPulse: Float
 ) {
     val palette = spec.palette
     val count = blockerState.totalBlockedCount
+    val badgeSize = (16f + 4f * progress).dp
+    val iconSize = (9.5f + 2f * progress).dp
+    val countLabel = if (pillWidthDp >= 158f) "$count NEW" else "$count"
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((6f * scale).dp),
-            modifier = Modifier.weight(1f, fill = false)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size((20f * scale).dp)
-                    .clip(CircleShape)
-                    .background(palette.primary.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center
+    CompactCameraWingRow(
+        progress = progress,
+        leftContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Outlined.NotificationsOff,
-                    contentDescription = "Blocked notifications",
-                    tint = palette.primary,
-                    modifier = Modifier.size((12f * scale).dp)
+                Box(
+                    modifier = Modifier
+                        .size(badgeSize)
+                        .clip(CircleShape)
+                        .background(palette.primary.copy(alpha = 0.20f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.NotificationsOff,
+                        contentDescription = "Blocked notifications",
+                        tint = palette.primary,
+                        modifier = Modifier.size(iconSize)
+                    )
+                }
+                PulsingStatusDot(
+                    color = spec.dotLedColor,
+                    pulse = ledPulse,
+                    dotDp = 5.5f + 1.5f * progress
                 )
             }
-            Text(
-                text = "$count Silenced",
-                fontFamily = palette.displayFont,
-                fontSize = (10.5f * scale).sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        },
+        rightContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = countLabel,
+                    fontFamily = JetBrainsMono,
+                    fontSize = (9.5f + 1.2f * progress).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = TextStyle(fontFeatureSettings = "tnum")
+                )
+                Icon(
+                    imageVector = Icons.Outlined.KeyboardArrowDown,
+                    contentDescription = "Expand summary",
+                    tint = palette.primary,
+                    modifier = Modifier.size((11f + 2f * progress).dp)
+                )
+            }
         }
-
-        Spacer(modifier = Modifier.width((20f * scale).dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((5f * scale).dp)
-        ) {
-            PulsingStatusDot(color = spec.dotLedColor, pulse = ledPulse, scale = scale)
-            Text(
-                text = "OPEN",
-                fontFamily = JetBrainsMono,
-                fontSize = (9.5f * scale).sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (0.4f * scale).sp,
-                color = palette.primary
-            )
-            Icon(
-                imageVector = Icons.Outlined.KeyboardArrowDown,
-                contentDescription = "Expand summary",
-                tint = palette.primary,
-                modifier = Modifier.size((13f * scale).dp)
-            )
-        }
-    }
+    )
 }
 
 @Composable
 private fun SmallSettingsPreviewContent(
     spec: DynamicIslandVisualSpec,
-    scale: Float,
+    progress: Float,
     ledPulse: Float
 ) {
     val palette = spec.palette
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((5f * scale).dp)
-        ) {
-            PulsingStatusDot(color = spec.dotLedColor, pulse = ledPulse, scale = scale)
+    val badgeSize = (16f + 4f * progress).dp
+    val iconSize = (9.5f + 2f * progress).dp
+
+    CompactCameraWingRow(
+        progress = progress,
+        leftContent = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(badgeSize)
+                        .clip(CircleShape)
+                        .background(palette.primary.copy(alpha = 0.20f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = "Live preview",
+                        tint = palette.primary,
+                        modifier = Modifier.size(iconSize)
+                    )
+                }
+                PulsingStatusDot(
+                    color = spec.dotLedColor,
+                    pulse = ledPulse,
+                    dotDp = 5.5f + 1.5f * progress
+                )
+            }
+        },
+        rightContent = {
             Text(
-                text = if (spec.theme == DynamicIslandTheme.DOT) "DOT MATRIX" else "MATERIAL U",
-                fontFamily = palette.displayFont,
-                fontSize = (10f * scale).sp,
+                text = "05:00",
+                fontFamily = palette.numeralFont,
+                fontSize = (9.5f + 1.5f * progress).sp,
                 fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
+                color = palette.textPrimary,
+                maxLines = 1,
+                softWrap = false,
+                style = TextStyle(fontFeatureSettings = "tnum")
             )
         }
-
-        // Camera punch-hole alignment reticle in center
-        Icon(
-            imageVector = Icons.Outlined.CenterFocusWeak,
-            contentDescription = "Punch hole center alignment",
-            tint = palette.primary.copy(alpha = 0.85f),
-            modifier = Modifier.size((14f * scale).dp)
-        )
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy((4f * scale).dp)
-        ) {
-            Text(
-                text = "ALIGN",
-                fontFamily = JetBrainsMono,
-                fontSize = (9.5f * scale).sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.textSecondary
-            )
-            Icon(
-                imageVector = Icons.Outlined.KeyboardArrowDown,
-                contentDescription = "Tap to preview expanded",
-                tint = palette.primary,
-                modifier = Modifier.size((12f * scale).dp)
-            )
-        }
-    }
+    )
 }
 
 /**
@@ -820,7 +925,7 @@ private fun ExpandedLargeIslandOverlay(
     val outsideInteraction = remember { MutableInteractionSource() }
     val cardInteraction = remember { MutableInteractionSource() }
     val cardShape = remember { RoundedCornerShape(30.dp) }
-    val topMargin = topOffsetDp.coerceIn(4, 14).dp
+    val topMargin = topOffsetDp.coerceIn(4, 36).dp
 
     Box(
         modifier = Modifier
@@ -962,6 +1067,7 @@ private fun ExpandedLargeIslandOverlay(
                         )
                     }
                     ActiveIslandKind.ESSENTIAL_APP,
+                    ActiveIslandKind.ALIGNMENT_GUIDE,
                     ActiveIslandKind.NONE -> Unit
                 }
             }
@@ -1470,9 +1576,9 @@ private fun StatChip(label: String, value: String, color: Color) {
 private fun PulsingStatusDot(
     color: Color,
     pulse: Float,
-    scale: Float
+    dotDp: Float
 ) {
-    Canvas(modifier = Modifier.size((8f * scale).dp)) {
+    Canvas(modifier = Modifier.size(dotDp.dp)) {
         drawCircle(
             color = color.copy(alpha = 0.28f * pulse),
             radius = size.minDimension * 0.5f
@@ -1510,14 +1616,25 @@ private fun formatShortCountdown(remainingMs: Long): String {
     }
 }
 
-private fun formatElapsed(elapsedMs: Long): String {
+private fun formatCompactCountdown(remainingMs: Long): String {
+    val totalSec = (remainingMs.coerceAtLeast(0L) + 999L) / 1000L
+    val hours = totalSec / 3600L
+    val mins = (totalSec % 3600L) / 60L
+    val secs = totalSec % 60L
+    return when {
+        hours > 0 -> String.format(Locale.US, "%dh%02d", hours, mins)
+        else -> String.format(Locale.US, "%02d:%02d", mins, secs)
+    }
+}
+
+private fun formatCompactElapsed(elapsedMs: Long): String {
     val totalSec = elapsedMs.coerceAtLeast(0L) / 1000L
     val mins = totalSec / 60L
     val secs = totalSec % 60L
     return if (mins >= 60L) {
         val hours = mins / 60L
         val remMins = mins % 60L
-        String.format(Locale.US, "%dh %02dm", hours, remMins)
+        String.format(Locale.US, "%dh%02d", hours, remMins)
     } else {
         String.format(Locale.US, "%02d:%02d", mins, secs)
     }

@@ -79,7 +79,7 @@ class LensLauncherActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (hasPaused && System.currentTimeMillis() - launchStartedAtMs > 450L) {
+        if (hasPaused && System.currentTimeMillis() - launchStartedAtMs > 250L) {
             sendLockAction("MAXIMIZE")
             finish()
             @Suppress("DEPRECATION")

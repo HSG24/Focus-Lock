@@ -94,7 +94,10 @@ import kotlin.math.roundToInt
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
@@ -137,7 +140,7 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 
-class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
+class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
 
     companion object {
         private const val OVERLAY_PREFS = "focus_lock_overlay_prefs"
@@ -172,6 +175,15 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         @Volatile
         var isShowingSuccessOverlay: Boolean = false
 
+        @Volatile
+        var isMinimizedNow: Boolean = false
+
+        @Volatile
+        var minimizeTimestampMs: Long = 0L
+
+        @Volatile
+        var hasObservedEssentialAppResume: Boolean = false
+
         fun clampBubblePosition(
             x: Int,
             y: Int,
@@ -191,12 +203,16 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
 
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateRegistryController = SavedStateRegistryController.create(this)
+    private val serviceViewModelStore = ViewModelStore()
 
     override val savedStateRegistry: SavedStateRegistry
         get() = savedStateRegistryController.savedStateRegistry
 
     override val lifecycle: Lifecycle
         get() = lifecycleRegistry
+
+    override val viewModelStore: ViewModelStore
+        get() = serviceViewModelStore
 
     private var windowManager: WindowManager? = null
     private var overlayContainer: DraggableOverlayContainer? = null
@@ -245,7 +261,11 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
 
     private fun setMinimized(minimized: Boolean) {
         isMinimizedVolatile = minimized
+        isMinimizedNow = minimized
         isMinimizedState.value = minimized
+        if (!minimized) {
+            hasObservedEssentialAppResume = false
+        }
     }
 
     private fun persistActiveSession(
@@ -384,75 +404,103 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             var cachedAllowedPackages: Set<String> = emptySet()
 
             while (isActive) {
-                if (isMinimizedVolatile) {
-                    val currentMinimizeTs = minimizeTimestamp
-                    if (currentMinimizeTs != trackedSessionMinimizeTs) {
-                        trackedSessionMinimizeTs = currentMinimizeTs
-                        lastQueryTime = currentMinimizeTs
-                        sessionAllowedPkg = null
-                        lastObservedForegroundPkg = null
-                        unauthorizedStreak = 0
-                        cachedHomePackages = getHomeLauncherPackages()
-                        cachedAllowedPackages = getAllowedPackages()
-                    }
-
-                    val settings = FocusSettingsRepository.getCurrent(this@LockService)
-                    val graceMs = settings.appSwitchGraceSeconds * 1000L
-                    val now = System.currentTimeMillis()
-                    val homePackages = cachedHomePackages
-
-                    val queryStart = minOf(lastQueryTime, now)
-                    val events = usageStatsManager.queryEvents(queryStart, now)
-                    var latestEventTs = queryStart
-                    while (events.hasNextEvent()) {
-                        val event = UsageEvents.Event()
-                        events.getNextEvent(event)
-                        if (event.timeStamp > latestEventTs) {
-                            latestEventTs = event.timeStamp
+                var pollDelayMs = 400L
+                runCatching {
+                    if (isMinimizedVolatile) {
+                        pollDelayMs = 200L
+                        val currentMinimizeTs = minimizeTimestamp
+                        if (currentMinimizeTs != trackedSessionMinimizeTs) {
+                            trackedSessionMinimizeTs = currentMinimizeTs
+                            lastQueryTime = currentMinimizeTs
+                            sessionAllowedPkg = null
+                            hasObservedEssentialAppResume = false
+                            lastObservedForegroundPkg = null
+                            unauthorizedStreak = 0
+                            cachedHomePackages = getHomeLauncherPackages()
+                            cachedAllowedPackages = getAllowedPackages() - cachedHomePackages
                         }
-                        if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
-                            val pkg = event.packageName
-                            if (pkg != null && pkg != packageName && pkg !in transientSystemPackages) {
-                                if (sessionAllowedPkg == null &&
-                                    pkg !in homePackages &&
-                                    event.timeStamp <= currentMinimizeTs + graceMs
-                                ) {
-                                    sessionAllowedPkg = pkg
-                                }
 
-                                if (event.timeStamp >= currentMinimizeTs + 800L) {
-                                    lastObservedForegroundPkg = pkg
+                        val settings = FocusSettingsRepository.getCurrent(this@LockService)
+                        val graceMs = settings.appSwitchGraceSeconds * 1000L
+                        val now = System.currentTimeMillis()
+                        val homePackages = cachedHomePackages
+
+                        val queryStart = minOf(lastQueryTime, now)
+                        val events = usageStatsManager.queryEvents(queryStart, now)
+                        var latestEventTs = queryStart
+                        var instantMaximize = false
+
+                        while (events != null && events.hasNextEvent()) {
+                            val event = UsageEvents.Event()
+                            events.getNextEvent(event)
+                            if (event.timeStamp > latestEventTs) {
+                                latestEventTs = event.timeStamp
+                            }
+                            if (event.eventType == UsageEvents.Event.ACTIVITY_RESUMED) {
+                                val pkg = event.packageName
+                                if (pkg != null && pkg != packageName && pkg !in transientSystemPackages) {
+                                    if (pkg in homePackages) {
+                                        if (sessionAllowedPkg != null) {
+                                            // User already entered the essential app and then pressed Home -> snap back immediately!
+                                            lastObservedForegroundPkg = pkg
+                                            instantMaximize = true
+                                        } else if (event.timeStamp >= currentMinimizeTs + 350L) {
+                                            lastObservedForegroundPkg = pkg
+                                        }
+                                    } else {
+                                        if (sessionAllowedPkg == null &&
+                                            (event.timeStamp <= currentMinimizeTs + graceMs || pkg in cachedAllowedPackages)
+                                        ) {
+                                            sessionAllowedPkg = pkg
+                                            hasObservedEssentialAppResume = true
+                                        }
+                                        if (sessionAllowedPkg != null || event.timeStamp >= currentMinimizeTs + 250L) {
+                                            lastObservedForegroundPkg = pkg
+                                        }
+                                    }
                                 }
                             }
                         }
-                    }
-                    lastQueryTime = maxOf(lastQueryTime, latestEventTs + 1L)
+                        lastQueryTime = maxOf(lastQueryTime, latestEventTs + 1L)
 
-                    if (now > currentMinimizeTs + graceMs) {
-                        val fgPkg = lastObservedForegroundPkg
-                        val isAllowed = fgPkg == null ||
-                            fgPkg in cachedAllowedPackages ||
-                            fgPkg == sessionAllowedPkg
-                        if (!isAllowed) {
-                            unauthorizedStreak++
-                            if (unauthorizedStreak >= 2) {
-                                unauthorizedStreak = 0
-                                launch(Dispatchers.Main) {
+                        if (instantMaximize) {
+                            unauthorizedStreak = 0
+                            launch(Dispatchers.Main) {
+                                if (isMinimizedVolatile) {
                                     setMinimized(false)
                                     updateOverlayState(false)
                                 }
                             }
-                        } else {
-                            unauthorizedStreak = 0
+                        } else if (now > currentMinimizeTs + graceMs) {
+                            val fgPkg = lastObservedForegroundPkg
+                            val isAllowed = fgPkg == null ||
+                                fgPkg in cachedAllowedPackages ||
+                                fgPkg == sessionAllowedPkg
+                            if (!isAllowed) {
+                                val isHome = fgPkg in homePackages
+                                unauthorizedStreak++
+                                if (isHome || unauthorizedStreak >= 2) {
+                                    unauthorizedStreak = 0
+                                    launch(Dispatchers.Main) {
+                                        if (isMinimizedVolatile) {
+                                            setMinimized(false)
+                                            updateOverlayState(false)
+                                        }
+                                    }
+                                }
+                            } else {
+                                unauthorizedStreak = 0
+                            }
                         }
+                    } else {
+                        sessionAllowedPkg = null
+                        hasObservedEssentialAppResume = false
+                        lastObservedForegroundPkg = null
+                        unauthorizedStreak = 0
+                        cachedAllowedPackages = emptySet()
                     }
-                } else {
-                    sessionAllowedPkg = null
-                    lastObservedForegroundPkg = null
-                    unauthorizedStreak = 0
-                    cachedAllowedPackages = emptySet()
                 }
-                delay(400)
+                delay(pollDelayMs)
             }
         }
     }
@@ -485,9 +533,13 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                 setMinimized(false)
                 updateOverlayState(false)
             } else {
-                val now = System.currentTimeMillis()
-                if (!isMinimizedVolatile || now - minimizeTimestamp > 500L) {
+                // Only minimize if not already minimized so launcher activities do not reset
+                // minimizeTimestamp or wipe sessionAllowedPkg after launchAllowedApp().
+                if (!isMinimizedVolatile) {
+                    val now = System.currentTimeMillis()
                     minimizeTimestamp = now
+                    minimizeTimestampMs = now
+                    hasObservedEssentialAppResume = false
                     setMinimized(true)
                     updateOverlayState(true)
                 }
@@ -706,21 +758,29 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         val cView = composeView ?: return
         val wm = windowManager ?: return
 
-        if (minimized) {
-            DynamicIslandManager.showEssentialAppMode(
-                context = applicationContext,
-                appLabel = currentEssentialAppLabel,
-                packageName = currentEssentialAppPackage,
-                sessionStartMs = if (startTime > 0L) startTime else System.currentTimeMillis(),
-                isScheduled = isScheduledSession,
-                scheduledEndMs = activeScheduleEndTimeMs.takeIf { it > 0L },
-                blockedCount = NotificationBlockerRepository.getCurrent(applicationContext).activeSessionBlocked.size
-            )
+        val settings = FocusSettingsRepository.getCurrent(applicationContext)
+        val useDynamicIsland = minimized &&
+            settings.dynamicIslandEnabled &&
+            settings.dynamicIslandEssentialAppEnabled &&
+            runCatching { Settings.canDrawOverlays(this) }.getOrDefault(false)
+
+        if (useDynamicIsland) {
+            runCatching {
+                DynamicIslandManager.showEssentialAppMode(
+                    context = applicationContext,
+                    appLabel = currentEssentialAppLabel,
+                    packageName = currentEssentialAppPackage,
+                    sessionStartMs = if (startTime > 0L) startTime else System.currentTimeMillis(),
+                    isScheduled = isScheduledSession,
+                    scheduledEndMs = activeScheduleEndTimeMs.takeIf { it > 0L },
+                    blockedCount = NotificationBlockerRepository.getCurrent(applicationContext).activeSessionBlocked.size
+                )
+            }
         } else {
-            DynamicIslandManager.hideEssentialAppMode(applicationContext)
+            runCatching { DynamicIslandManager.hideEssentialAppMode(applicationContext) }
         }
 
-        val layoutParams = if (minimized) {
+        val layoutParams = if (minimized && useDynamicIsland) {
             currentMinimizedParams = null
             WindowManager.LayoutParams(
                 1,
@@ -735,6 +795,20 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                 x = 0
                 y = 0
             }
+        } else if (minimized) {
+            val (bx, by) = loadOrInitBubblePosition()
+            WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.START
+                x = bx
+                y = by
+            }.also { currentMinimizedParams = it }
         } else {
             currentMinimizedParams = null
             WindowManager.LayoutParams(
@@ -747,18 +821,29 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.CENTER
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
                 applyHighRefreshRate(this)
             }
         }
 
-        cView.visibility = if (minimized) android.view.View.GONE else android.view.View.VISIBLE
-        container.alpha = if (minimized) 0f else 1f
+        val hideSelfView = minimized && useDynamicIsland
+        cView.visibility = if (hideSelfView) android.view.View.GONE else android.view.View.VISIBLE
+        container.alpha = if (hideSelfView) 0f else 1f
         cView.layoutParams = FrameLayout.LayoutParams(
-            if (minimized) 1 else FrameLayout.LayoutParams.MATCH_PARENT,
-            if (minimized) 1 else FrameLayout.LayoutParams.MATCH_PARENT
+            when {
+                hideSelfView -> 1
+                minimized -> FrameLayout.LayoutParams.WRAP_CONTENT
+                else -> FrameLayout.LayoutParams.MATCH_PARENT
+            },
+            when {
+                hideSelfView -> 1
+                minimized -> FrameLayout.LayoutParams.WRAP_CONTENT
+                else -> FrameLayout.LayoutParams.MATCH_PARENT
+            }
         )
 
         @Suppress("DEPRECATION")
@@ -775,13 +860,16 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                 )
         }
 
-        wm.updateViewLayout(container, layoutParams)
+        runCatching { wm.updateViewLayout(container, layoutParams) }
     }
 
     private fun launchAllowedApp(app: AllowedApp) {
         currentEssentialAppLabel = app.label.ifBlank { "Essential App" }
         currentEssentialAppPackage = app.packageName
-        minimizeTimestamp = System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        minimizeTimestamp = now
+        minimizeTimestampMs = now
+        hasObservedEssentialAppResume = false
         setMinimized(true)
         updateOverlayState(true)
 
@@ -810,6 +898,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         val cView = ComposeView(this).apply {
             setViewTreeLifecycleOwner(this@LockService)
             setViewTreeSavedStateRegistryOwner(this@LockService)
+            setViewTreeViewModelStoreOwner(this@LockService)
 
             setContent {
                 val settingsState by FocusSettingsRepository.observe(this@LockService).collectAsState()
@@ -835,7 +924,50 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                             onDismiss = { stopLock() }
                         )
                     } else if (minimized) {
-                        Spacer(modifier = Modifier.size(0.dp))
+                        if (!(settingsState.dynamicIslandEnabled && settingsState.dynamicIslandEssentialAppEnabled)) {
+                            val palette = LocalFocusTheme.current
+                            Surface(
+                                onClick = {
+                                    setMinimized(false)
+                                    updateOverlayState(false)
+                                },
+                                shape = RoundedCornerShape(999.dp),
+                                color = palette.surfaceElevated.copy(alpha = 0.96f),
+                                border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.7f)),
+                                shadowElevation = 10.dp,
+                                modifier = Modifier
+                                    .wrapContentSize()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("fallback_return_lock_pill")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.DragIndicator,
+                                        contentDescription = "Drag return button",
+                                        tint = palette.textSecondary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = "Return to Focus Lock",
+                                        tint = palette.primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Return to Lock",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = palette.textPrimary,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.size(0.dp))
+                        }
                     } else if (scheduledMode) {
                         val goalMs = settingsState.dailyGoalMinutes.coerceAtLeast(1L) * 60_000L
                         val dailyPct = ((xpState.todayFocusMs.toFloat() / goalMs.toFloat()) * 100f).toInt().coerceIn(0, 999)
@@ -893,6 +1025,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         val container = DraggableOverlayContainer(this).apply {
             setViewTreeLifecycleOwner(this@LockService)
             setViewTreeSavedStateRegistryOwner(this@LockService)
+            setViewTreeViewModelStoreOwner(this@LockService)
             addView(
                 cView,
                 FrameLayout.LayoutParams(
@@ -917,7 +1050,9 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.CENTER
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
             applyHighRefreshRate(this)
@@ -1067,6 +1202,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     }
 
     private fun removeOverlayView() {
+        runCatching { composeView?.disposeComposition() }
         if (overlayContainer != null) {
             runCatching { windowManager?.removeView(overlayContainer) }
             overlayContainer = null
@@ -1316,7 +1452,8 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         val appCtx = applicationContext
 
         val settings = FocusSettingsRepository.getCurrent(appCtx)
-        val deliverSummaryViaIsland = settings.dynamicIslandNotificationSummaryEnabled &&
+        val deliverSummaryViaIsland = settings.dynamicIslandEnabled &&
+            settings.dynamicIslandNotificationSummaryEnabled &&
             runCatching { Settings.canDrawOverlays(appCtx) }.getOrDefault(false)
         val hasBlockedNotifications = NotificationBlockerRepository.finalizeSessionOnUnlock(
             context = appCtx,
@@ -1379,28 +1516,30 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         removeOverlayView()
 
         val appCtx = applicationContext
-        DynamicIslandManager.hideEssentialAppMode(appCtx)
         val hasBlockedNotifications = finalizeSessionDataOnce(System.currentTimeMillis(), overrideDurationMs)
         pendingHasBlockedNotifications = false
 
-        if (hasBlockedNotifications) {
-            val settings = FocusSettingsRepository.getCurrent(appCtx)
-            val deliverSummaryViaIsland = settings.dynamicIslandNotificationSummaryEnabled &&
-                runCatching { Settings.canDrawOverlays(appCtx) }.getOrDefault(false)
-            if (deliverSummaryViaIsland) {
-                DynamicIslandManager.showNotificationSummary(appCtx)
-            } else {
-                runCatching {
-                    val launchIntent = Intent(appCtx, MainActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        putExtra(MainActivity.EXTRA_SHOW_UNLOCK_SUMMARY, true)
-                    }
-                    startActivity(launchIntent)
+        val settings = FocusSettingsRepository.getCurrent(appCtx)
+        val deliverSummaryViaIsland = settings.dynamicIslandEnabled &&
+            settings.dynamicIslandNotificationSummaryEnabled &&
+            runCatching { Settings.canDrawOverlays(appCtx) }.getOrDefault(false)
+
+        if (hasBlockedNotifications && !deliverSummaryViaIsland) {
+            runCatching {
+                val launchIntent = Intent(appCtx, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    putExtra(MainActivity.EXTRA_SHOW_UNLOCK_SUMMARY, true)
                 }
+                startActivity(launchIntent)
             }
         }
 
-        DynamicIslandManager.onDeviceOrLockUnlocked(appCtx)
+        // Single atomic transition: clears Essential App Mode, activates persistent Notification
+        // Summary island if applicable, and promotes queued celebrations only when unlocked.
+        DynamicIslandManager.onFocusSessionEnded(
+            context = appCtx,
+            showNotificationSummaryIfAvailable = hasBlockedNotifications && deliverSummaryViaIsland
+        )
         stopSelf()
     }
 
@@ -1415,6 +1554,8 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         snapAnimator?.cancel()
         isRunning = false
         isScheduledSession = false
+        isMinimizedNow = false
+        hasObservedEssentialAppResume = false
         currentSessionStartTimeMs = 0L
         DynamicIslandManager.hideEssentialAppMode(applicationContext)
         NothingFocusWidgetUpdater.scheduleUpdateAll(applicationContext)
@@ -1422,6 +1563,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         scope.cancel()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         removeOverlayView()
+        serviceViewModelStore.clear()
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

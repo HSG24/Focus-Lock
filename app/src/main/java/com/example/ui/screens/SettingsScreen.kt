@@ -547,8 +547,12 @@ fun SettingsScreen(
                                 SettingsNavRow(
                                     icon = Icons.Outlined.CenterFocusWeak,
                                     title = "Dynamic Island",
-                                    subtitle = "${settingsState.dynamicIslandTheme.displayName} · Punch-hole position & modules",
-                                    badgeText = "$enabledIslandCount/4",
+                                    subtitle = if (settingsState.dynamicIslandEnabled) {
+                                        "${settingsState.dynamicIslandTheme.displayName} · ${settingsState.dynamicIslandCoexistenceMode.shortLabel} placement"
+                                    } else {
+                                        "Turned off"
+                                    },
+                                    badgeText = if (settingsState.dynamicIslandEnabled) "$enabledIslandCount/4" else "Off",
                                     onClick = { activeSubPage = SettingsSubPage.DYNAMIC_ISLAND },
                                     testTag = "settings_nav_dynamic_island"
                                 )

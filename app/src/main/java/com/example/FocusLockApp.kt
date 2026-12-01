@@ -8,6 +8,6 @@ class FocusLockApp : Application() {
     override fun onCreate() {
         super.onCreate()
         FocusStatsRepository.initialize(this)
-        ScheduleAlarmScheduler.syncAllAlarms(this)
+        runCatching { ScheduleAlarmScheduler.syncAllAlarms(this) }
     }
 }

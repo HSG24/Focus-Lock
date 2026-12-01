@@ -285,8 +285,21 @@ object FocusScheduleRepository {
                 }
             )
         }
-        ScheduleAlarmScheduler.syncAllAlarms(context)
+        runCatching { ScheduleAlarmScheduler.syncAllAlarms(context) }
         NothingFocusWidgetUpdater.scheduleUpdateAll(context)
+    }
+
+    fun applyWarningMinutesToActiveSchedules(context: Context, minutes: Int) {
+        val clamped = minutes.coerceIn(1, 60)
+        mutate(context) { current ->
+            current.copy(
+                schedules = current.schedules.map { s ->
+                    if (s.warningMinutesBefore > 0) s.copy(warningMinutesBefore = clamped) else s
+                }
+            )
+        }
+        runCatching { ScheduleAlarmScheduler.syncAllAlarms(context) }
+        runCatching { com.example.service.DynamicIslandManager.refreshActiveScheduleWarning(context) }
     }
 
     fun markSkippedForToday(context: Context, scheduleId: String, nowMs: Long = System.currentTimeMillis()) {

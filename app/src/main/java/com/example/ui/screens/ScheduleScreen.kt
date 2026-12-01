@@ -302,6 +302,7 @@ fun ScheduleScreen(
     if (showCreateDialog) {
         ScheduleEditorDialog(
             initialSchedule = editingSchedule,
+            defaultWarningMinutes = settingsState.dynamicIslandScheduleWarningMinutes,
             onDismiss = { showCreateDialog = false },
             onSave = { saved ->
                 haptics.confirm()
@@ -733,6 +734,7 @@ private enum class ScheduleTimeTab { START, STOP }
 @Composable
 private fun ScheduleEditorDialog(
     initialSchedule: FocusSchedule?,
+    defaultWarningMinutes: Int,
     onDismiss: () -> Unit,
     onSave: (FocusSchedule) -> Unit
 ) {
@@ -775,8 +777,8 @@ private fun ScheduleEditorDialog(
             )
         )
     }
-    var warningMinutesBefore by remember(initialSchedule) {
-        mutableIntStateOf(initialSchedule?.warningMinutesBefore ?: 10)
+    var warningMinutesBefore by remember(initialSchedule, defaultWarningMinutes) {
+        mutableIntStateOf(initialSchedule?.warningMinutesBefore ?: defaultWarningMinutes)
     }
 
     val durationLabel = remember(startHour, startMinute, endHour, endMinute) {
@@ -1082,42 +1084,45 @@ private fun ScheduleEditorDialog(
                             color = if (warningMinutesBefore > 0) palette.primary else palette.textSecondary
                         )
                     }
-                    val warningChoices = listOf(0 to "Off", 5 to "5m", 10 to "10m", 15 to "15m", 30 to "30m")
+                    val warningRowOne = listOf(0 to "Off", 1 to "1m", 2 to "2m", 5 to "5m")
+                    val warningRowTwo = listOf(10 to "10m", 15 to "15m", 30 to "30m")
                     val warnChipShape = remember { RoundedCornerShape(10.dp) }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        warningChoices.forEach { (mins, label) ->
-                            val selected = warningMinutesBefore == mins
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(34.dp)
-                                    .clip(warnChipShape)
-                                    .background(
-                                        if (selected) palette.primary.copy(alpha = 0.16f)
-                                        else palette.surfaceElevated.copy(alpha = 0.55f)
+                    listOf(warningRowOne, warningRowTwo).forEach { rowChoices ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            rowChoices.forEach { (mins, label) ->
+                                val selected = warningMinutesBefore == mins
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(38.dp)
+                                        .clip(warnChipShape)
+                                        .background(
+                                            if (selected) palette.primary.copy(alpha = 0.16f)
+                                            else palette.surfaceElevated.copy(alpha = 0.55f)
+                                        )
+                                        .border(
+                                            width = if (selected) 1.2.dp else 0.75.dp,
+                                            color = if (selected) palette.primary else palette.borderHighlight.copy(alpha = 0.35f),
+                                            shape = warnChipShape
+                                        )
+                                        .clickable {
+                                            haptics.tick()
+                                            warningMinutesBefore = mins
+                                        }
+                                        .testTag("schedule_warning_option_$mins"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) palette.primary else palette.textSecondary
                                     )
-                                    .border(
-                                        width = if (selected) 1.2.dp else 0.75.dp,
-                                        color = if (selected) palette.primary else palette.borderHighlight.copy(alpha = 0.35f),
-                                        shape = warnChipShape
-                                    )
-                                    .clickable {
-                                        haptics.tick()
-                                        warningMinutesBefore = mins
-                                    }
-                                    .testTag("schedule_warning_option_$mins"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontFamily = JetBrainsMono,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) palette.primary else palette.textSecondary
-                                )
+                                }
                             }
                         }
                     }
