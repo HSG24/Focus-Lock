@@ -70,17 +70,17 @@ enum class DynamicIslandCoexistenceMode(
     AUTO_STACK(
         id = "auto_stack",
         shortLabel = "Auto",
-        description = "Drops cleanly below when music or another Dynamic Island is active."
+        description = "Drops below only while another island (Hotspot, Music, Calls, Timers) is active, then snaps right back up."
     ),
     ALWAYS_BELOW(
         id = "always_below",
-        shortLabel = "Below",
-        description = "Always floats neatly underneath the camera cutout so other island apps never overlap."
+        shortLabel = "Always Low",
+        description = "Always stays underneath the camera cutout even when no other island is showing."
     ),
     CUTOUT(
         id = "cutout",
         shortLabel = "Cutout",
-        description = "Always stays right at the camera punch hole."
+        description = "Always stays right on the camera punch hole."
     );
 
     companion object {

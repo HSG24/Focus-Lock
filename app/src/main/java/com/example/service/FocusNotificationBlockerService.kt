@@ -90,7 +90,19 @@ class FocusNotificationBlockerService : NotificationListenerService() {
                 cat == Notification.CATEGORY_STOPWATCH ||
                 cat == Notification.CATEGORY_PROGRESS
             val usesChronometer = notif.extras?.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false) == true
-            hasMediaSession || (isOngoing && (isMediaOrLiveCategory || usesChronometer))
+            val isSystemLiveBanner = if (isOngoing) {
+                val title = notif.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+                val text = notif.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+                val combined = "$title $text"
+                combined.contains("hotspot", ignoreCase = true) ||
+                    combined.contains("tethering", ignoreCase = true) ||
+                    combined.contains("screen record", ignoreCase = true) ||
+                    combined.contains("casting", ignoreCase = true) ||
+                    combined.contains("voice recorder", ignoreCase = true)
+            } else {
+                false
+            }
+            hasMediaSession || (isOngoing && (isMediaOrLiveCategory || usesChronometer || isSystemLiveBanner))
         }
         hasActiveExternalLiveActivity = hasExternal
         lastLiveActivityCheckMs = System.currentTimeMillis()

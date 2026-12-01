@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.IBinder
@@ -69,7 +70,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         private const val CHANNEL_ID = "focus_dynamic_island_channel"
         private const val NOTIF_ID = 42
         private const val ALIGNMENT_GUIDE_AUTO_HIDE_MS = 4_500L
-        private const val COEXISTENCE_POLL_MS = 1_200L
+        private const val COEXISTENCE_POLL_MS = 500L
         const val COEXISTENCE_STACK_OFFSET_DP = 44
 
         @Volatile
@@ -96,12 +97,17 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     private val mainScope = CoroutineScope(serviceJob + Dispatchers.Main.immediate)
 
     private var windowManager: WindowManager? = null
+    private var attachedWindowManager: WindowManager? = null
+    private var usingAccessibilityOverlay: Boolean = false
     private var overlayContainer: IslandOverlayContainer? = null
     private var composeView: ComposeView? = null
     private var lastAppliedSignature: String? = null
     private var lastAppliedExpanded: Boolean? = null
     private var lastStartId: Int = -1
     private var stackedBelowCutout: Boolean = false
+    private var coexistenceExtraStackDp: Int = 0
+    private var normalCutoutScreenTopDp: Float? = null
+    private var lastNormalTopOffsetSettingDp: Int = Int.MIN_VALUE
     private val expandedAnchorTopDpFlow = MutableStateFlow(52f)
     private var lastMeasuredSmallBottomDp: Float? = null
 
@@ -159,7 +165,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         }
 
         DynamicIslandManager.ensureInitialized(this)
-        if (!runCatching { Settings.canDrawOverlays(this) }.getOrDefault(false)) {
+        if (!canAttachAnyOverlay()) {
             shutdownService(force = true)
             return START_NOT_STICKY
         }
@@ -177,13 +183,19 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         return START_STICKY
     }
 
+    private fun canAttachAnyOverlay(): Boolean {
+        return FocusPowerBlockerAccessibilityService.activeInstance != null ||
+            runCatching { Settings.canDrawOverlays(this) }.getOrDefault(false)
+    }
+
     private fun startStateObservers() {
         if (observerJob?.isActive == true) return
         observerJob = mainScope.launch {
             combine(
                 DynamicIslandManager.uiState,
-                FocusSettingsRepository.observe(this@DynamicIslandService)
-            ) { islandState, settingsState ->
+                FocusSettingsRepository.observe(this@DynamicIslandService),
+                FocusPowerBlockerAccessibilityService.isConnectedFlow
+            ) { islandState, settingsState, _ ->
                 islandState to settingsState
             }.collect { (islandState, settingsState) ->
                 applyCurrentState(islandState, settingsState)
@@ -191,12 +203,61 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         }
     }
 
+    private fun getOwnOverlayScreenRect(): Rect? {
+        val container = overlayContainer ?: return null
+        if (!container.isAttachedToWindow || container.width <= 0 || container.height <= 0) return null
+        val loc = IntArray(2)
+        return runCatching {
+            container.getLocationOnScreen(loc)
+            Rect(loc[0], loc[1], loc[0] + container.width, loc[1] + container.height)
+        }.getOrNull()
+    }
+
+    private fun captureNormalCutoutTopIfUnstacked(islandState: DynamicIslandUiState) {
+        if (coexistenceExtraStackDp != 0 || islandState.isExpanded) return
+        val container = overlayContainer ?: return
+        if (!container.isAttachedToWindow) return
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val loc = IntArray(2)
+        runCatching {
+            container.getLocationOnScreen(loc)
+            normalCutoutScreenTopDp = loc[1] / density
+        }
+    }
+
+    private fun computeCoexistenceExtraStackDp(
+        islandState: DynamicIslandUiState,
+        settings: FocusSettingsState
+    ): Int {
+        if (islandState.alignmentGuideActive) {
+            return if (settings.dynamicIslandCoexistenceMode == DynamicIslandCoexistenceMode.ALWAYS_BELOW) {
+                COEXISTENCE_STACK_OFFSET_DP
+            } else {
+                0
+            }
+        }
+        val result = DynamicIslandManager.evaluateCoexistenceStack(
+            context = this,
+            settings = settings,
+            ownOverlayScreenRect = getOwnOverlayScreenRect()
+        )
+        if (!result.shouldStack) return 0
+        val otherBottom = result.detectedOtherBottomDp
+        if (otherBottom != null) {
+            val baseTopDp = normalCutoutScreenTopDp
+                ?: settings.dynamicIslandTopOffsetDp.toFloat().coerceAtLeast(0f)
+            return ((otherBottom + 8f) - baseTopDp)
+                .roundToInt()
+                .coerceIn(COEXISTENCE_STACK_OFFSET_DP, 130)
+        }
+        return COEXISTENCE_STACK_OFFSET_DP
+    }
+
     private fun applyCurrentState(
         islandState: DynamicIslandUiState,
         settings: FocusSettingsState
     ) {
-        val canDraw = runCatching { Settings.canDrawOverlays(this) }.getOrDefault(false)
-        if (!canDraw || (!islandState.hasVisibleIsland && islandState.pendingCelebrationsCount == 0)) {
+        if (!canAttachAnyOverlay() || (!islandState.hasVisibleIsland && islandState.pendingCelebrationsCount == 0)) {
             shutdownService(force = false)
             return
         }
@@ -208,13 +269,23 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             return
         }
 
-        // During camera-cutout alignment calibration, keep the guide right at the cutout unless
-        // the user explicitly picked ALWAYS_BELOW.
-        stackedBelowCutout = if (islandState.alignmentGuideActive) {
-            settings.dynamicIslandCoexistenceMode == DynamicIslandCoexistenceMode.ALWAYS_BELOW
-        } else {
-            DynamicIslandManager.shouldStackBelowCutout(this, settings)
+        // If Accessibility service connected or disconnected while attached, seamlessly upgrade or
+        // fall back the WindowManager layer so cutout clicks work above the Android status bar.
+        val wantAccessibilityOverlay = FocusPowerBlockerAccessibilityService.activeInstance != null
+        if (overlayContainer != null && usingAccessibilityOverlay != wantAccessibilityOverlay) {
+            removeOverlayView()
         }
+
+        if (lastNormalTopOffsetSettingDp != settings.dynamicIslandTopOffsetDp) {
+            lastNormalTopOffsetSettingDp = settings.dynamicIslandTopOffsetDp
+            normalCutoutScreenTopDp = null
+        }
+
+        captureNormalCutoutTopIfUnstacked(islandState)
+
+        coexistenceExtraStackDp = computeCoexistenceExtraStackDp(islandState, settings)
+        stackedBelowCutout = coexistenceExtraStackDp > 0
+
         if (!islandState.isExpanded) {
             captureSmallPillBottomAnchor(settings)
         }
@@ -222,8 +293,8 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         ensureOverlayAttached(islandState, settings)
         updateWindowLayoutParams(islandState, settings)
 
-        // Watch external media/other-island activity in AUTO_STACK mode so we glide neatly below
-        // whenever music or another Dynamic Island app becomes active.
+        // Watch external media/hotspot/other-island activity in AUTO_STACK mode so we glide neatly
+        // below ONLY while another island is active and snap straight back up once it closes.
         if (!islandState.isExpanded &&
             settings.dynamicIslandCoexistenceMode == DynamicIslandCoexistenceMode.AUTO_STACK
         ) {
@@ -234,13 +305,14 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         val curSettings = FocusSettingsRepository.getCurrent(this@DynamicIslandService)
                         val curState = DynamicIslandManager.uiState.value
                         if (!curState.hasVisibleIsland || curState.isExpanded) continue
-                        val nextStacked = DynamicIslandManager.shouldStackBelowCutout(
-                            this@DynamicIslandService,
-                            curSettings
-                        )
-                        if (nextStacked != stackedBelowCutout) {
-                            stackedBelowCutout = nextStacked
+                        captureNormalCutoutTopIfUnstacked(curState)
+                        val nextExtra = computeCoexistenceExtraStackDp(curState, curSettings)
+                        if (nextExtra != coexistenceExtraStackDp) {
+                            coexistenceExtraStackDp = nextExtra
+                            stackedBelowCutout = nextExtra > 0
                             updateWindowLayoutParams(curState, curSettings)
+                            captureSmallPillBottomAnchor(curSettings)
+                            expandedAnchorTopDpFlow.value = computeExpandedAnchorTopDp(curSettings)
                         }
                     }
                 }
@@ -309,7 +381,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         settings: FocusSettingsState
     ): String {
         val isGuide = !islandState.isExpanded && islandState.activeKind == ActiveIslandKind.ALIGNMENT_GUIDE
-        return "${islandState.isExpanded}|$isGuide|$stackedBelowCutout|${settings.dynamicIslandOffsetXFraction}|${settings.dynamicIslandTopOffsetDp}|${settings.dynamicIslandScale}|${settings.dynamicIslandHeightDp}"
+        return "${islandState.isExpanded}|$isGuide|$usingAccessibilityOverlay|$coexistenceExtraStackDp|${settings.dynamicIslandOffsetXFraction}|${settings.dynamicIslandTopOffsetDp}|${settings.dynamicIslandScale}|${settings.dynamicIslandHeightDp}"
     }
 
     private fun ensureOverlayAttached(
@@ -317,7 +389,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         settings: FocusSettingsState
     ) {
         if (overlayContainer != null) return
-        val wm = windowManager ?: return
+        val fallbackWm = windowManager ?: return
 
         val cView = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
@@ -374,13 +446,43 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             )
         }
 
-        val initialParams = buildWindowParams(islandState, settings)
-        runCatching {
-            wm.addView(container, initialParams)
+        // Prefer TYPE_ACCESSIBILITY_OVERLAY via the live AccessibilityService WindowManager so the
+        // Dynamic Island sits ABOVE SystemUI's Status Bar and receives 100% of cutout taps.
+        val a11yService = FocusPowerBlockerAccessibilityService.activeInstance
+        var attached = false
+        if (a11yService != null) {
+            val a11yWm = runCatching {
+                a11yService.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            }.getOrNull()
+            if (a11yWm != null) {
+                val a11yParams = buildWindowParams(islandState, settings, useAccessibilityType = true)
+                attached = runCatching {
+                    a11yWm.addView(container, a11yParams)
+                    attachedWindowManager = a11yWm
+                    usingAccessibilityOverlay = true
+                    true
+                }.getOrDefault(false)
+            }
+        }
+
+        if (!attached && runCatching { Settings.canDrawOverlays(this) }.getOrDefault(false)) {
+            val appOverlayParams = buildWindowParams(islandState, settings, useAccessibilityType = false)
+            attached = runCatching {
+                fallbackWm.addView(container, appOverlayParams)
+                attachedWindowManager = fallbackWm
+                usingAccessibilityOverlay = false
+                true
+            }.getOrDefault(false)
+        }
+
+        if (attached) {
             overlayContainer = container
             composeView = cView
             lastAppliedSignature = buildLayoutSignature(islandState, settings)
             lastAppliedExpanded = islandState.isExpanded
+            container.post {
+                captureNormalCutoutTopIfUnstacked(DynamicIslandManager.uiState.value)
+            }
         }
     }
 
@@ -390,13 +492,13 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     ) {
         val container = overlayContainer ?: return
         val cView = composeView ?: return
-        val wm = windowManager ?: return
+        val wm = attachedWindowManager ?: windowManager ?: return
 
         val sig = buildLayoutSignature(islandState, settings)
         if (sig == lastAppliedSignature) return
         lastAppliedSignature = sig
 
-        val params = buildWindowParams(islandState, settings)
+        val params = buildWindowParams(islandState, settings, useAccessibilityType = usingAccessibilityOverlay)
         if (lastAppliedExpanded != islandState.isExpanded) {
             lastAppliedExpanded = islandState.isExpanded
             cView.layoutParams = FrameLayout.LayoutParams(
@@ -411,12 +513,15 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
     private fun buildWindowParams(
         islandState: DynamicIslandUiState,
-        settings: FocusSettingsState
+        settings: FocusSettingsState,
+        useAccessibilityType: Boolean
     ): WindowManager.LayoutParams {
         val (screenW, _) = getScreenBounds()
         val density = resources.displayMetrics.density
         val screenWidthDp = (screenW / density).coerceAtLeast(300f)
-        val overlayType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val overlayType = if (useAccessibilityType) {
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
             @Suppress("DEPRECATION")
@@ -449,8 +554,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 .coerceIn(marginPx, (screenW - pillWidthPx - marginPx).coerceAtLeast(marginPx))
             val windowX = (visibleStartX - apronHPx).roundToInt().coerceAtLeast(0)
 
-            val extraStackDp = if (stackedBelowCutout) COEXISTENCE_STACK_OFFSET_DP else 0
-            val windowY = ((settings.dynamicIslandTopOffsetDp + extraStackDp) * density).roundToInt()
+            val windowY = ((settings.dynamicIslandTopOffsetDp + coexistenceExtraStackDp) * density).roundToInt()
 
             var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -515,77 +619,84 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
     private fun computeExpandedAnchorTopDp(settings: FocusSettingsState): Float {
         val cutoutBottom = getHardwareCutoutBottomDp()
-        val extraStackDp = if (stackedBelowCutout) COEXISTENCE_STACK_OFFSET_DP else 0
         val pillHeightDp = DynamicIslandDimensions.pillHeightDp(settings.dynamicIslandHeightDp)
-        val fallbackBottom = (settings.dynamicIslandTopOffsetDp + extraStackDp + pillHeightDp)
+        val fallbackBottom = (settings.dynamicIslandTopOffsetDp + coexistenceExtraStackDp + pillHeightDp)
             .coerceAtLeast(cutoutBottom)
         val smallBottom = lastMeasuredSmallBottomDp ?: fallbackBottom
-        return (max(smallBottom, cutoutBottom) + 10f).coerceIn(36f, 150f)
+        return (max(smallBottom, cutoutBottom) + 10f).coerceIn(36f, 200f)
     }
 
     /**
-     * Native FrameLayout wrapper that reliably intercepts taps on the compact Small Island pill
-     * near the status-bar/cutout edge (where Compose clickable alone can drop quick taps), while
-     * passing all touches straight through to Compose when the Large Island is expanded.
+     * Native FrameLayout wrapper that claims the full tap gesture on the compact Small Island pill
+     * so every interactive island (Notification Summary, Schedule Timer, Essential App Mode,
+     * Celebrations, Live Preview) responds reliably on first tap, while forwarding all expanded
+     * Large Island gestures directly to Compose.
      */
     private inner class IslandOverlayContainer(context: Context) : FrameLayout(context) {
-        private val maxTapDistancePx = ViewConfiguration.get(context).scaledTouchSlop * 1.8f
+        private val maxTapDistancePx = ViewConfiguration.get(context).scaledTouchSlop * 2.5f
         private var downX = 0f
         private var downY = 0f
         private var downTimeMs = 0L
         private var trackingSmallTap = false
 
-        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        private fun isInteractiveSmallIsland(): Boolean {
             val state = DynamicIslandManager.uiState.value
-            val isInteractiveSmall = !state.isExpanded &&
+            return !state.isExpanded &&
                 state.activeKind != ActiveIslandKind.NONE &&
                 state.activeKind != ActiveIslandKind.ALIGNMENT_GUIDE
-            if (!isInteractiveSmall) {
+        }
+
+        override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+            if (!isInteractiveSmallIsland()) {
                 trackingSmallTap = false
                 return false
             }
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = ev.rawX
-                    downY = ev.rawY
-                    downTimeMs = System.currentTimeMillis()
-                    trackingSmallTap = true
-                }
-                MotionEvent.ACTION_UP -> {
-                    if (trackingSmallTap) {
-                        trackingSmallTap = false
-                        val dist = hypot((ev.rawX - downX).toDouble(), (ev.rawY - downY).toDouble())
-                        val dt = System.currentTimeMillis() - downTimeMs
-                        if (dist <= maxTapDistancePx && dt <= 500L) {
-                            val curSettings = FocusSettingsRepository.getCurrent(this@DynamicIslandService)
-                            captureSmallPillBottomAnchor(curSettings)
-                            expandedAnchorTopDpFlow.value = computeExpandedAnchorTopDp(curSettings)
-                            runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
-                            DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
-                            return true
-                        }
-                    }
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    trackingSmallTap = false
-                }
+            if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+                downX = ev.rawX
+                downY = ev.rawY
+                downTimeMs = System.currentTimeMillis()
+                trackingSmallTap = true
+                return true
             }
             return false
         }
 
         override fun onTouchEvent(event: MotionEvent): Boolean {
-            if (event.actionMasked == MotionEvent.ACTION_UP && trackingSmallTap) {
+            if (!isInteractiveSmallIsland()) {
                 trackingSmallTap = false
-                val dist = hypot((event.rawX - downX).toDouble(), (event.rawY - downY).toDouble())
-                val dt = System.currentTimeMillis() - downTimeMs
-                if (dist <= maxTapDistancePx && dt <= 500L) {
-                    val curSettings = FocusSettingsRepository.getCurrent(this@DynamicIslandService)
-                    captureSmallPillBottomAnchor(curSettings)
-                    expandedAnchorTopDpFlow.value = computeExpandedAnchorTopDp(curSettings)
-                    runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
-                    DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
-                    performClick()
+                return super.onTouchEvent(event)
+            }
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    downTimeMs = System.currentTimeMillis()
+                    trackingSmallTap = true
                     return true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    return true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (trackingSmallTap) {
+                        trackingSmallTap = false
+                        val dist = hypot((event.rawX - downX).toDouble(), (event.rawY - downY).toDouble())
+                        val dt = System.currentTimeMillis() - downTimeMs
+                        if (dist <= maxTapDistancePx && dt <= 700L) {
+                            val curSettings = FocusSettingsRepository.getCurrent(this@DynamicIslandService)
+                            captureSmallPillBottomAnchor(curSettings)
+                            expandedAnchorTopDpFlow.value = computeExpandedAnchorTopDp(curSettings)
+                            runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                            DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
+                            performClick()
+                            return true
+                        }
+                    }
+                    return true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    trackingSmallTap = false
+                    return false
                 }
             }
             return super.onTouchEvent(event)
@@ -658,11 +769,14 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         lastAppliedSignature = null
         lastAppliedExpanded = null
         composeView?.let { runCatching { it.disposeComposition() } }
+        val wm = attachedWindowManager ?: windowManager
         overlayContainer?.let { container ->
-            runCatching { windowManager?.removeViewImmediate(container) }
+            runCatching { wm?.removeViewImmediate(container) }
         }
         overlayContainer = null
         composeView = null
+        attachedWindowManager = null
+        usingAccessibilityOverlay = false
     }
 
     private fun shutdownService(force: Boolean) {

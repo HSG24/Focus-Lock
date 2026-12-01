@@ -33,8 +33,11 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
@@ -65,11 +68,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.DynamicIslandCoexistenceMode
 import com.example.data.DynamicIslandTheme
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
 import com.example.service.DynamicIslandManager
+import com.example.service.FocusPowerBlockerAccessibilityService
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
 import kotlin.math.abs
@@ -82,9 +89,16 @@ fun DynamicIslandStudioSubPage(
     onOpenOverlaySettings: () -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val palette = LocalFocusTheme.current
     val haptics = rememberFocusHaptics()
     val islandUiState by DynamicIslandManager.uiState.collectAsState()
+    val isA11yConnected by FocusPowerBlockerAccessibilityService.isConnectedFlow.collectAsState()
+    var isA11yEnabledInSettings by remember {
+        mutableStateOf(FocusPowerBlockerAccessibilityService.isPowerBlockerAccessibilityEnabled(context))
+    }
+    val isA11yReady = isA11yConnected || isA11yEnabledInSettings
+    val canShowOverlay = hasOverlayPermission || isA11yReady
     val masterEnabled = settingsState.dynamicIslandEnabled
     val isLivePreviewActive = islandUiState.settingsPreviewActive
     val isAlignmentGuideActive = islandUiState.alignmentGuideActive
@@ -95,9 +109,17 @@ fun DynamicIslandStudioSubPage(
         label = "di_master_controls_alpha"
     )
 
-    // Automatically close temporary Settings preview & alignment guide when leaving the page
-    DisposableEffect(Unit) {
+    // Refresh Accessibility service status whenever user returns from Android Accessibility Settings
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                isA11yEnabledInSettings =
+                    FocusPowerBlockerAccessibilityService.isPowerBlockerAccessibilityEnabled(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
             DynamicIslandManager.hideSettingsPreview(context)
         }
     }
@@ -108,7 +130,7 @@ fun DynamicIslandStudioSubPage(
     }
 
     fun triggerRealAlignmentGuide() {
-        if (masterEnabled && hasOverlayPermission) {
+        if (masterEnabled && canShowOverlay) {
             DynamicIslandManager.showAlignmentGuide(context)
         }
     }
@@ -297,6 +319,35 @@ fun DynamicIslandStudioSubPage(
                             onClick = onOpenOverlaySettings,
                             testTag = "di_grant_overlay_button"
                         )
+                        ThemedDivider(palette = palette)
+                    }
+
+                    if (!isA11yReady) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SettingsActionButton(
+                                text = "Enable Cutout Taps & Auto-Stack",
+                                icon = Icons.Outlined.TouchApp,
+                                style = SettingsButtonStyle.SECONDARY,
+                                enabled = masterEnabled,
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                        )
+                                    }
+                                },
+                                testTag = "di_enable_accessibility_button"
+                            )
+                            Text(
+                                text = "Turn on Focus Lock in Accessibility so taps work over the status bar and Auto detects other island apps.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                                color = palette.textSecondary
+                            )
+                        }
                         ThemedDivider(palette = palette)
                     }
 
@@ -605,11 +656,11 @@ fun DynamicIslandStudioSubPage(
 
                         ExpandableInfoTip(
                             visible = expandedTipKey == "coexistence",
-                            text = "Auto detects music, calls, or another Dynamic Island app and stacks Focus Lock neatly underneath so both stay clean and tappable. Below always docks under the cutout; Cutout always sits on the camera."
+                            text = "Auto detects active islands from other apps (Hotspot, Music, Calls, Timers) and drops below only while they're showing, then snaps right back up to your cutout. Always Low stays underneath permanently; Cutout never shifts."
                         )
                     }
 
-                    if (hasOverlayPermission) {
+                    if (canShowOverlay) {
                         ThemedDivider(palette = palette)
 
                         SettingsActionButton(

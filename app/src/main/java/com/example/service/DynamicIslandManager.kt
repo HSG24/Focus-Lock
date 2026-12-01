@@ -4,7 +4,9 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.graphics.Rect
 import android.media.AudioManager
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
@@ -185,8 +187,38 @@ object DynamicIslandManager {
         }
     }
 
-    fun isExternalIslandActive(context: Context): Boolean {
+    data class CoexistenceStackResult(
+        val shouldStack: Boolean,
+        val detectedOtherBottomDp: Float? = null
+    )
+
+    private fun isHotspotActiveFallback(context: Context): Boolean {
+        val wifiManager = runCatching {
+            context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        }.getOrNull() ?: return false
+        val viaBool = runCatching {
+            val method = wifiManager.javaClass.getDeclaredMethod("isWifiApEnabled")
+            method.isAccessible = true
+            method.invoke(wifiManager) as? Boolean == true
+        }.getOrDefault(false)
+        if (viaBool) return true
+        return runCatching {
+            val method = wifiManager.javaClass.getDeclaredMethod("getWifiApState")
+            method.isAccessible = true
+            val state = method.invoke(wifiManager) as? Int ?: -1
+            state == 13 // WifiManager.WIFI_AP_STATE_ENABLED
+        }.getOrDefault(false)
+    }
+
+    fun isExternalIslandActive(
+        context: Context,
+        ownOverlayScreenRect: Rect? = null
+    ): Boolean {
         val appCtx = context.applicationContext
+        val otherWindowBottom = FocusPowerBlockerAccessibilityService
+            .detectOtherActiveIslandBottomDp(appCtx, ownOverlayScreenRect)
+        if (otherWindowBottom != null) return true
+
         val audioActive = runCatching {
             val am = appCtx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             am != null && (
@@ -195,15 +227,47 @@ object DynamicIslandManager {
                     am.mode == AudioManager.MODE_IN_COMMUNICATION
                 )
         }.getOrDefault(false)
-        return audioActive || FocusNotificationBlockerService.hasActiveExternalLiveActivity
+        if (audioActive) return true
+
+        if (isHotspotActiveFallback(appCtx)) return true
+        return FocusNotificationBlockerService.hasActiveExternalLiveActivity
     }
 
-    fun shouldStackBelowCutout(context: Context, settings: FocusSettingsState): Boolean {
+    fun evaluateCoexistenceStack(
+        context: Context,
+        settings: FocusSettingsState,
+        ownOverlayScreenRect: Rect? = null
+    ): CoexistenceStackResult {
         return when (settings.dynamicIslandCoexistenceMode) {
-            DynamicIslandCoexistenceMode.CUTOUT -> false
-            DynamicIslandCoexistenceMode.ALWAYS_BELOW -> true
-            DynamicIslandCoexistenceMode.AUTO_STACK -> isExternalIslandActive(context)
+            DynamicIslandCoexistenceMode.CUTOUT -> CoexistenceStackResult(shouldStack = false)
+            DynamicIslandCoexistenceMode.ALWAYS_BELOW -> CoexistenceStackResult(shouldStack = true)
+            DynamicIslandCoexistenceMode.AUTO_STACK -> {
+                val appCtx = context.applicationContext
+                val detectedBottomDp = FocusPowerBlockerAccessibilityService
+                    .detectOtherActiveIslandBottomDp(appCtx, ownOverlayScreenRect)
+                if (detectedBottomDp != null) {
+                    CoexistenceStackResult(
+                        shouldStack = true,
+                        detectedOtherBottomDp = detectedBottomDp
+                    )
+                } else if (isExternalIslandActive(appCtx, ownOverlayScreenRect)) {
+                    CoexistenceStackResult(
+                        shouldStack = true,
+                        detectedOtherBottomDp = null
+                    )
+                } else {
+                    CoexistenceStackResult(shouldStack = false)
+                }
+            }
         }
+    }
+
+    fun shouldStackBelowCutout(
+        context: Context,
+        settings: FocusSettingsState,
+        ownOverlayScreenRect: Rect? = null
+    ): Boolean {
+        return evaluateCoexistenceStack(context, settings, ownOverlayScreenRect).shouldStack
     }
 
     @Synchronized
@@ -720,7 +784,8 @@ object DynamicIslandManager {
         val current = _uiState.value
         val needsWaitingListener = pendingCelebrations.isNotEmpty()
         val shouldKeepServiceAlive = current.hasVisibleIsland || needsWaitingListener
-        val canDraw = runCatching { Settings.canDrawOverlays(appCtx) }.getOrDefault(false)
+        val canDraw = runCatching { Settings.canDrawOverlays(appCtx) }.getOrDefault(false) ||
+            FocusPowerBlockerAccessibilityService.activeInstance != null
 
         if (!canDraw || !shouldKeepServiceAlive) {
             // Only stop immediately once startForeground() has completed; otherwise the pending
