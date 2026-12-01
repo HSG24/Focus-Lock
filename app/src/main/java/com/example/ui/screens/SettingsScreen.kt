@@ -43,6 +43,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.CenterFocusWeak
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -113,6 +114,7 @@ import com.example.service.FocusPowerBlockerAccessibilityService
 import com.example.service.ScheduleAlarmScheduler
 import com.example.ui.components.AllowedAppIconBadge
 import com.example.ui.components.CompactThemeStrip
+import com.example.ui.components.DynamicIslandStudioSubPage
 import com.example.ui.components.ElasticMorphingSegmentedPill
 import com.example.ui.components.ElasticPillSegment
 import com.example.ui.components.LockAllowedAppsSection
@@ -142,6 +144,7 @@ import kotlin.math.roundToInt
 private enum class SettingsSubPage {
     HUB,
     WIDGET_STUDIO,
+    DYNAMIC_ISLAND,
     APPS_AND_LAYOUT,
     LOCK_BEHAVIOR,
     PERMISSIONS
@@ -409,6 +412,7 @@ fun SettingsScreen(
 
     val hubScrollState = rememberScrollState()
     val widgetScrollState = rememberScrollState()
+    val dynamicIslandScrollState = rememberScrollState()
     val appsScrollState = rememberScrollState()
     val lockBehaviorScrollState = rememberScrollState()
     val permissionsScrollState = rememberScrollState()
@@ -417,6 +421,7 @@ fun SettingsScreen(
         when (activeSubPage) {
             SettingsSubPage.HUB -> Unit
             SettingsSubPage.WIDGET_STUDIO -> widgetScrollState.scrollTo(0)
+            SettingsSubPage.DYNAMIC_ISLAND -> dynamicIslandScrollState.scrollTo(0)
             SettingsSubPage.APPS_AND_LAYOUT -> appsScrollState.scrollTo(0)
             SettingsSubPage.LOCK_BEHAVIOR -> lockBehaviorScrollState.scrollTo(0)
             SettingsSubPage.PERMISSIONS -> permissionsScrollState.scrollTo(0)
@@ -426,6 +431,7 @@ fun SettingsScreen(
     val scrollOffsetProvider = remember(
         hubScrollState,
         widgetScrollState,
+        dynamicIslandScrollState,
         appsScrollState,
         lockBehaviorScrollState,
         permissionsScrollState
@@ -434,6 +440,7 @@ fun SettingsScreen(
             when (activeSubPage) {
                 SettingsSubPage.HUB -> hubScrollState.value.toFloat()
                 SettingsSubPage.WIDGET_STUDIO -> widgetScrollState.value.toFloat()
+                SettingsSubPage.DYNAMIC_ISLAND -> dynamicIslandScrollState.value.toFloat()
                 SettingsSubPage.APPS_AND_LAYOUT -> appsScrollState.value.toFloat()
                 SettingsSubPage.LOCK_BEHAVIOR -> lockBehaviorScrollState.value.toFloat()
                 SettingsSubPage.PERMISSIONS -> permissionsScrollState.value.toFloat()
@@ -526,6 +533,24 @@ fun SettingsScreen(
                                     badgeText = "6",
                                     onClick = { activeSubPage = SettingsSubPage.WIDGET_STUDIO },
                                     testTag = "settings_nav_widget_studio"
+                                )
+                                ThemedDivider(
+                                    palette = palette,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                                val enabledIslandCount = listOf(
+                                    settingsState.dynamicIslandEssentialAppEnabled,
+                                    settingsState.dynamicIslandScheduleWarningEnabled,
+                                    settingsState.dynamicIslandCelebrationEnabled,
+                                    settingsState.dynamicIslandNotificationSummaryEnabled
+                                ).count { it }
+                                SettingsNavRow(
+                                    icon = Icons.Outlined.CenterFocusWeak,
+                                    title = "Dynamic Island",
+                                    subtitle = "${settingsState.dynamicIslandTheme.displayName} · Punch-hole position & modules",
+                                    badgeText = "$enabledIslandCount/4",
+                                    onClick = { activeSubPage = SettingsSubPage.DYNAMIC_ISLAND },
+                                    testTag = "settings_nav_dynamic_island"
                                 )
                             }
 
@@ -684,6 +709,32 @@ fun SettingsScreen(
                             WidgetStudioSubPage(
                                 settingsState = settingsState,
                                 xpState = xpState
+                            )
+                        }
+                    }
+                }
+
+                SettingsSubPage.DYNAMIC_ISLAND -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(dynamicIslandScrollState)
+                            .padding(bottom = 118.dp)
+                    ) {
+                        SettingsSubPageHeader(
+                            title = "Dynamic Island",
+                            subtitle = "Camera cutout, theme & alert modules",
+                            onBack = { activeSubPage = SettingsSubPage.HUB }
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, top = 4.dp, end = 20.dp)
+                        ) {
+                            DynamicIslandStudioSubPage(
+                                settingsState = settingsState,
+                                hasOverlayPermission = hasOverlayPermission,
+                                onOpenOverlaySettings = onOpenOverlaySettings
                             )
                         }
                     }
