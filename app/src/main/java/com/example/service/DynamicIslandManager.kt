@@ -187,9 +187,9 @@ object DynamicIslandManager {
         }
     }
 
-    data class CoexistenceStackResult(
-        val shouldStack: Boolean,
-        val detectedOtherBottomDp: Float? = null
+    data class CoexistenceSplitResult(
+        val useSplitBubble: Boolean,
+        val otherIslandBounds: FocusPowerBlockerAccessibilityService.OtherIslandBounds? = null
     )
 
     private fun isHotspotActiveFallback(context: Context): Boolean {
@@ -212,12 +212,13 @@ object DynamicIslandManager {
 
     fun isExternalIslandActive(
         context: Context,
-        ownOverlayScreenRect: Rect? = null
+        ownOverlayScreenRect: Rect? = null,
+        desiredCutoutRect: Rect? = null
     ): Boolean {
         val appCtx = context.applicationContext
-        val otherWindowBottom = FocusPowerBlockerAccessibilityService
-            .detectOtherActiveIslandBottomDp(appCtx, ownOverlayScreenRect)
-        if (otherWindowBottom != null) return true
+        val otherBounds = FocusPowerBlockerAccessibilityService
+            .detectOtherActiveIslandBounds(appCtx, ownOverlayScreenRect, desiredCutoutRect)
+        if (otherBounds != null) return true
 
         val audioActive = runCatching {
             val am = appCtx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -233,30 +234,39 @@ object DynamicIslandManager {
         return FocusNotificationBlockerService.hasActiveExternalLiveActivity
     }
 
-    fun evaluateCoexistenceStack(
+    fun evaluateCoexistenceSplit(
         context: Context,
         settings: FocusSettingsState,
-        ownOverlayScreenRect: Rect? = null
-    ): CoexistenceStackResult {
+        ownOverlayScreenRect: Rect? = null,
+        desiredCutoutRect: Rect? = null
+    ): CoexistenceSplitResult {
         return when (settings.dynamicIslandCoexistenceMode) {
-            DynamicIslandCoexistenceMode.CUTOUT -> CoexistenceStackResult(shouldStack = false)
-            DynamicIslandCoexistenceMode.ALWAYS_BELOW -> CoexistenceStackResult(shouldStack = true)
+            DynamicIslandCoexistenceMode.CUTOUT -> CoexistenceSplitResult(useSplitBubble = false)
+            DynamicIslandCoexistenceMode.ALWAYS_BELOW -> {
+                val bounds = FocusPowerBlockerAccessibilityService
+                    .detectOtherActiveIslandBounds(
+                        context.applicationContext,
+                        ownOverlayScreenRect,
+                        desiredCutoutRect
+                    )
+                CoexistenceSplitResult(useSplitBubble = true, otherIslandBounds = bounds)
+            }
             DynamicIslandCoexistenceMode.AUTO_STACK -> {
                 val appCtx = context.applicationContext
-                val detectedBottomDp = FocusPowerBlockerAccessibilityService
-                    .detectOtherActiveIslandBottomDp(appCtx, ownOverlayScreenRect)
-                if (detectedBottomDp != null) {
-                    CoexistenceStackResult(
-                        shouldStack = true,
-                        detectedOtherBottomDp = detectedBottomDp
+                val detectedBounds = FocusPowerBlockerAccessibilityService
+                    .detectOtherActiveIslandBounds(appCtx, ownOverlayScreenRect, desiredCutoutRect)
+                if (detectedBounds != null) {
+                    CoexistenceSplitResult(
+                        useSplitBubble = true,
+                        otherIslandBounds = detectedBounds
                     )
-                } else if (isExternalIslandActive(appCtx, ownOverlayScreenRect)) {
-                    CoexistenceStackResult(
-                        shouldStack = true,
-                        detectedOtherBottomDp = null
+                } else if (isExternalIslandActive(appCtx, ownOverlayScreenRect, desiredCutoutRect)) {
+                    CoexistenceSplitResult(
+                        useSplitBubble = true,
+                        otherIslandBounds = null
                     )
                 } else {
-                    CoexistenceStackResult(shouldStack = false)
+                    CoexistenceSplitResult(useSplitBubble = false)
                 }
             }
         }
@@ -265,9 +275,10 @@ object DynamicIslandManager {
     fun shouldStackBelowCutout(
         context: Context,
         settings: FocusSettingsState,
-        ownOverlayScreenRect: Rect? = null
+        ownOverlayScreenRect: Rect? = null,
+        desiredCutoutRect: Rect? = null
     ): Boolean {
-        return evaluateCoexistenceStack(context, settings, ownOverlayScreenRect).shouldStack
+        return evaluateCoexistenceSplit(context, settings, ownOverlayScreenRect, desiredCutoutRect).useSplitBubble
     }
 
     @Synchronized

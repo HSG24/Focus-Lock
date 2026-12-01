@@ -82,27 +82,22 @@ class FocusNotificationBlockerService : NotificationListenerService() {
             if (pkg.isBlank() || pkg == packageName) return@any false
             val notif = sbn.notification ?: return@any false
             val isOngoing = (notif.flags and Notification.FLAG_ONGOING_EVENT) != 0
+            if (!isOngoing) return@any false
+
             val cat = notif.category
-            val hasMediaSession = notif.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION) == true
-            val isMediaOrLiveCategory = cat == Notification.CATEGORY_TRANSPORT ||
-                cat == Notification.CATEGORY_CALL ||
+            val isActiveLiveCategory = cat == Notification.CATEGORY_CALL ||
                 cat == Notification.CATEGORY_NAVIGATION ||
-                cat == Notification.CATEGORY_STOPWATCH ||
-                cat == Notification.CATEGORY_PROGRESS
-            val usesChronometer = notif.extras?.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false) == true
-            val isSystemLiveBanner = if (isOngoing) {
+                cat == Notification.CATEGORY_STOPWATCH
+            val isSystemLiveBanner = run {
                 val title = notif.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
                 val text = notif.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
                 val combined = "$title $text"
                 combined.contains("hotspot", ignoreCase = true) ||
                     combined.contains("tethering", ignoreCase = true) ||
                     combined.contains("screen record", ignoreCase = true) ||
-                    combined.contains("casting", ignoreCase = true) ||
-                    combined.contains("voice recorder", ignoreCase = true)
-            } else {
-                false
+                    combined.contains("casting", ignoreCase = true)
             }
-            hasMediaSession || (isOngoing && (isMediaOrLiveCategory || usesChronometer || isSystemLiveBanner))
+            isActiveLiveCategory || isSystemLiveBanner
         }
         hasActiveExternalLiveActivity = hasExternal
         lastLiveActivityCheckMs = System.currentTimeMillis()

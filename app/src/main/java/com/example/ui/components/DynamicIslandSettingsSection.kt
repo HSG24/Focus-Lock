@@ -325,7 +325,7 @@ fun DynamicIslandStudioSubPage(
                     if (!isA11yReady) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             SettingsActionButton(
-                                text = "Enable Cutout Taps & Auto-Stack",
+                                text = "Enable Cutout Taps & Auto Split",
                                 icon = Icons.Outlined.TouchApp,
                                 style = SettingsButtonStyle.SECONDARY,
                                 enabled = masterEnabled,
@@ -341,7 +341,7 @@ fun DynamicIslandStudioSubPage(
                                 testTag = "di_enable_accessibility_button"
                             )
                             Text(
-                                text = "Turn on Focus Lock in Accessibility so taps work over the status bar and Auto detects other island apps.",
+                                text = "Turn on Focus Lock in Accessibility so cutout taps work above the status bar and Auto Split tracks other island apps.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp,
@@ -656,7 +656,7 @@ fun DynamicIslandStudioSubPage(
 
                         ExpandableInfoTip(
                             visible = expandedTipKey == "coexistence",
-                            text = "Auto detects active islands from other apps (Hotspot, Music, Calls, Timers) and drops below only while they're showing, then snaps right back up to your cutout. Always Low stays underneath permanently; Cutout never shifts."
+                            text = "Auto Split mirrors iOS twin-island behavior: when another app shows an active island (Hotspot, Music, Calls), Focus Lock detaches into a sleek side bubble right next to it on the exact same row — taking zero vertical space — and returns to center as soon as it closes. Side Bubble keeps it permanently docked beside your cutout; Cutout always stays centered."
                         )
                     }
 

@@ -69,18 +69,18 @@ enum class DynamicIslandCoexistenceMode(
 ) {
     AUTO_STACK(
         id = "auto_stack",
-        shortLabel = "Auto",
-        description = "Drops below only while another island (Hotspot, Music, Calls, Timers) is active, then snaps right back up."
+        shortLabel = "Auto Split",
+        description = "Detaches into an iOS-style side bubble on the same row while another island (Hotspot, Music, Calls) is active, then returns to center."
     ),
     ALWAYS_BELOW(
         id = "always_below",
-        shortLabel = "Always Low",
-        description = "Always stays underneath the camera cutout even when no other island is showing."
+        shortLabel = "Side Bubble",
+        description = "Always sits as a sleek side bubble beside your cutout on the same status-bar row — zero vertical space taken."
     ),
     CUTOUT(
         id = "cutout",
         shortLabel = "Cutout",
-        description = "Always stays right on the camera punch hole."
+        description = "Always stays full-width centered on the camera punch hole."
     );
 
     companion object {

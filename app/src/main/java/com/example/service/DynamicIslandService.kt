@@ -70,7 +70,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         private const val CHANNEL_ID = "focus_dynamic_island_channel"
         private const val NOTIF_ID = 42
         private const val ALIGNMENT_GUIDE_AUTO_HIDE_MS = 4_500L
-        private const val COEXISTENCE_POLL_MS = 500L
+        private const val COEXISTENCE_POLL_MS = 250L
         const val COEXISTENCE_STACK_OFFSET_DP = 44
 
         @Volatile
@@ -104,10 +104,8 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     private var lastAppliedSignature: String? = null
     private var lastAppliedExpanded: Boolean? = null
     private var lastStartId: Int = -1
-    private var stackedBelowCutout: Boolean = false
-    private var coexistenceExtraStackDp: Int = 0
-    private var normalCutoutScreenTopDp: Float? = null
-    private var lastNormalTopOffsetSettingDp: Int = Int.MIN_VALUE
+    private var activeSplitResult = DynamicIslandManager.CoexistenceSplitResult(useSplitBubble = false)
+    private val isSplitBubbleFlow = MutableStateFlow(false)
     private val expandedAnchorTopDpFlow = MutableStateFlow(52f)
     private var lastMeasuredSmallBottomDp: Float? = null
 
@@ -194,8 +192,9 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             combine(
                 DynamicIslandManager.uiState,
                 FocusSettingsRepository.observe(this@DynamicIslandService),
-                FocusPowerBlockerAccessibilityService.isConnectedFlow
-            ) { islandState, settingsState, _ ->
+                FocusPowerBlockerAccessibilityService.isConnectedFlow,
+                FocusPowerBlockerAccessibilityService.windowsChangedTickFlow
+            ) { islandState, settingsState, _, _ ->
                 islandState to settingsState
             }.collect { (islandState, settingsState) ->
                 applyCurrentState(islandState, settingsState)
@@ -213,44 +212,52 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         }.getOrNull()
     }
 
-    private fun captureNormalCutoutTopIfUnstacked(islandState: DynamicIslandUiState) {
-        if (coexistenceExtraStackDp != 0 || islandState.isExpanded) return
-        val container = overlayContainer ?: return
-        if (!container.isAttachedToWindow) return
+    /**
+     * Exact screen rectangle where Focus Lock's normal full-width pill wants to sit at the
+     * user's configured Horizontal/Vertical/Width/Height position.
+     */
+    private fun getDesiredNormalCutoutScreenRect(settings: FocusSettingsState): Rect {
+        val (screenW, _) = getScreenBounds()
         val density = resources.displayMetrics.density.coerceAtLeast(1f)
-        val loc = IntArray(2)
-        runCatching {
-            container.getLocationOnScreen(loc)
-            normalCutoutScreenTopDp = loc[1] / density
-        }
+        val screenWidthDp = (screenW / density).coerceAtLeast(300f)
+        val pillWidthPx = DynamicIslandDimensions.pillWidthDp(settings.dynamicIslandScale, screenWidthDp) * density
+        val pillHeightPx = DynamicIslandDimensions.pillHeightDp(settings.dynamicIslandHeightDp) * density
+        val marginPx = 8f * density
+        val centerStartX = (screenW - pillWidthPx) * 0.5f
+        val availableShift = (centerStartX - marginPx).coerceAtLeast(0f)
+        val leftPx = (centerStartX + settings.dynamicIslandOffsetXFraction.coerceIn(-1f, 1f) * availableShift)
+            .coerceIn(marginPx, (screenW - pillWidthPx - marginPx).coerceAtLeast(marginPx))
+            .roundToInt()
+
+        // Use live screen Y if currently attached (same Y row whether normal or split!)
+        val ownRect = getOwnOverlayScreenRect()
+        val topPx = ownRect?.top
+            ?: (settings.dynamicIslandTopOffsetDp * density).roundToInt().coerceAtLeast(0)
+        return Rect(
+            leftPx,
+            topPx,
+            leftPx + pillWidthPx.roundToInt(),
+            topPx + pillHeightPx.roundToInt()
+        )
     }
 
-    private fun computeCoexistenceExtraStackDp(
+    private fun evaluateCurrentSplit(
         islandState: DynamicIslandUiState,
         settings: FocusSettingsState
-    ): Int {
+    ): DynamicIslandManager.CoexistenceSplitResult {
         if (islandState.alignmentGuideActive) {
             return if (settings.dynamicIslandCoexistenceMode == DynamicIslandCoexistenceMode.ALWAYS_BELOW) {
-                COEXISTENCE_STACK_OFFSET_DP
+                DynamicIslandManager.CoexistenceSplitResult(useSplitBubble = true)
             } else {
-                0
+                DynamicIslandManager.CoexistenceSplitResult(useSplitBubble = false)
             }
         }
-        val result = DynamicIslandManager.evaluateCoexistenceStack(
+        return DynamicIslandManager.evaluateCoexistenceSplit(
             context = this,
             settings = settings,
-            ownOverlayScreenRect = getOwnOverlayScreenRect()
+            ownOverlayScreenRect = getOwnOverlayScreenRect(),
+            desiredCutoutRect = getDesiredNormalCutoutScreenRect(settings)
         )
-        if (!result.shouldStack) return 0
-        val otherBottom = result.detectedOtherBottomDp
-        if (otherBottom != null) {
-            val baseTopDp = normalCutoutScreenTopDp
-                ?: settings.dynamicIslandTopOffsetDp.toFloat().coerceAtLeast(0f)
-            return ((otherBottom + 8f) - baseTopDp)
-                .roundToInt()
-                .coerceIn(COEXISTENCE_STACK_OFFSET_DP, 130)
-        }
-        return COEXISTENCE_STACK_OFFSET_DP
     }
 
     private fun applyCurrentState(
@@ -276,15 +283,8 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             removeOverlayView()
         }
 
-        if (lastNormalTopOffsetSettingDp != settings.dynamicIslandTopOffsetDp) {
-            lastNormalTopOffsetSettingDp = settings.dynamicIslandTopOffsetDp
-            normalCutoutScreenTopDp = null
-        }
-
-        captureNormalCutoutTopIfUnstacked(islandState)
-
-        coexistenceExtraStackDp = computeCoexistenceExtraStackDp(islandState, settings)
-        stackedBelowCutout = coexistenceExtraStackDp > 0
+        activeSplitResult = evaluateCurrentSplit(islandState, settings)
+        isSplitBubbleFlow.value = activeSplitResult.useSplitBubble
 
         if (!islandState.isExpanded) {
             captureSmallPillBottomAnchor(settings)
@@ -293,11 +293,13 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         ensureOverlayAttached(islandState, settings)
         updateWindowLayoutParams(islandState, settings)
 
-        // Watch external media/hotspot/other-island activity in AUTO_STACK mode so we glide neatly
-        // below ONLY while another island is active and snap straight back up once it closes.
-        if (!islandState.isExpanded &&
-            settings.dynamicIslandCoexistenceMode == DynamicIslandCoexistenceMode.AUTO_STACK
-        ) {
+        // Watch external hotspot/media/other-island activity in AUTO_STACK or ALWAYS_BELOW mode
+        // so Focus Lock detaches horizontally into a sleek iOS Side Satellite Bubble beside any
+        // active island and snaps straight back to center the moment it disappears.
+        val shouldPollCoexistence = !islandState.isExpanded &&
+            (settings.dynamicIslandCoexistenceMode == DynamicIslandCoexistenceMode.AUTO_STACK ||
+                settings.dynamicIslandCoexistenceMode == DynamicIslandCoexistenceMode.ALWAYS_BELOW)
+        if (shouldPollCoexistence) {
             if (coexistenceWatchJob?.isActive != true) {
                 coexistenceWatchJob = mainScope.launch {
                     while (isActive) {
@@ -305,11 +307,13 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         val curSettings = FocusSettingsRepository.getCurrent(this@DynamicIslandService)
                         val curState = DynamicIslandManager.uiState.value
                         if (!curState.hasVisibleIsland || curState.isExpanded) continue
-                        captureNormalCutoutTopIfUnstacked(curState)
-                        val nextExtra = computeCoexistenceExtraStackDp(curState, curSettings)
-                        if (nextExtra != coexistenceExtraStackDp) {
-                            coexistenceExtraStackDp = nextExtra
-                            stackedBelowCutout = nextExtra > 0
+                        val nextSplit = evaluateCurrentSplit(curState, curSettings)
+                        val splitChanged = nextSplit.useSplitBubble != activeSplitResult.useSplitBubble ||
+                            ((nextSplit.otherIslandBounds?.rightPx ?: -1) / 6) != ((activeSplitResult.otherIslandBounds?.rightPx ?: -1) / 6) ||
+                            ((nextSplit.otherIslandBounds?.leftPx ?: -1) / 6) != ((activeSplitResult.otherIslandBounds?.leftPx ?: -1) / 6)
+                        if (splitChanged) {
+                            activeSplitResult = nextSplit
+                            isSplitBubbleFlow.value = nextSplit.useSplitBubble
                             updateWindowLayoutParams(curState, curSettings)
                             captureSmallPillBottomAnchor(curSettings)
                             expandedAnchorTopDpFlow.value = computeExpandedAnchorTopDp(curSettings)
@@ -381,7 +385,10 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         settings: FocusSettingsState
     ): String {
         val isGuide = !islandState.isExpanded && islandState.activeKind == ActiveIslandKind.ALIGNMENT_GUIDE
-        return "${islandState.isExpanded}|$isGuide|$usingAccessibilityOverlay|$coexistenceExtraStackDp|${settings.dynamicIslandOffsetXFraction}|${settings.dynamicIslandTopOffsetDp}|${settings.dynamicIslandScale}|${settings.dynamicIslandHeightDp}"
+        val split = activeSplitResult.useSplitBubble
+        val otherLeftBucket = (activeSplitResult.otherIslandBounds?.leftPx ?: -1) / 6
+        val otherRightBucket = (activeSplitResult.otherIslandBounds?.rightPx ?: -1) / 6
+        return "${islandState.isExpanded}|${islandState.activeKind}|$isGuide|$usingAccessibilityOverlay|$split|$otherLeftBucket|$otherRightBucket|${settings.dynamicIslandOffsetXFraction}|${settings.dynamicIslandTopOffsetDp}|${settings.dynamicIslandScale}|${settings.dynamicIslandHeightDp}"
     }
 
     private fun ensureOverlayAttached(
@@ -401,6 +408,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 val currentSettings by FocusSettingsRepository.observe(this@DynamicIslandService).collectAsState()
                 val blockerState by NotificationBlockerRepository.observe(this@DynamicIslandService).collectAsState()
                 val expandedAnchorTopDp by expandedAnchorTopDpFlow.collectAsState()
+                val isSplitBubble by isSplitBubbleFlow.collectAsState()
 
                 MyApplicationTheme(appTheme = currentSettings.appTheme) {
                     DynamicIslandOverlayRoot(
@@ -408,6 +416,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         settings = currentSettings,
                         blockerState = blockerState,
                         expandedTopAnchorDp = expandedAnchorTopDp,
+                        isSplitBubble = isSplitBubble,
                         onIslandClick = {
                             DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
                         },
@@ -480,9 +489,6 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             composeView = cView
             lastAppliedSignature = buildLayoutSignature(islandState, settings)
             lastAppliedExpanded = islandState.isExpanded
-            container.post {
-                captureNormalCutoutTopIfUnstacked(DynamicIslandManager.uiState.value)
-            }
         }
     }
 
@@ -544,17 +550,60 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             }
         } else {
             val isGuide = islandState.activeKind == ActiveIslandKind.ALIGNMENT_GUIDE
-            val pillWidthDp = DynamicIslandDimensions.pillWidthDp(settings.dynamicIslandScale, screenWidthDp)
-            val pillWidthPx = pillWidthDp * density
+            val isSplit = activeSplitResult.useSplitBubble
             val apronHPx = if (isGuide) 0f else DynamicIslandDimensions.SMALL_TOUCH_APRON_H_DP * density
             val marginPx = 8f * density
-            val centerStartX = (screenW - pillWidthPx) * 0.5f
-            val availableShift = (centerStartX - marginPx).coerceAtLeast(0f)
-            val visibleStartX = (centerStartX + settings.dynamicIslandOffsetXFraction.coerceIn(-1f, 1f) * availableShift)
-                .coerceIn(marginPx, (screenW - pillWidthPx - marginPx).coerceAtLeast(marginPx))
-            val windowX = (visibleStartX - apronHPx).roundToInt().coerceAtLeast(0)
 
-            val windowY = ((settings.dynamicIslandTopOffsetDp + coexistenceExtraStackDp) * density).roundToInt()
+            val visibleStartX = if (isSplit) {
+                val bubbleWidthDp = DynamicIslandDimensions.splitBubbleWidthDp(
+                    islandState.activeKind,
+                    settings.dynamicIslandHeightDp
+                )
+                val bubbleWidthPx = bubbleWidthDp * density
+                val gapPx = 8f * density
+                val maxStartX = (screenW - bubbleWidthPx - marginPx).coerceAtLeast(marginPx)
+                val otherBounds = activeSplitResult.otherIslandBounds
+                if (otherBounds != null) {
+                    val rightCandidate = otherBounds.rightPx + gapPx
+                    val leftCandidate = otherBounds.leftPx - bubbleWidthPx - gapPx
+                    when {
+                        rightCandidate <= maxStartX -> rightCandidate
+                        leftCandidate >= marginPx -> leftCandidate
+                        else -> rightCandidate.coerceIn(marginPx, maxStartX)
+                    }
+                } else {
+                    // Dock neatly beside the centered cutout pill on the exact same row
+                    val normalPillWidthPx = DynamicIslandDimensions.pillWidthDp(
+                        settings.dynamicIslandScale,
+                        screenWidthDp
+                    ) * density
+                    val refWidthPx = max(normalPillWidthPx, 152f * density)
+                    val refCenterStartX = (screenW - refWidthPx) * 0.5f
+                    val refShift = (refCenterStartX - marginPx).coerceAtLeast(0f)
+                    val refLeftX = (refCenterStartX + settings.dynamicIslandOffsetXFraction.coerceIn(-1f, 1f) * refShift)
+                        .coerceIn(marginPx, (screenW - refWidthPx - marginPx).coerceAtLeast(marginPx))
+                    val refRightX = refLeftX + refWidthPx
+                    val preferLeft = settings.dynamicIslandOffsetXFraction > 0.25f
+                    val rightCandidate = refRightX + gapPx
+                    val leftCandidate = refLeftX - bubbleWidthPx - gapPx
+                    if (preferLeft) {
+                        if (leftCandidate >= marginPx) leftCandidate else rightCandidate.coerceIn(marginPx, maxStartX)
+                    } else {
+                        if (rightCandidate <= maxStartX) rightCandidate else leftCandidate.coerceIn(marginPx, maxStartX)
+                    }
+                }
+            } else {
+                val pillWidthDp = DynamicIslandDimensions.pillWidthDp(settings.dynamicIslandScale, screenWidthDp)
+                val pillWidthPx = pillWidthDp * density
+                val centerStartX = (screenW - pillWidthPx) * 0.5f
+                val availableShift = (centerStartX - marginPx).coerceAtLeast(0f)
+                (centerStartX + settings.dynamicIslandOffsetXFraction.coerceIn(-1f, 1f) * availableShift)
+                    .coerceIn(marginPx, (screenW - pillWidthPx - marginPx).coerceAtLeast(marginPx))
+            }
+
+            val windowX = (visibleStartX - apronHPx).roundToInt().coerceAtLeast(0)
+            // ALWAYS stays on the exact status-bar cutout row — zero vertical screen bloat!
+            val windowY = (settings.dynamicIslandTopOffsetDp * density).roundToInt()
 
             var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
@@ -620,10 +669,10 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     private fun computeExpandedAnchorTopDp(settings: FocusSettingsState): Float {
         val cutoutBottom = getHardwareCutoutBottomDp()
         val pillHeightDp = DynamicIslandDimensions.pillHeightDp(settings.dynamicIslandHeightDp)
-        val fallbackBottom = (settings.dynamicIslandTopOffsetDp + coexistenceExtraStackDp + pillHeightDp)
+        val fallbackBottom = (settings.dynamicIslandTopOffsetDp + pillHeightDp)
             .coerceAtLeast(cutoutBottom)
         val smallBottom = lastMeasuredSmallBottomDp ?: fallbackBottom
-        return (max(smallBottom, cutoutBottom) + 10f).coerceIn(36f, 200f)
+        return (max(smallBottom, cutoutBottom) + 10f).coerceIn(36f, 140f)
     }
 
     /**

@@ -74,9 +74,17 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        val eventType = event.eventType
+
+        // Notify Dynamic Island immediately whenever top-level overlay windows appear/resize/disappear
+        if (eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED ||
+            eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED
+        ) {
+            _windowsChangedTickFlow.value = _windowsChangedTickFlow.value + 1L
+        }
+
         if (LockService.currentSessionStartTimeMs <= 0L) return
 
-        val eventType = event.eventType
         val pkg = event.packageName?.toString().orEmpty()
 
         // Essential app escape protection: if Focus Lock is minimized for an essential app
@@ -184,6 +192,16 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
         return false
     }
 
+    data class OtherIslandBounds(
+        val leftPx: Int,
+        val topPx: Int,
+        val rightPx: Int,
+        val bottomPx: Int
+    ) {
+        val widthPx: Int get() = (rightPx - leftPx).coerceAtLeast(0)
+        val heightPx: Int get() = (bottomPx - topPx).coerceAtLeast(0)
+    }
+
     companion object {
         @Volatile
         var activeInstance: FocusPowerBlockerAccessibilityService? = null
@@ -191,6 +209,9 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
 
         private val _isConnectedFlow = MutableStateFlow(false)
         val isConnectedFlow: StateFlow<Boolean> = _isConnectedFlow.asStateFlow()
+
+        private val _windowsChangedTickFlow = MutableStateFlow(0L)
+        val windowsChangedTickFlow: StateFlow<Long> = _windowsChangedTickFlow.asStateFlow()
 
         private val POWER_CLASS_KEYWORDS = listOf(
             "GlobalActionsDialog",
@@ -232,14 +253,21 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
         }
 
         /**
-         * Inspects live interactive overlay windows to detect whether another Dynamic Island app
-         * currently has an active visible island (Hotspot, Music, Charging, Timer, Calls, etc.)
-         * at the top of the screen, and returns its exact bottom edge in dp — or null if none is active.
+         * Inspects live third-party overlay windows to detect whether another Dynamic Island app
+         * currently has an ACTIVE visible island (Hotspot, Music, Charging, Timer, Calls, etc.)
+         * in the status-bar cutout band, returning its exact screen bounds — or null when idle.
+         *
+         * Strictly filters out:
+         * - Focus Lock's own overlay window
+         * - SystemUI, Android framework, and rootless/blank-package OEM system layers
+         * - Idle empty camera-hole black dots (width < 72dp without active visible content)
+         * - Tall containers or lower-screen floating widgets outside the status-bar band
          */
-        fun detectOtherActiveIslandBottomDp(
+        fun detectOtherActiveIslandBounds(
             context: Context,
-            ownOverlayScreenRect: Rect?
-        ): Float? {
+            ownOverlayScreenRect: Rect?,
+            desiredCutoutRect: Rect? = null
+        ): OtherIslandBounds? {
             val service = activeInstance ?: return null
             val windowList = runCatching { service.windows }.getOrNull() ?: return null
             if (windowList.isEmpty()) return null
@@ -255,14 +283,28 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
             }.getOrDefault(context.resources.displayMetrics.widthPixels).coerceAtLeast(1)
 
             val ownPkg = context.packageName
-            val minPillWidthPx = (48f * density).toInt()
-            val minPillHeightPx = (18f * density).toInt()
-            val maxPillHeightPx = (190f * density).toInt()
-            val maxTopPx = (120f * density).toInt()
-            val maxBottomPx = (240f * density).toInt()
-            val fullWidthThresholdPx = (screenWidthPx * 0.92f).toInt()
+            val minActiveWidthPx = (72f * density).toInt()
+            val clearlyExpandedWidthPx = (96f * density).toInt()
+            val maxActiveWidthPx = (screenWidthPx * 0.84f).toInt()
+            val minPillHeightPx = (20f * density).toInt()
+            val maxPillHeightPx = (68f * density).toInt()
+            val minTopPx = (-12f * density).toInt()
+            val maxTopPx = (56f * density).toInt()
+            val maxBottomPx = (96f * density).toInt()
+            val fullWidthThresholdPx = (screenWidthPx * 0.90f).toInt()
 
-            var detectedBottomPx = 0
+            val targetZone = desiredCutoutRect?.takeIf { !it.isEmpty }?.let { r ->
+                val padX = (8f * density).toInt()
+                val padY = (12f * density).toInt()
+                Rect(r.left - padX, r.top - padY, r.right + padX, r.bottom + padY)
+            }
+
+            fun overlapsDesiredPosition(candidate: Rect): Boolean {
+                if (targetZone == null) return true
+                return Rect.intersects(targetZone, candidate)
+            }
+
+            var bestBounds: OtherIslandBounds? = null
             val rect = Rect()
 
             for (win in windowList) {
@@ -278,9 +320,9 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
 
                 // Exclude our own Dynamic Island overlay by screen bounds match
                 if (ownOverlayScreenRect != null && !ownOverlayScreenRect.isEmpty) {
-                    val sameLeft = abs(rect.left - ownOverlayScreenRect.left) <= (12f * density)
-                    val sameTop = abs(rect.top - ownOverlayScreenRect.top) <= (12f * density)
-                    val sameWidth = abs(rect.width() - ownOverlayScreenRect.width()) <= (16f * density)
+                    val sameLeft = abs(rect.left - ownOverlayScreenRect.left) <= (14f * density)
+                    val sameTop = abs(rect.top - ownOverlayScreenRect.top) <= (14f * density)
+                    val sameWidth = abs(rect.width() - ownOverlayScreenRect.width()) <= (18f * density)
                     val sameHeight = abs(rect.height() - ownOverlayScreenRect.height()) <= (24f * density)
                     if (sameLeft && sameTop && sameWidth && sameHeight) continue
                 }
@@ -288,21 +330,39 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
                 val root = runCatching { win.root }.getOrNull()
                 try {
                     val pkg = root?.packageName?.toString().orEmpty()
-                    if (pkg == ownPkg) continue
-
-                    // Skip Android's full-width status bar & full-screen system layers
-                    val isFullWidth = rect.width() >= fullWidthThresholdPx
-                    if (pkg == "com.android.systemui" && isFullWidth) continue
-
-                    // Case 1: Compact floating island window (e.g. dynamicSpot pill / Hotspot pill)
-                    if (!isFullWidth &&
-                        rect.width() >= minPillWidthPx &&
-                        rect.height() in minPillHeightPx..maxPillHeightPx &&
-                        rect.top <= maxTopPx &&
-                        rect.bottom in (12f * density).toInt()..maxBottomPx
+                    // TYPE_SYSTEM must belong to a real non-system third-party package;
+                    // TYPE_ACCESSIBILITY_OVERLAY is exclusively third-party accessibility apps.
+                    if (pkg == ownPkg ||
+                        pkg == "android" ||
+                        pkg == "com.android.systemui" ||
+                        pkg.startsWith("com.android.systemui.")
                     ) {
-                        if (rect.bottom > detectedBottomPx) {
-                            detectedBottomPx = rect.bottom
+                        continue
+                    }
+                    if (winType == AccessibilityWindowInfo.TYPE_SYSTEM && pkg.isBlank()) {
+                        continue
+                    }
+
+                    val isFullWidth = rect.width() >= fullWidthThresholdPx
+
+                    // Case 1: Compact floating island window from a third-party island app
+                    if (!isFullWidth &&
+                        rect.width() in minActiveWidthPx..maxActiveWidthPx &&
+                        rect.height() in minPillHeightPx..maxPillHeightPx &&
+                        rect.top in minTopPx..maxTopPx &&
+                        rect.bottom in minPillHeightPx..maxBottomPx &&
+                        overlapsDesiredPosition(rect)
+                    ) {
+                        val centerX = rect.centerX()
+                        val inTopCenterBand = centerX in (screenWidthPx * 0.14f).toInt()..(screenWidthPx * 0.86f).toInt()
+                        val hasContent = root != null && hasActiveVisibleContent(root, depth = 0)
+                        if (inTopCenterBand &&
+                            (rect.width() >= clearlyExpandedWidthPx || hasContent)
+                        ) {
+                            val candidate = OtherIslandBounds(rect.left, rect.top, rect.right, rect.bottom)
+                            if (bestBounds == null || candidate.widthPx > bestBounds.widthPx) {
+                                bestBounds = candidate
+                            }
                         }
                         continue
                     }
@@ -311,22 +371,28 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
                     // window whose child node draws the active pill.
                     if (winType == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
                         isFullWidth &&
-                        pkg != "com.android.systemui" &&
-                        rect.top <= maxTopPx &&
-                        rect.height() in minPillHeightPx..maxBottomPx &&
-                        root != null
+                        root != null &&
+                        rect.top in minTopPx..maxTopPx &&
+                        rect.height() in minPillHeightPx..(maxBottomPx * 2)
                     ) {
-                        val childBottom = findVisibleTopPillBottomPx(
+                        val childBounds = findVisibleActiveTopPillBounds(
                             node = root,
-                            minWidthPx = minPillWidthPx,
+                            minWidthPx = minActiveWidthPx,
+                            clearlyExpandedWidthPx = clearlyExpandedWidthPx,
+                            maxWidthPx = maxActiveWidthPx,
                             minHeightPx = minPillHeightPx,
-                            maxWidthPx = fullWidthThresholdPx,
+                            maxHeightPx = maxPillHeightPx,
+                            minTopPx = minTopPx,
                             maxTopPx = maxTopPx,
                             maxBottomPx = maxBottomPx,
+                            screenWidthPx = screenWidthPx,
+                            targetZone = targetZone,
                             depth = 0
                         )
-                        if (childBottom > detectedBottomPx) {
-                            detectedBottomPx = childBottom
+                        if (childBounds != null &&
+                            (bestBounds == null || childBounds.widthPx > bestBounds.widthPx)
+                        ) {
+                            bestBounds = childBounds
                         }
                     }
                 } finally {
@@ -335,52 +401,98 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
                 }
             }
 
-            return if (detectedBottomPx > 0) detectedBottomPx / density else null
+            return bestBounds
         }
 
-        private fun findVisibleTopPillBottomPx(
+        private fun hasActiveVisibleContent(node: AccessibilityNodeInfo, depth: Int): Boolean {
+            if (depth > 4) return false
+            if (!node.isVisibleToUser) return false
+            if (!node.text.isNullOrBlank() || !node.contentDescription.isNullOrBlank()) {
+                return true
+            }
+            val count = node.childCount.coerceAtMost(10)
+            var visibleChildren = 0
+            for (i in 0 until count) {
+                val child = node.getChild(i) ?: continue
+                val found = try {
+                    if (child.isVisibleToUser) {
+                        val cr = Rect()
+                        child.getBoundsInScreen(cr)
+                        if (cr.width() > 4 && cr.height() > 4) {
+                            visibleChildren++
+                        }
+                    }
+                    hasActiveVisibleContent(child, depth + 1)
+                } finally {
+                    @Suppress("DEPRECATION")
+                    runCatching { child.recycle() }
+                }
+                if (found) return true
+            }
+            return visibleChildren >= 2
+        }
+
+        private fun findVisibleActiveTopPillBounds(
             node: AccessibilityNodeInfo,
             minWidthPx: Int,
-            minHeightPx: Int,
+            clearlyExpandedWidthPx: Int,
             maxWidthPx: Int,
+            minHeightPx: Int,
+            maxHeightPx: Int,
+            minTopPx: Int,
             maxTopPx: Int,
             maxBottomPx: Int,
+            screenWidthPx: Int,
+            targetZone: Rect?,
             depth: Int
-        ): Int {
-            if (depth > 5) return 0
+        ): OtherIslandBounds? {
+            if (depth > 5) return null
             val r = Rect()
-            var bestBottom = 0
+            var best: OtherIslandBounds? = null
             if (depth > 0 && node.isVisibleToUser) {
                 node.getBoundsInScreen(r)
+                val centerX = r.centerX()
+                val inCenterBand = centerX in (screenWidthPx * 0.14f).toInt()..(screenWidthPx * 0.86f).toInt()
+                val overlapsTarget = targetZone == null || Rect.intersects(targetZone, r)
                 if (!r.isEmpty &&
-                    r.width() in minWidthPx until maxWidthPx &&
-                    r.height() >= minHeightPx &&
-                    r.top <= maxTopPx &&
-                    r.bottom <= maxBottomPx
+                    inCenterBand &&
+                    overlapsTarget &&
+                    r.width() in minWidthPx..maxWidthPx &&
+                    r.height() in minHeightPx..maxHeightPx &&
+                    r.top in minTopPx..maxTopPx &&
+                    r.bottom <= maxBottomPx &&
+                    (r.width() >= clearlyExpandedWidthPx || hasActiveVisibleContent(node, depth = 0))
                 ) {
-                    bestBottom = r.bottom
+                    best = OtherIslandBounds(r.left, r.top, r.right, r.bottom)
                 }
             }
             val count = node.childCount.coerceAtMost(12)
             for (i in 0 until count) {
                 val child = node.getChild(i) ?: continue
-                val b = try {
-                    findVisibleTopPillBottomPx(
+                val found = try {
+                    findVisibleActiveTopPillBounds(
                         node = child,
                         minWidthPx = minWidthPx,
-                        minHeightPx = minHeightPx,
+                        clearlyExpandedWidthPx = clearlyExpandedWidthPx,
                         maxWidthPx = maxWidthPx,
+                        minHeightPx = minHeightPx,
+                        maxHeightPx = maxHeightPx,
+                        minTopPx = minTopPx,
                         maxTopPx = maxTopPx,
                         maxBottomPx = maxBottomPx,
+                        screenWidthPx = screenWidthPx,
+                        targetZone = targetZone,
                         depth = depth + 1
                     )
                 } finally {
                     @Suppress("DEPRECATION")
                     runCatching { child.recycle() }
                 }
-                if (b > bestBottom) bestBottom = b
+                if (found != null && (best == null || found.widthPx > best.widthPx)) {
+                    best = found
+                }
             }
-            return bestBottom
+            return best
         }
     }
 }
