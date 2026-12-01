@@ -3,6 +3,9 @@
   <h1>Focus Lock</h1>
   <p><strong>A distraction-free Android digital detox &amp; study-lock app built with Kotlin and Jetpack Compose.</strong></p>
   <p>
+    <a href="https://github.com/HSG24/Focus-Lock/releases/latest">
+      <img src="https://img.shields.io/github/v/release/HSG24/Focus-Lock?label=Download%20APK&color=brightgreen&style=flat" alt="Download Latest APK" />
+    </a>
     <img src="https://img.shields.io/badge/Android-7.0%2B%20(API%2024--36)-3DDC84?style=flat-square&logo=android&logoColor=white" alt="Android 7.0+" />
     <img src="https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin" />
     <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
@@ -26,10 +29,11 @@
 - [Visual Themes & Home Screen Widgets](#visual-themes--home-screen-widgets)
 - [Security, Privacy & Anti-Bypass Design](#security-privacy--anti-bypass-design)
 - [Permissions Explained Simply](#permissions-explained-simply)
-- [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
-- [Building from Source](#building-from-source)
-- [Automated Releases (GitHub Actions)](#automated-releases-github-actions)
+- [Developer Reference](#developer-reference)
+  - [Tech Stack](#tech-stack)
+  - [Project Structure](#project-structure)
+  - [Building from Source](#building-from-source)
+  - [Automated Releases (GitHub Actions)](#automated-releases-github-actions)
 
 ---
 
@@ -51,9 +55,32 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
 3. *(Optional)* Enable **Notification Shield** and **Power Guard** in **Settings** for extra distraction protection.
 4. Pick your favorite theme (**Dot**, **Glass**, or **Solar Amber**), choose your allowed essential apps, and slide **Focus Lock** to start your first session.
 
+> [!NOTE]
+> Because the APK is sideloaded outside the Google Play Store, Android will prompt you to allow **Install unknown apps** during installation. On Android 13+, you may also need to open **App Info → ⋮ (top-right menu) → Allow restricted settings** before Android lets you grant **Accessibility** (*Power Guard*) or **Notification Access**.
+
 ---
 
 ## Features at a Glance
+
+<table align="center">
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/images/screenshot_home.png" width="220" height="auto" alt="Focus Lock Home Dashboard" /><br />
+      <strong>Focus Dashboard (Dot Theme)</strong><br />
+      <sub>Daily goal dial, XP rank badge, and slide-to-focus control</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/images/screenshot_lock.jpg" width="220" height="auto" alt="Active Focus Mode Lock Screen" /><br />
+      <strong>Active Focus Mode</strong><br />
+      <sub>Live elapsed timer, streak counter, silenced count &amp; Essential Access</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/images/screenshot_quiz.jpg" width="220" height="auto" alt="10-Question Unlock Challenge" /><br />
+      <strong>10-Question Unlock Quiz</strong><br />
+      <sub>Procedural anti-exit challenges with built-in keyboard</sub>
+    </td>
+  </tr>
+</table>
 
 ### Focus Lock & Anti-Exit Flow
 - **One-Tap Focus Mode:** Slide or tap on the home screen (or tap Quick Lock from any home screen widget) to lock your phone immediately.
@@ -78,6 +105,16 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
   - **-300 XP** penalty for unlocking a scheduled session before it finishes
 - **6 Rank Tiers:** Work your way from **Initiate** (`0 XP`) → **Apprentice** (`500 XP`) → **Tactician** (`1,500 XP`) → **Vanguard** (`3,500 XP`) → **Monk** (`7,000 XP`) → **Sovereign** (`15,000 XP`).
 - **Interactive Analytics:** View **Day**, **Week**, and **Month** bar charts—tap any bar to inspect that specific hour or day in the main summary card, and tap again to return to the full period total. Includes a consistency heatmap calendar and streak tracking.
+
+<table align="center">
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/images/screenshot_stats.png" width="220" height="auto" alt="Focus Stats and Hourly Activity Screen" /><br />
+      <strong>Stats &amp; Hourly Activity Analytics</strong><br />
+      <sub>Day / Week / Month breakdowns, daily goal bar, session count &amp; heatmap access</sub>
+    </td>
+  </tr>
+</table>
 
 ### Share Cards, Backup & In-App Updates
 - **Share Recap Cards & Links:** Generate polished focus recap images to share anywhere, or optionally create live or date-range web links (`focuslock-b6c0f.web.app`) that you can refresh or delete anytime.
@@ -117,6 +154,15 @@ Built with Jetpack Glance and fully customizable from **Settings → Widget Stud
   <img src="docs/images/security_shield.jpg" width="100%" alt="Focus Lock Security, Notification Shield, and Local-First Privacy Architecture" />
 </p>
 
+```mermaid
+flowchart LR
+    A["Active Focus Session"] -->|"Open Blocked App"| B["Overlay Intercept (Return to Lock Screen)"]
+    A -->|"Press Power Button"| C["Power Guard (Dismiss Power Menu)"]
+    A -->|"Tap Emergency Exit"| D["10-Question Unlock Quiz"]
+    D -->|"Pass (10/10)"| E["Session Unlocked (-300 XP Penalty)"]
+    D -->|"Fail or Cancel"| A
+```
+
 Focus Lock is designed to enforce focus reliably without collecting unnecessary personal data:
 
 - **Local-First Data Storage:** Your focus sessions, schedules, XP, streaks, settings, and quiz history are stored locally on your device using `SharedPreferences` and Jetpack `DataStore`. No account or sign-in is required.
@@ -149,7 +195,12 @@ Focus Lock only asks for permissions needed to keep the lock screen working prop
 
 ---
 
-## Tech Stack
+## Developer Reference
+
+<details>
+<summary><strong>Tech Stack, Project Structure, Building from Source &amp; Automated Releases</strong> (click to expand)</summary>
+
+### Tech Stack
 
 - **Language:** Kotlin (`2.2.10`)
 - **UI Framework:** Jetpack Compose + Material Design 3
@@ -161,56 +212,66 @@ Focus Lock only asks for permissions needed to keep the lock screen working prop
 
 ---
 
-## Project Structure
+### Project Structure
 
 ```text
 .
 ├── .github/workflows/build.yml        # Manual GitHub Actions APK build & release workflow
-├── docs/images/                       # README illustrations & visual documentation assets
+├── .gitattributes                     # Linguist exclusions for pure Kotlin language stats
+├── LICENSE                            # MIT License
+├── docs/images/                       # README illustrations & in-app screenshots
 ├── app/
 │   ├── build.gradle.kts               # App module build & dependencies config
 │   └── src/
 │       ├── main/
 │       │   ├── AndroidManifest.xml    # Activities, services, receivers, widgets & permissions
 │       │   ├── java/com/example/
-│       │   │   ├── LockService.kt     # Core focus lock overlay service
-│       │   │   ├── MainActivity.kt    # App entry point, navigation & sheets
-│       │   │   ├── data/              # Settings, XP, Quiz Engine, Schedules, Stats, Backup & Updater
-│       │   │   ├── service/           # Notification Shield, Power Guard & Schedule Alarms
-│       │   │   ├── ui/                # Compose screens, themes, backdrop art & lock UIs
-│       │   │   ├── widget/            # 6 Jetpack Glance widgets & Quick Lock launcher
-│       │   │   └── worker/            # Daily XP goal check worker
+│       │   │   ├── AppLauncherActivity.kt    # Essential app launcher bridge
+│       │   │   ├── FocusLockApp.kt           # Application class & alarm/stats initialization
+│       │   │   ├── LensLauncherActivity.kt   # Camera/Lens essential shortcut launcher
+│       │   │   ├── LockService.kt            # Core focus lock overlay service
+│       │   │   ├── MainActivity.kt           # App entry point, navigation & sheets
+│       │   │   ├── PhoneLauncherActivity.kt  # Dialer essential shortcut launcher
+│       │   │   ├── XiaomiLauncherActivity.kt # OEM-compatible essential app launcher
+│       │   │   ├── data/                     # Settings, XP, Quiz Engine, Schedules, Stats, Backup & Updater
+│       │   │   ├── service/                  # Notification Shield, Power Guard & Schedule Alarms
+│       │   │   ├── ui/                       # Compose screens, themes, components & lock UIs
+│       │   │   ├── widget/                   # 6 Jetpack Glance widgets & Quick Lock launcher
+│       │   │   └── worker/                   # Daily XP goal check worker
 │       │   └── res/                   # Drawables, adaptive launcher icons, widget previews & fonts
-│       └── test/java/com/example/     # Unit & Robolectric UI tests
+│       └── test/java/com/example/     # Unit, Robolectric & Roborazzi UI tests
 ├── gradle/libs.versions.toml          # Centralized dependency version catalog
-└── settings.gradle.kts                # Root Gradle project config
+├── settings.gradle.kts                # Root Gradle project config
+└── web-hosting/                       # Firebase Hosting config for optional stats share links
 ```
 
 ---
 
-## Building from Source
+### Building from Source
 
-### Prerequisites
+#### Prerequisites
 - **JDK 17**
 - **Android SDK** (Platform 36)
-- **Gradle 9.3.1** (installed on your `PATH`, or via Android Studio)
+- **Gradle 9.3.1** (via Gradle Wrapper or Android Studio)
 
-### Useful Commands
+#### Useful Commands
 
 ```bash
 # Build a debug APK
-gradle assembleDebug
+./gradlew assembleDebug
 
 # Build a release APK
-gradle assembleRelease
+./gradlew assembleRelease
 
 # Run local JVM and Robolectric unit tests
-gradle :app:testDebugUnitTest
+./gradlew :app:testDebugUnitTest
 ```
+
+> On Windows Command Prompt, use `gradlew.bat` instead of `./gradlew` (e.g., `gradlew.bat assembleDebug`).
 
 ---
 
-## Automated Releases (GitHub Actions)
+### Automated Releases (GitHub Actions)
 
 Releases are published manually from the **Actions** tab (`Build and Publish APK` via `workflow_dispatch`):
 
@@ -222,3 +283,5 @@ Releases are published manually from the **Actions** tab (`Build and Publish APK
   - `KEY_ALIAS` — Signing key alias
   - `KEY_PASSWORD` — Signing key password
 - **Release Output:** Signs `app-release.apk` with `apksigner`, publishes it as the latest GitHub Release (`v<version>`), and marks the commit status check as passing.
+
+</details>
