@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.BackupValidationResult
+import com.example.data.DynamicIslandTheme
 import com.example.data.FocusBackupManager
 import com.example.data.FocusOnboardingRepository
 import com.example.data.FocusQuizEngine
@@ -72,7 +73,8 @@ class FocusFinalReleaseTest {
             endHour = 10,
             endMinute = 0,
             repeatMode = ScheduleRepeatMode.WEEKDAYS,
-            customDays = emptySet()
+            customDays = emptySet(),
+            warningMinutesBefore = 15
         )
         FocusScheduleRepository.addOrUpdateSchedule(context, schedule)
         FocusQuizEngine.generateQuizSet(context, count = 5, random = Random(7))
@@ -99,6 +101,8 @@ class FocusFinalReleaseTest {
         assertEquals(34, restoredSettings.minimalPillButtonSizeDp)
         assertEquals(150L, restoredSettings.dailyGoalMinutes)
         assertEquals(1, FocusStatsRepository.getCachedSessions(context).size)
+        val restoredSchedule = FocusScheduleRepository.getCurrent(context).schedules.firstOrNull()
+        assertEquals(15, restoredSchedule?.warningMinutesBefore)
         assertEquals(5, FocusQuizEngine.getAskedCount(context))
     }
 
@@ -141,13 +145,43 @@ class FocusFinalReleaseTest {
     }
 
     @Test
-    fun whatsNew_containsLatestHighlightsInRelease24() {
-        assertEquals(24, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
+    fun whatsNew_containsLatestHighlightsInRelease25() {
+        assertEquals(25, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
         assertEquals(1, FocusWhatsNewCatalog.releases.size)
         val items = FocusWhatsNewCatalog.releases.first().items
-        assertEquals(2, items.size)
-        assertEquals("Upgraded Share Stats Page", items[0].title)
-        assertEquals("Visual Enhancements", items[1].title)
+        assertEquals(4, items.size)
+        assertEquals("Custom Dynamic Island Near Your Camera", items[0].title)
+        assertEquals("One-Tap Return & Upcoming Schedule Warnings", items[1].title)
+        assertEquals("Milestone Celebrations & Waiting Notification Summary", items[2].title)
+        assertEquals("Crisper Tab Swipe Feel", items[3].title)
+    }
+
+    @Test
+    fun dynamicIslandSettings_persistAndClampCleanly() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val initial = FocusSettingsRepository.getCurrent(context)
+        assertEquals(DynamicIslandTheme.DOT, initial.dynamicIslandTheme)
+        assertTrue(initial.dynamicIslandEssentialAppEnabled)
+        assertTrue(initial.dynamicIslandScheduleWarningEnabled)
+        assertTrue(initial.dynamicIslandCelebrationEnabled)
+        assertTrue(initial.dynamicIslandNotificationSummaryEnabled)
+
+        FocusSettingsRepository.setDynamicIslandTheme(context, DynamicIslandTheme.MATERIAL_YOU)
+        FocusSettingsRepository.setDynamicIslandOffsetXFraction(context, 1.8f)
+        FocusSettingsRepository.setDynamicIslandTopOffsetDp(context, 99)
+        FocusSettingsRepository.setDynamicIslandScale(context, 2.5f)
+        FocusSettingsRepository.setDynamicIslandCelebrationDurationSec(context, 25)
+        FocusSettingsRepository.setDynamicIslandEssentialAppEnabled(context, false)
+        FocusSettingsRepository.setDynamicIslandNotificationSummaryEnabled(context, false)
+
+        val updated = FocusSettingsRepository.getCurrent(context)
+        assertEquals(DynamicIslandTheme.MATERIAL_YOU, updated.dynamicIslandTheme)
+        assertEquals(1.0f, updated.dynamicIslandOffsetXFraction, 0.001f)
+        assertEquals(FocusSettingsRepository.MAX_DI_TOP_OFFSET_DP, updated.dynamicIslandTopOffsetDp)
+        assertEquals(FocusSettingsRepository.MAX_DI_SCALE, updated.dynamicIslandScale, 0.001f)
+        assertEquals(FocusSettingsRepository.MAX_DI_CELEBRATION_SEC, updated.dynamicIslandCelebrationDurationSec)
+        assertFalse(updated.dynamicIslandEssentialAppEnabled)
+        assertFalse(updated.dynamicIslandNotificationSummaryEnabled)
     }
 
     @Test

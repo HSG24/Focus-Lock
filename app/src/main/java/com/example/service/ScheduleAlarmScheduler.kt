@@ -13,16 +13,19 @@ import com.example.MainActivity
 import com.example.data.FocusOnboardingRepository
 import com.example.data.FocusSchedule
 import com.example.data.FocusScheduleRepository
+import com.example.data.FocusSettingsRepository
 import com.example.data.UpcomingScheduleWindow
 
 object ScheduleAlarmScheduler {
     const val ACTION_SCHEDULE_START = "com.example.action.SCHEDULE_LOCK_START"
+    const val ACTION_SCHEDULE_WARNING = "com.example.action.SCHEDULE_LOCK_WARNING"
     const val EXTRA_SCHEDULE_ID = "extra_schedule_id"
     const val EXTRA_SCHEDULE_NAME = "extra_schedule_name"
     const val EXTRA_START_TIME_MS = "extra_start_time_ms"
     const val EXTRA_END_TIME_MS = "extra_end_time_ms"
 
     private const val REQ_NEXT_START = 4101
+    private const val REQ_NEXT_WARNING = 4102
     private const val REQ_SHOW_APP = 4103
     /** Tiny hardware-jitter guard for AlarmManager broadcasts only (never triggers 10–15s early). */
     private const val ALARM_BROADCAST_JITTER_MS = 1_000L
@@ -50,6 +53,7 @@ object ScheduleAlarmScheduler {
         val am = appCtx.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
 
         cancelAlarm(appCtx, am, ACTION_SCHEDULE_START, REQ_NEXT_START)
+        cancelAlarm(appCtx, am, ACTION_SCHEDULE_WARNING, REQ_NEXT_WARNING)
 
         val state = FocusScheduleRepository.getCurrent(appCtx)
         val occurrences = state.schedules
@@ -66,7 +70,10 @@ object ScheduleAlarmScheduler {
         val nextFuture = occurrences
             .filter { !it.isCurrentlyActive && it.startTimeMs > nowMs }
             .minByOrNull { it.startTimeMs }
-            ?: return
+        if (nextFuture == null) {
+            DynamicIslandManager.refreshActiveScheduleWarning(appCtx, nowMs)
+            return
+        }
 
         val startIntent = Intent(appCtx, ScheduleAlarmReceiver::class.java).apply {
             action = ACTION_SCHEDULE_START
@@ -76,6 +83,30 @@ object ScheduleAlarmScheduler {
             putExtra(EXTRA_END_TIME_MS, nextFuture.endTimeMs)
         }
         scheduleReliableAlarm(appCtx, am, nextFuture.startTimeMs, startIntent, REQ_NEXT_START)
+
+        val settings = FocusSettingsRepository.getCurrent(appCtx)
+        if (settings.dynamicIslandScheduleWarningEnabled && nextFuture.schedule.warningMinutesBefore > 0) {
+            val warningTriggerMs = nextFuture.startTimeMs - nextFuture.schedule.warningMinutesBefore * 60_000L
+            if (warningTriggerMs <= nowMs && nowMs < nextFuture.startTimeMs) {
+                DynamicIslandManager.showScheduleWarning(
+                    context = appCtx,
+                    schedule = nextFuture.schedule,
+                    startTimeMs = nextFuture.startTimeMs,
+                    endTimeMs = nextFuture.endTimeMs
+                )
+            } else if (warningTriggerMs > nowMs) {
+                val warningIntent = Intent(appCtx, ScheduleAlarmReceiver::class.java).apply {
+                    action = ACTION_SCHEDULE_WARNING
+                    putExtra(EXTRA_SCHEDULE_ID, nextFuture.schedule.id)
+                    putExtra(EXTRA_SCHEDULE_NAME, nextFuture.schedule.name)
+                    putExtra(EXTRA_START_TIME_MS, nextFuture.startTimeMs)
+                    putExtra(EXTRA_END_TIME_MS, nextFuture.endTimeMs)
+                }
+                scheduleReliableAlarm(appCtx, am, warningTriggerMs, warningIntent, REQ_NEXT_WARNING)
+            }
+        } else {
+            DynamicIslandManager.refreshActiveScheduleWarning(appCtx, nowMs)
+        }
     }
 
     /**
@@ -103,10 +134,35 @@ object ScheduleAlarmScheduler {
         return startScheduledLockForWindow(appCtx, due, nowMs)
     }
 
+    fun startScheduledLockEarlyFromWarning(
+        context: Context,
+        scheduleId: String,
+        nowMs: Long = System.currentTimeMillis()
+    ): Boolean {
+        val appCtx = context.applicationContext
+        val schedule = FocusScheduleRepository.getCurrent(appCtx)
+            .schedules
+            .firstOrNull { it.id == scheduleId && it.enabled }
+            ?: return false
+        val nextWindow = FocusScheduleRepository.computeNextOccurrence(schedule, nowMs)
+            ?: return false
+        val activeWindow = nextWindow.copy(
+            isCurrentlyActive = true,
+            startTimeMs = minOf(nowMs, nextWindow.startTimeMs)
+        )
+        return startScheduledLockForWindow(
+            context = appCtx,
+            window = activeWindow,
+            nowMs = nowMs,
+            startedEarlyFromWarning = true
+        )
+    }
+
     internal fun startScheduledLockForWindow(
         context: Context,
         window: UpcomingScheduleWindow,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        startedEarlyFromWarning: Boolean = false
     ): Boolean {
         val appCtx = context.applicationContext
         val schedule = window.schedule
@@ -138,6 +194,7 @@ object ScheduleAlarmScheduler {
             putExtra(LockService.EXTRA_SCHEDULE_NAME, schedule.name)
             putExtra(LockService.EXTRA_SCHEDULE_TIME_RANGE, schedule.formattedTimeRange())
             putExtra(LockService.EXTRA_SCHEDULE_END_TIME_MS, safeEndMs)
+            putExtra(LockService.EXTRA_STARTED_EARLY_FROM_WARNING, startedEarlyFromWarning)
         }
 
         val started = runCatching {
@@ -250,7 +307,38 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
                 ScheduleAlarmScheduler.syncAllAlarms(appCtx)
             }
 
+            ScheduleAlarmScheduler.ACTION_SCHEDULE_WARNING -> {
+                val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                val wakeLock = runCatching {
+                    pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FocusLock:ScheduleWarning")?.apply {
+                        setReferenceCounted(false)
+                        acquire(5_000L)
+                    }
+                }.getOrNull()
+                try {
+                    val scheduleId = intent.getStringExtra(ScheduleAlarmScheduler.EXTRA_SCHEDULE_ID)
+                    val startMs = intent.getLongExtra(ScheduleAlarmScheduler.EXTRA_START_TIME_MS, 0L)
+                    val endMs = intent.getLongExtra(ScheduleAlarmScheduler.EXTRA_END_TIME_MS, 0L)
+                    val schedule = scheduleId?.let { id ->
+                        FocusScheduleRepository.getCurrent(appCtx).schedules.firstOrNull { it.id == id }
+                    }
+                    if (schedule != null && startMs > 0L) {
+                        DynamicIslandManager.showScheduleWarning(
+                            context = appCtx,
+                            schedule = schedule,
+                            startTimeMs = startMs,
+                            endTimeMs = endMs
+                        )
+                    } else {
+                        DynamicIslandManager.refreshActiveScheduleWarning(appCtx)
+                    }
+                } finally {
+                    runCatching { if (wakeLock?.isHeld == true) wakeLock.release() }
+                }
+            }
+
             ScheduleAlarmScheduler.ACTION_SCHEDULE_START -> {
+                DynamicIslandManager.dismissScheduleWarning(appCtx, rememberOccurrence = true)
                 val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
                 val wakeLock = runCatching {
                     pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FocusLock:ScheduleTrigger")?.apply {

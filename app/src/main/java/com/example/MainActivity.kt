@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -61,11 +62,13 @@ import com.example.data.GitHubUpdater
 import com.example.data.NotificationBlockerRepository
 import com.example.data.UpdateCheckResult
 import com.example.data.UpdateUiState
+import com.example.service.DynamicIslandManager
 import com.example.service.ScheduleAlarmScheduler
 import com.example.ui.components.BlockedSummaryBottomSheet
 import com.example.ui.components.FloatingPillBottomBar
 import com.example.ui.components.PillNavTab
 import com.example.ui.components.UpdateBottomSheet
+import com.example.ui.components.rememberFocusHaptics
 import com.example.ui.components.WhatsNewBottomSheet
 import com.example.ui.screens.BackupRestoreScreen
 import com.example.ui.screens.FirstInstallSetupScreen
@@ -79,6 +82,7 @@ import com.example.ui.theme.MyApplicationTheme
 import com.example.widget.NothingFocusWidgetUpdater
 import com.example.worker.DailyXpPenaltyWorker
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.text.SimpleDateFormat
@@ -181,6 +185,8 @@ class MainActivity : ComponentActivity() {
         )
         configureHighRefreshRate()
 
+        DynamicIslandManager.ensureInitialized(this)
+        DynamicIslandManager.onDeviceOrLockUnlocked(this)
         DailyXpPenaltyWorker.scheduleMidnightCheck(this)
         ScheduleAlarmScheduler.syncAllAlarms(this)
         if (intent?.getBooleanExtra(EXTRA_SHOW_UNLOCK_SUMMARY, false) == true) {
@@ -201,10 +207,11 @@ class MainActivity : ComponentActivity() {
             var showShare by remember { mutableStateOf(false) }
             var showBackupRestore by remember { mutableStateOf(false) }
 
-            // Foreground schedule watcher: guarantees exact-second scheduled lock start while the app is open
+            // Foreground schedule watcher: guarantees exact-second scheduled lock start & Dynamic Island warning updates
             LaunchedEffect(Unit) {
                 while (true) {
                     ScheduleAlarmScheduler.triggerActiveScheduleIfDue(context)
+                    DynamicIslandManager.refreshActiveScheduleWarning(context)
                     kotlinx.coroutines.delay(1_000L)
                 }
             }
@@ -297,9 +304,17 @@ class MainActivity : ComponentActivity() {
                         FocusStatsRepository.fetchAuthoritativeSessions(context)
                     }.getOrDefault(FocusStatsRepository.getCachedSessions(context))
                     if (sessions.isNotEmpty()) {
+                        val beforeXp = FocusXpRepository.getCurrent(context)
                         FocusXpRepository.syncWithRemoteSessions(
                             context = context,
                             sessions = sessions,
+                            dailyGoalMinutes = settingsState.dailyGoalMinutes
+                        )
+                        val afterXp = FocusXpRepository.getCurrent(context)
+                        DynamicIslandManager.evaluateAndEnqueueCelebrations(
+                            context = context,
+                            before = beforeXp,
+                            after = afterXp,
                             dailyGoalMinutes = settingsState.dailyGoalMinutes
                         )
                     } else {
@@ -322,7 +337,10 @@ class MainActivity : ComponentActivity() {
                 val observer = LifecycleEventObserver { _, event ->
                     if (event == Lifecycle.Event.ON_RESUME) {
                         configureHighRefreshRate()
+                        DynamicIslandManager.ensureInitialized(context)
+                        DynamicIslandManager.onDeviceOrLockUnlocked(context)
                         ScheduleAlarmScheduler.syncAllAlarms(context)
+                        DynamicIslandManager.refreshActiveScheduleWarning(context)
                         val resumedVersion = GitHubUpdater.getInstalledVersion(context)
                         installedVersion = resumedVersion
                         if (!showFirstInstallSetup && FocusWhatsNewRepository.shouldShowAutoWhatsNew(context, resumedVersion)) {
@@ -407,13 +425,36 @@ class MainActivity : ComponentActivity() {
             val pagerPositionProvider = remember(pagerState) {
                 { pagerState.currentPage + pagerState.currentPageOffsetFraction }
             }
+            val haptics = rememberFocusHaptics()
             val isUserDraggingPager by pagerState.interactionSource.collectIsDraggedAsState()
             var tapTargetPage by remember { mutableStateOf<Int?>(null) }
+            var sawUserPagerDrag by remember { mutableStateOf(false) }
 
             LaunchedEffect(isUserDraggingPager) {
                 if (isUserDraggingPager) {
                     tapTargetPage = null
+                    sawUserPagerDrag = true
                 }
+            }
+
+            LaunchedEffect(pagerState.isScrollInProgress, isUserDraggingPager) {
+                if (!pagerState.isScrollInProgress && !isUserDraggingPager) {
+                    sawUserPagerDrag = false
+                }
+            }
+
+            // Fire strictly 1 haptic per real swipe tab switch (suppressed for tap or nav-bar scrub)
+            LaunchedEffect(pagerState) {
+                var lastTrackedPage = pagerState.currentPage
+                snapshotFlow { pagerState.currentPage }
+                    .distinctUntilChanged()
+                    .collect { page ->
+                        val switched = page != lastTrackedPage
+                        lastTrackedPage = page
+                        if (switched && sawUserPagerDrag && tapTargetPage == null && !showSettings) {
+                            haptics.segment()
+                        }
+                    }
             }
 
             val effectiveSelectedTab = tapTargetPage ?: pagerState.currentPage
