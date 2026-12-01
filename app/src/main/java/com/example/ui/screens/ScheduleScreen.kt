@@ -35,6 +35,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -598,12 +599,17 @@ private fun SchedulesListContent(
                     }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         ScheduleMetaPill(text = schedule.repeatSummary(), accent = false)
                         ScheduleMetaPill(text = durLabel, accent = false)
+                        if (schedule.warningMinutesBefore > 0) {
+                            ScheduleMetaPill(text = "Warn ${schedule.warningMinutesBefore}m", accent = false)
+                        }
                         if (skippedToday) {
                             Box(
                                 modifier = Modifier
@@ -768,6 +774,9 @@ private fun ScheduleEditorDialog(
                 Calendar.MONDAY, Calendar.TUESDAY, Calendar.WEDNESDAY, Calendar.THURSDAY, Calendar.FRIDAY
             )
         )
+    }
+    var warningMinutesBefore by remember(initialSchedule) {
+        mutableIntStateOf(initialSchedule?.warningMinutesBefore ?: 10)
     }
 
     val durationLabel = remember(startHour, startMinute, endHour, endMinute) {
@@ -1041,6 +1050,78 @@ private fun ScheduleEditorDialog(
                         }
                     }
                 }
+
+                // Per-Schedule Dynamic Island Warning Lead-Time Selector
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(palette.background.copy(alpha = 0.62f))
+                        .border(0.85.dp, palette.border.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "ISLAND COUNTDOWN WARNING",
+                            fontFamily = JetBrainsMono,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.1.sp,
+                            color = palette.textSecondary
+                        )
+                        Text(
+                            text = if (warningMinutesBefore <= 0) "Off" else "${warningMinutesBefore}m before",
+                            fontFamily = JetBrainsMono,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (warningMinutesBefore > 0) palette.primary else palette.textSecondary
+                        )
+                    }
+                    val warningChoices = listOf(0 to "Off", 5 to "5m", 10 to "10m", 15 to "15m", 30 to "30m")
+                    val warnChipShape = remember { RoundedCornerShape(10.dp) }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        warningChoices.forEach { (mins, label) ->
+                            val selected = warningMinutesBefore == mins
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(34.dp)
+                                    .clip(warnChipShape)
+                                    .background(
+                                        if (selected) palette.primary.copy(alpha = 0.16f)
+                                        else palette.surfaceElevated.copy(alpha = 0.55f)
+                                    )
+                                    .border(
+                                        width = if (selected) 1.2.dp else 0.75.dp,
+                                        color = if (selected) palette.primary else palette.borderHighlight.copy(alpha = 0.35f),
+                                        shape = warnChipShape
+                                    )
+                                    .clickable {
+                                        haptics.tick()
+                                        warningMinutesBefore = mins
+                                    }
+                                    .testTag("schedule_warning_option_$mins"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) palette.primary else palette.textSecondary
+                                )
+                            }
+                        }
+                    }
+                }
             }
 
             HorizontalDivider(
@@ -1091,7 +1172,8 @@ private fun ScheduleEditorDialog(
                                     endMinute = endMinute,
                                     repeatMode = repeatMode,
                                     customDays = customDays,
-                                    skippedDateKey = null
+                                    skippedDateKey = null,
+                                    warningMinutesBefore = warningMinutesBefore
                                 )
                             } else {
                                 FocusScheduleRepository.createNewSchedule(
@@ -1101,7 +1183,8 @@ private fun ScheduleEditorDialog(
                                     endHour = endHour,
                                     endMinute = endMinute,
                                     repeatMode = repeatMode,
-                                    customDays = customDays
+                                    customDays = customDays,
+                                    warningMinutesBefore = warningMinutesBefore
                                 )
                             }
                             onSave(result)
