@@ -107,6 +107,7 @@ import com.example.data.FocusXpRepository
 import com.example.data.LockAppLayout
 import com.example.data.NotificationBlockerRepository
 import com.example.data.ShareRepository
+import com.example.service.DynamicIslandManager
 import com.example.service.ScheduleAlarmScheduler
 import com.example.ui.components.FocusLockEmblem
 import com.example.ui.components.LockAllowedAppsSection
@@ -150,11 +151,14 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         private const val KEY_ACTIVE_SCHEDULE_RANGE = "active_schedule_range"
         private const val KEY_ACTIVE_SCHEDULE_END_MS = "active_schedule_end_ms"
 
+        const val ACTION_MAXIMIZE = "MAXIMIZE"
+        const val ACTION_MINIMIZE = "MINIMIZE"
         const val EXTRA_IS_SCHEDULED = "extra_is_scheduled"
         const val EXTRA_SCHEDULE_ID = "extra_schedule_id"
         const val EXTRA_SCHEDULE_NAME = "extra_schedule_name"
         const val EXTRA_SCHEDULE_TIME_RANGE = "extra_schedule_time_range"
         const val EXTRA_SCHEDULE_END_TIME_MS = "extra_schedule_end_time_ms"
+        const val EXTRA_STARTED_EARLY_FROM_WARNING = "extra_started_early_from_warning"
 
         @Volatile
         var currentSessionStartTimeMs: Long = 0L
@@ -207,6 +211,8 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private var activeScheduleName: String = "Scheduled Focus"
     private var activeScheduleTimeRange: String = ""
     private var activeScheduleEndTimeMs: Long = 0L
+    private var currentEssentialAppLabel: String = "Essential App"
+    private var currentEssentialAppPackage: String = ""
 
     @Volatile
     private var minimizeTimestamp: Long = 0L
@@ -501,6 +507,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         val prefs = getSharedPreferences(OVERLAY_PREFS, Context.MODE_PRIVATE)
         val incomingScheduled = intent?.getBooleanExtra(EXTRA_IS_SCHEDULED, false) == true
         val incomingScheduleId = intent?.getStringExtra(EXTRA_SCHEDULE_ID)
+        val startedEarlyFromWarning = intent?.getBooleanExtra(EXTRA_STARTED_EARLY_FROM_WARNING, false) == true
 
         // Conflict Rule: If a manual OTP session is already active, cancel this scheduled lock for today!
         if (incomingScheduled && isRunning && !isScheduledSession) {
@@ -510,19 +517,30 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             return START_STICKY
         }
 
+        // Do not reset an already-running session for the same schedule (e.g. started early from warning)
+        if (incomingScheduled && isRunning && isScheduledSession && !incomingScheduleId.isNullOrBlank() && activeScheduleId == incomingScheduleId) {
+            DynamicIslandManager.dismissScheduleWarning(applicationContext, rememberOccurrence = true)
+            return START_STICKY
+        }
+
         // Ignore stale or already-unlocked-early scheduled lock triggers
         if (incomingScheduled && !incomingScheduleId.isNullOrBlank()) {
             val matching = FocusScheduleRepository.getCurrent(applicationContext)
                 .schedules
                 .firstOrNull { it.id == incomingScheduleId }
             val activeOcc = matching?.let { FocusScheduleRepository.computeNextOccurrence(it) }
-            if (matching == null || !matching.enabled || activeOcc?.isCurrentlyActive != true) {
+            val validOccurrence = matching != null &&
+                matching.enabled &&
+                (activeOcc?.isCurrentlyActive == true || (startedEarlyFromWarning && activeOcc != null))
+            if (!validOccurrence) {
                 if (!isRunning && !isShowingSuccessOverlay) {
                     stopSelf()
                 }
                 return START_NOT_STICKY
             }
         }
+
+        DynamicIslandManager.dismissScheduleWarning(applicationContext, rememberOccurrence = false)
 
         if (incomingScheduled) {
             isScheduledSession = true
@@ -688,20 +706,35 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         val cView = composeView ?: return
         val wm = windowManager ?: return
 
+        if (minimized) {
+            DynamicIslandManager.showEssentialAppMode(
+                context = applicationContext,
+                appLabel = currentEssentialAppLabel,
+                packageName = currentEssentialAppPackage,
+                sessionStartMs = if (startTime > 0L) startTime else System.currentTimeMillis(),
+                isScheduled = isScheduledSession,
+                scheduledEndMs = activeScheduleEndTimeMs.takeIf { it > 0L },
+                blockedCount = NotificationBlockerRepository.getCurrent(applicationContext).activeSessionBlocked.size
+            )
+        } else {
+            DynamicIslandManager.hideEssentialAppMode(applicationContext)
+        }
+
         val layoutParams = if (minimized) {
-            val (initX, initY) = loadOrInitBubblePosition()
+            currentMinimizedParams = null
             WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
+                1,
+                1,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                 PixelFormat.TRANSLUCENT
             ).apply {
                 gravity = Gravity.TOP or Gravity.START
-                x = initX
-                y = initY
-            }.also { currentMinimizedParams = it }
+                x = 0
+                y = 0
+            }
         } else {
             currentMinimizedParams = null
             WindowManager.LayoutParams(
@@ -721,9 +754,11 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             }
         }
 
+        cView.visibility = if (minimized) android.view.View.GONE else android.view.View.VISIBLE
+        container.alpha = if (minimized) 0f else 1f
         cView.layoutParams = FrameLayout.LayoutParams(
-            if (minimized) FrameLayout.LayoutParams.WRAP_CONTENT else FrameLayout.LayoutParams.MATCH_PARENT,
-            if (minimized) FrameLayout.LayoutParams.WRAP_CONTENT else FrameLayout.LayoutParams.MATCH_PARENT
+            if (minimized) 1 else FrameLayout.LayoutParams.MATCH_PARENT,
+            if (minimized) 1 else FrameLayout.LayoutParams.MATCH_PARENT
         )
 
         @Suppress("DEPRECATION")
@@ -744,6 +779,8 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     }
 
     private fun launchAllowedApp(app: AllowedApp) {
+        currentEssentialAppLabel = app.label.ifBlank { "Essential App" }
+        currentEssentialAppPackage = app.packageName
         minimizeTimestamp = System.currentTimeMillis()
         setMinimized(true)
         updateOverlayState(true)
@@ -798,12 +835,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                             onDismiss = { stopLock() }
                         )
                     } else if (minimized) {
-                        FloatingBubble(
-                            onResumeLock = {
-                                setMinimized(false)
-                                updateOverlayState(false)
-                            }
-                        )
+                        Spacer(modifier = Modifier.size(0.dp))
                     } else if (scheduledMode) {
                         val goalMs = settingsState.dailyGoalMinutes.coerceAtLeast(1L) * 60_000L
                         val dailyPct = ((xpState.todayFocusMs.toFloat() / goalMs.toFloat()) * 100f).toInt().coerceIn(0, 999)
@@ -1043,9 +1075,10 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     }
 
     private fun unregisterUnlockReceiver() {
-        val receiver = userPresentReceiver ?: return
+        userPresentReceiver?.let { receiver ->
+            runCatching { unregisterReceiver(receiver) }
+        }
         userPresentReceiver = null
-        runCatching { unregisterReceiver(receiver) }
     }
 
     private fun cancelPendingSuccessFlow() {
@@ -1118,6 +1151,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         if (isDeviceLockedOrScreenOff()) {
             // Remove the strict lock overlay so the user can unlock their phone unimpeded,
             // then show the completion screen immediately after unlock until dismissed.
+            DynamicIslandManager.hideEssentialAppMode(applicationContext)
             removeOverlayView()
             runCatching {
                 val nm = getSystemService(NotificationManager::class.java)
@@ -1281,15 +1315,28 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         currentSessionStartTimeMs = 0L
         val appCtx = applicationContext
 
-        val hasBlockedNotifications = NotificationBlockerRepository.finalizeSessionOnUnlock(appCtx)
+        val settings = FocusSettingsRepository.getCurrent(appCtx)
+        val deliverSummaryViaIsland = settings.dynamicIslandNotificationSummaryEnabled &&
+            runCatching { Settings.canDrawOverlays(appCtx) }.getOrDefault(false)
+        val hasBlockedNotifications = NotificationBlockerRepository.finalizeSessionOnUnlock(
+            context = appCtx,
+            showInAppSheet = !deliverSummaryViaIsland
+        )
         pendingHasBlockedNotifications = hasBlockedNotifications
 
         if (duration > 0L) {
-            val settings = FocusSettingsRepository.getCurrent(appCtx)
+            val beforeXp = FocusXpRepository.getCurrent(appCtx)
             FocusXpRepository.recordCompletedSession(
                 context = appCtx,
                 sessionStartTimeMs = capturedStart,
                 durationMs = duration,
+                dailyGoalMinutes = settings.dailyGoalMinutes
+            )
+            val afterXp = FocusXpRepository.getCurrent(appCtx)
+            DynamicIslandManager.evaluateAndEnqueueCelebrations(
+                context = appCtx,
+                before = beforeXp,
+                after = afterXp,
                 dailyGoalMinutes = settings.dailyGoalMinutes
             )
             FocusStatsRepository.recordCompletedSession(
@@ -1325,25 +1372,35 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         successDismissJob = null
         unregisterUnlockReceiver()
         waitingForUnlockToShowSuccess = false
-        scheduledSuccessUiState.value = null
+        isRunning = false
         isShowingSuccessOverlay = false
+        scheduledSuccessUiState.value = null
         snapAnimator?.cancel()
         removeOverlayView()
 
         val appCtx = applicationContext
+        DynamicIslandManager.hideEssentialAppMode(appCtx)
         val hasBlockedNotifications = finalizeSessionDataOnce(System.currentTimeMillis(), overrideDurationMs)
         pendingHasBlockedNotifications = false
 
         if (hasBlockedNotifications) {
-            runCatching {
-                val launchIntent = Intent(appCtx, MainActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    putExtra(MainActivity.EXTRA_SHOW_UNLOCK_SUMMARY, true)
+            val settings = FocusSettingsRepository.getCurrent(appCtx)
+            val deliverSummaryViaIsland = settings.dynamicIslandNotificationSummaryEnabled &&
+                runCatching { Settings.canDrawOverlays(appCtx) }.getOrDefault(false)
+            if (deliverSummaryViaIsland) {
+                DynamicIslandManager.showNotificationSummary(appCtx)
+            } else {
+                runCatching {
+                    val launchIntent = Intent(appCtx, MainActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        putExtra(MainActivity.EXTRA_SHOW_UNLOCK_SUMMARY, true)
+                    }
+                    startActivity(launchIntent)
                 }
-                startActivity(launchIntent)
             }
         }
 
+        DynamicIslandManager.onDeviceOrLockUnlocked(appCtx)
         stopSelf()
     }
 
@@ -1359,6 +1416,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         isRunning = false
         isScheduledSession = false
         currentSessionStartTimeMs = 0L
+        DynamicIslandManager.hideEssentialAppMode(applicationContext)
         NothingFocusWidgetUpdater.scheduleUpdateAll(applicationContext)
         stopMonitoringForegroundApp()
         scope.cancel()
@@ -1433,85 +1491,4 @@ fun LockScreen(
         },
         onUnlock = onUnlock
     )
-}
-
-@Composable
-fun FloatingBubble(onResumeLock: () -> Unit) {
-    val palette = LocalFocusTheme.current
-    val haptics = rememberFocusHaptics()
-    val bubbleShape = remember { RoundedCornerShape(50) }
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-
-    val contentRow: @Composable () -> Unit = {
-        Row(
-            modifier = Modifier.padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.DragIndicator,
-                contentDescription = "Drag to move",
-                tint = palette.textSecondary,
-                modifier = Modifier.size(15.dp)
-            )
-            Icon(
-                imageVector = Icons.Filled.Lock,
-                contentDescription = "Lock icon",
-                tint = palette.primary,
-                modifier = Modifier.size(15.dp)
-            )
-            Text(
-                text = "Return to Lock",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = palette.textPrimary
-            )
-        }
-    }
-
-    if (palette.isLiquidGlass) {
-        Box(
-            modifier = Modifier
-                .padding(4.dp)
-                .heightIn(min = 44.dp)
-                .wrapContentSize()
-                .focusGlassPanel(
-                    shape = bubbleShape,
-                    palette = palette,
-                    elevated = true,
-                    isPressed = isPressed,
-                    shimmer = true
-                )
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null
-                ) {
-                    haptics.confirm()
-                    onResumeLock()
-                }
-                .testTag("floating_back_to_lock_bubble"),
-            contentAlignment = Alignment.Center
-        ) {
-            contentRow()
-        }
-    } else {
-        Surface(
-            onClick = {
-                haptics.confirm()
-                onResumeLock()
-            },
-            color = palette.pillGlassFill,
-            contentColor = palette.textPrimary,
-            shape = bubbleShape,
-            shadowElevation = 6.dp,
-            modifier = Modifier
-                .padding(4.dp)
-                .heightIn(min = 44.dp)
-                .wrapContentSize()
-                .testTag("floating_back_to_lock_bubble")
-        ) {
-            contentRow()
-        }
-    }
 }
