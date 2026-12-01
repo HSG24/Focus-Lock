@@ -244,12 +244,12 @@ fun FocusLockEmblem(
                     if (clampedOpen > 0.01f) {
                         drawCircle(
                             color = crescentLight.copy(alpha = 0.28f * clampedOpen),
-                            radius = dotRadius * 1.75f,
+                            radius = dotRadius * 1.9f,
                             center = Offset(dotCenterX, center.y)
                         )
                     }
                     drawCircle(
-                        color = ringColor,
+                        color = if (accentOverride != null && clampedOpen > 0.5f) accentOverride else ringColor,
                         radius = dotRadius,
                         center = Offset(dotCenterX, center.y)
                     )
@@ -267,13 +267,14 @@ data class PillNavTab(
 )
 
 /**
- * Split Floating Nav:
- * - Main compact frosted glass pill holding the 3 core screens (Focus, Schedule, Stats)
- *   with asymmetric fluid elastic pill indicator and horizontal drag-scrubbing.
- * - Detached circular icon-only Settings button to the right that blends seamlessly
- *   into the same floating dock without stretching the pill too wide.
+ * Split iOS-style floating navigation bar:
+ * - Left: Compact 3-tab floating pill (Focus, Schedule, Stats) with elastic rubber-band
+ *   indicator synced to pager swipe gestures.
+ * - Right: Detached icon-only circular Settings button separated by a crisp gap.
  *
- * Notice: No continuous/idle animations — motion happens ONLY on user interaction.
+ * Switching between the 3-tab pill and the Settings circle triggers a smooth magnetic
+ * pull animation where the pill's right edge stretches subtly toward the Settings circle
+ * while the Settings circle glides leftward toward the pill before settling cleanly apart.
  */
 @Composable
 fun FloatingPillBottomBar(
@@ -293,6 +294,7 @@ fun FloatingPillBottomBar(
     val tabCount = tabs.size.coerceAtLeast(1)
     val maxIdx = (tabCount - 1).coerceAtLeast(0).toFloat()
     val currentSelected by rememberUpdatedState(selectedIndex)
+    val currentIsSettings by rememberUpdatedState(isSettingsSelected)
     val currentOnSelect by rememberUpdatedState(onSelectTab)
     var lastScrubbedIndex by remember { mutableIntStateOf(selectedIndex) }
 
@@ -491,12 +493,12 @@ fun FloatingPillBottomBar(
                     .pointerInput(tabCount) {
                         detectHorizontalDragGestures(
                             onDragStart = { offset ->
-                                lastScrubbedIndex = currentSelected
+                                lastScrubbedIndex = if (currentIsSettings) -1 else currentSelected
                                 val width = size.width.toFloat().coerceAtLeast(1f)
                                 val idx = ((offset.x / width) * tabCount).toInt().coerceIn(0, tabCount - 1)
                                 if (idx != lastScrubbedIndex) {
                                     lastScrubbedIndex = idx
-                                    haptics.tick()
+                                    haptics.segment()
                                     currentOnSelect(idx)
                                 }
                             },
@@ -506,7 +508,7 @@ fun FloatingPillBottomBar(
                                 val idx = ((change.position.x / width) * tabCount).toInt().coerceIn(0, tabCount - 1)
                                 if (idx != lastScrubbedIndex) {
                                     lastScrubbedIndex = idx
-                                    haptics.tick()
+                                    haptics.segment()
                                     currentOnSelect(idx)
                                 }
                             }
