@@ -244,12 +244,12 @@ fun FocusLockEmblem(
                     if (clampedOpen > 0.01f) {
                         drawCircle(
                             color = crescentLight.copy(alpha = 0.28f * clampedOpen),
-                            radius = dotRadius * 1.9f,
+                            radius = dotRadius * 1.75f,
                             center = Offset(dotCenterX, center.y)
                         )
                     }
                     drawCircle(
-                        color = if (accentOverride != null && clampedOpen > 0.5f) accentOverride else ringColor,
+                        color = ringColor,
                         radius = dotRadius,
                         center = Offset(dotCenterX, center.y)
                     )
@@ -267,14 +267,13 @@ data class PillNavTab(
 )
 
 /**
- * Split iOS-style floating navigation bar:
- * - Left: Compact 3-tab floating pill (Focus, Schedule, Stats) with elastic rubber-band
- *   indicator synced to pager swipe gestures.
- * - Right: Detached icon-only circular Settings button separated by a crisp gap.
+ * Split Floating Nav:
+ * - Main compact frosted glass pill holding the 3 core screens (Focus, Schedule, Stats)
+ *   with asymmetric fluid elastic pill indicator and horizontal drag-scrubbing.
+ * - Detached circular icon-only Settings button to the right that blends seamlessly
+ *   into the same floating dock without stretching the pill too wide.
  *
- * Switching between the 3-tab pill and the Settings circle triggers a smooth magnetic
- * pull animation where the pill's right edge stretches subtly toward the Settings circle
- * while the Settings circle glides leftward toward the pill before settling cleanly apart.
+ * Notice: No continuous/idle animations — motion happens ONLY on user interaction.
  */
 @Composable
 fun FloatingPillBottomBar(
@@ -288,6 +287,7 @@ fun FloatingPillBottomBar(
     isPagerDragged: Boolean = false
 ) {
     val palette = LocalFocusTheme.current
+    val haptics = rememberFocusHaptics()
     val pillShape = remember { RoundedCornerShape(50) }
     val indicatorShape = remember { RoundedCornerShape(50) }
     val tabCount = tabs.size.coerceAtLeast(1)
@@ -496,6 +496,7 @@ fun FloatingPillBottomBar(
                                 val idx = ((offset.x / width) * tabCount).toInt().coerceIn(0, tabCount - 1)
                                 if (idx != lastScrubbedIndex) {
                                     lastScrubbedIndex = idx
+                                    haptics.tick()
                                     currentOnSelect(idx)
                                 }
                             },
@@ -505,6 +506,7 @@ fun FloatingPillBottomBar(
                                 val idx = ((change.position.x / width) * tabCount).toInt().coerceIn(0, tabCount - 1)
                                 if (idx != lastScrubbedIndex) {
                                     lastScrubbedIndex = idx
+                                    haptics.tick()
                                     currentOnSelect(idx)
                                 }
                             }
@@ -616,7 +618,12 @@ fun FloatingPillBottomBar(
                                 indicatorShape = indicatorShape,
                                 selectedColor = if (palette.isLiquidGlass) palette.textPrimary else palette.onPrimary,
                                 unselectedColor = palette.textSecondary,
-                                onClick = { onSelectTab(index) },
+                                onClick = {
+                                    if (!isActiveMainTab) {
+                                        haptics.segment()
+                                    }
+                                    onSelectTab(index)
+                                },
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
@@ -655,7 +662,12 @@ fun FloatingPillBottomBar(
                     .clickable(
                         interactionSource = settingsInteraction,
                         indication = null,
-                        onClick = onSelectSettings
+                        onClick = {
+                            if (!isSettingsSelected) {
+                                haptics.segment()
+                            }
+                            onSelectSettings()
+                        }
                     )
                     .padding(4.dp)
                     .testTag("nav_settings"),
