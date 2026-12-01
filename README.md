@@ -65,17 +65,17 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
 <table align="center">
   <tr>
     <td align="center" valign="top">
-      <img src="docs/images/screenshot_home.png" width="220" height="auto" alt="Focus Lock Home Dashboard" /><br />
+      <img src="docs/images/Screenshot_home.png" width="220" height="auto" alt="Focus Lock Home Dashboard" /><br />
       <strong>Focus Dashboard (Dot Theme)</strong><br />
       <sub>Daily goal dial, XP rank badge, and slide-to-focus control</sub>
     </td>
     <td align="center" valign="top">
-      <img src="docs/images/screenshot_lock.jpg" width="220" height="auto" alt="Active Focus Mode Lock Screen" /><br />
+      <img src="docs/images/Screenshot_lock.png" width="220" height="auto" alt="Active Focus Mode Lock Screen" /><br />
       <strong>Active Focus Mode</strong><br />
       <sub>Live elapsed timer, streak counter, silenced count &amp; Essential Access</sub>
     </td>
     <td align="center" valign="top">
-      <img src="docs/images/screenshot_quiz.jpg" width="220" height="auto" alt="10-Question Unlock Challenge" /><br />
+      <img src="docs/images/Screenshot_quiz.png" width="220" height="auto" alt="10-Question Unlock Challenge" /><br />
       <strong>10-Question Unlock Quiz</strong><br />
       <sub>Procedural anti-exit challenges with built-in keyboard</sub>
     </td>
@@ -109,7 +109,7 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
 <table align="center">
   <tr>
     <td align="center" valign="top">
-      <img src="docs/images/screenshot_stats.png" width="220" height="auto" alt="Focus Stats and Hourly Activity Screen" /><br />
+      <img src="docs/images/Screenshot_stats.png" width="220" height="auto" alt="Focus Stats and Hourly Activity Screen" /><br />
       <strong>Stats &amp; Hourly Activity Analytics</strong><br />
       <sub>Day / Week / Month breakdowns, daily goal bar, session count &amp; heatmap access</sub>
     </td>
