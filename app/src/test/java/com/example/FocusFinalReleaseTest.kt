@@ -200,11 +200,26 @@ class FocusFinalReleaseTest {
         FocusSettingsRepository.setDynamicIslandScale(context, 0.1f)
         assertEquals(0.50f, FocusSettingsRepository.getCurrent(context).dynamicIslandScale, 0.001f)
 
-        // Compact dimensions: 50% -> 116dp × 24dp, 100% -> 188dp × 32dp
-        assertEquals(116f, DynamicIslandDimensions.pillWidthDp(0.50f, 412f), 0.01f)
-        assertEquals(24f, DynamicIslandDimensions.pillHeightDp(0.50f), 0.01f)
-        assertEquals(188f, DynamicIslandDimensions.pillWidthDp(1.00f, 412f), 0.01f)
-        assertEquals(32f, DynamicIslandDimensions.pillHeightDp(1.00f), 0.01f)
+        // Independent vertical reach (-60..+60dp) and height (28..46dp, default 34dp)
+        FocusSettingsRepository.setDynamicIslandTopOffsetDp(context, -80)
+        assertEquals(
+            FocusSettingsRepository.MIN_DI_TOP_OFFSET_DP,
+            FocusSettingsRepository.getCurrent(context).dynamicIslandTopOffsetDp
+        )
+        FocusSettingsRepository.setDynamicIslandHeightDp(context, 42)
+        assertEquals(42, FocusSettingsRepository.getCurrent(context).dynamicIslandHeightDp)
+        FocusSettingsRepository.setDynamicIslandHeightDp(context, 10)
+        assertEquals(
+            FocusSettingsRepository.MIN_DI_HEIGHT_DP,
+            FocusSettingsRepository.getCurrent(context).dynamicIslandHeightDp
+        )
+
+        // Compact dimensions: width 122dp..192dp, height 28dp..46dp
+        assertEquals(122f, DynamicIslandDimensions.pillWidthDp(0.50f, 412f), 0.01f)
+        assertEquals(192f, DynamicIslandDimensions.pillWidthDp(1.00f, 412f), 0.01f)
+        assertEquals(28f, DynamicIslandDimensions.pillHeightDp(20), 0.01f)
+        assertEquals(34f, DynamicIslandDimensions.pillHeightDp(34), 0.01f)
+        assertEquals(46f, DynamicIslandDimensions.pillHeightDp(60), 0.01f)
 
         // Schedule countdown warning lead time clamping (1..30 min) and propagation
         val sched = FocusScheduleRepository.createNewSchedule(

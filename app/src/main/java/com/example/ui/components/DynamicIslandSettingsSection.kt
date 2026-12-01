@@ -413,14 +413,14 @@ fun DynamicIslandStudioSubPage(
 
                     ThemedDivider(palette = palette)
 
-                    // Island Size (50% compact .. 100% largest)
+                    // Island Width (50% compact .. 100% max)
                     var lastScalePct by remember {
                         mutableIntStateOf((settingsState.dynamicIslandScale * 100f).roundToInt())
                     }
                     val scalePct = (settingsState.dynamicIslandScale * 100f).roundToInt()
                     val defaultScalePct = (FocusSettingsRepository.DEFAULT_DI_SCALE * 100f).roundToInt()
                     CompactAdjustmentRow(
-                        label = "Size",
+                        label = "Width",
                         valueBadge = "${scalePct}%",
                         resetLabel = if (scalePct != defaultScalePct) "Reset" else null,
                         enabled = masterEnabled,
@@ -451,7 +451,7 @@ fun DynamicIslandStudioSubPage(
                             triggerRealAlignmentGuide()
                         },
                         decreaseIcon = Icons.Outlined.Remove,
-                        decreaseDescription = "Decrease island size",
+                        decreaseDescription = "Decrease island width",
                         onDecrease = {
                             haptics.tick()
                             val next = (((settingsState.dynamicIslandScale - 0.05f) * 20f).roundToInt() / 20f).coerceIn(
@@ -462,7 +462,7 @@ fun DynamicIslandStudioSubPage(
                             triggerRealAlignmentGuide()
                         },
                         increaseIcon = Icons.Outlined.Add,
-                        increaseDescription = "Increase island size",
+                        increaseDescription = "Increase island width",
                         onIncrease = {
                             haptics.tick()
                             val next = (((settingsState.dynamicIslandScale + 0.05f) * 20f).roundToInt() / 20f).coerceIn(
@@ -473,6 +473,63 @@ fun DynamicIslandStudioSubPage(
                             triggerRealAlignmentGuide()
                         },
                         testTag = "di_scale_slider"
+                    )
+
+                    ThemedDivider(palette = palette)
+
+                    // Island Height (28dp .. 46dp, default 34dp)
+                    var lastHeightDp by remember { mutableIntStateOf(settingsState.dynamicIslandHeightDp) }
+                    CompactAdjustmentRow(
+                        label = "Height",
+                        valueBadge = "${settingsState.dynamicIslandHeightDp}dp",
+                        resetLabel = if (settingsState.dynamicIslandHeightDp != FocusSettingsRepository.DEFAULT_DI_HEIGHT_DP) "Reset" else null,
+                        enabled = masterEnabled,
+                        onReset = {
+                            haptics.confirm()
+                            FocusSettingsRepository.setDynamicIslandHeightDp(
+                                context,
+                                FocusSettingsRepository.DEFAULT_DI_HEIGHT_DP
+                            )
+                            triggerRealAlignmentGuide()
+                        },
+                        value = settingsState.dynamicIslandHeightDp.toFloat(),
+                        valueRange = FocusSettingsRepository.MIN_DI_HEIGHT_DP.toFloat()..
+                            FocusSettingsRepository.MAX_DI_HEIGHT_DP.toFloat(),
+                        onValueChange = { raw ->
+                            val next = raw.roundToInt().coerceIn(
+                                FocusSettingsRepository.MIN_DI_HEIGHT_DP,
+                                FocusSettingsRepository.MAX_DI_HEIGHT_DP
+                            )
+                            if (next != lastHeightDp) {
+                                lastHeightDp = next
+                                haptics.tick()
+                            }
+                            FocusSettingsRepository.setDynamicIslandHeightDp(context, next)
+                            triggerRealAlignmentGuide()
+                        },
+                        decreaseIcon = Icons.Outlined.Remove,
+                        decreaseDescription = "Decrease island height",
+                        onDecrease = {
+                            haptics.tick()
+                            val next = (settingsState.dynamicIslandHeightDp - 1).coerceIn(
+                                FocusSettingsRepository.MIN_DI_HEIGHT_DP,
+                                FocusSettingsRepository.MAX_DI_HEIGHT_DP
+                            )
+                            FocusSettingsRepository.setDynamicIslandHeightDp(context, next)
+                            triggerRealAlignmentGuide()
+                        },
+                        increaseIcon = Icons.Outlined.Add,
+                        increaseDescription = "Increase island height",
+                        onIncrease = {
+                            haptics.tick()
+                            val next = (settingsState.dynamicIslandHeightDp + 1).coerceIn(
+                                FocusSettingsRepository.MIN_DI_HEIGHT_DP,
+                                FocusSettingsRepository.MAX_DI_HEIGHT_DP
+                            )
+                            FocusSettingsRepository.setDynamicIslandHeightDp(context, next)
+                            triggerRealAlignmentGuide()
+                        },
+                        testTag = "di_height_slider"
                     )
 
                     ThemedDivider(palette = palette)

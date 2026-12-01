@@ -133,8 +133,9 @@ data class FocusSettingsState(
     val dynamicIslandTheme: DynamicIslandTheme = DynamicIslandTheme.DOT,
     val dynamicIslandCoexistenceMode: DynamicIslandCoexistenceMode = DynamicIslandCoexistenceMode.AUTO_STACK,
     val dynamicIslandOffsetXFraction: Float = 0f,
-    val dynamicIslandTopOffsetDp: Int = 6,
+    val dynamicIslandTopOffsetDp: Int = FocusSettingsRepository.DEFAULT_DI_TOP_OFFSET_DP,
     val dynamicIslandScale: Float = FocusSettingsRepository.DEFAULT_DI_SCALE,
+    val dynamicIslandHeightDp: Int = FocusSettingsRepository.DEFAULT_DI_HEIGHT_DP,
     val dynamicIslandEssentialAppEnabled: Boolean = true,
     val dynamicIslandScheduleWarningEnabled: Boolean = true,
     val dynamicIslandScheduleWarningMinutes: Int = FocusSettingsRepository.DEFAULT_DI_SCHEDULE_WARNING_MIN,
@@ -170,6 +171,7 @@ object FocusSettingsRepository {
     private const val KEY_DI_OFFSET_X_FRAC = "dynamic_island_offset_x_frac"
     private const val KEY_DI_TOP_OFFSET_DP = "dynamic_island_top_offset_dp"
     private const val KEY_DI_SCALE = "dynamic_island_scale"
+    private const val KEY_DI_HEIGHT_DP = "dynamic_island_height_dp"
     private const val KEY_DI_ESSENTIAL_ENABLED = "dynamic_island_essential_enabled"
     private const val KEY_DI_SCHEDULE_WARNING_ENABLED = "dynamic_island_schedule_warning_enabled"
     private const val KEY_DI_SCHEDULE_WARNING_MIN = "dynamic_island_schedule_warning_min"
@@ -183,8 +185,11 @@ object FocusSettingsRepository {
     const val MIN_DI_SCALE = 0.50f
     const val MAX_DI_SCALE = 1.00f
     const val DEFAULT_DI_SCALE = 0.75f
-    const val MIN_DI_TOP_OFFSET_DP = 0
-    const val MAX_DI_TOP_OFFSET_DP = 40
+    const val MIN_DI_HEIGHT_DP = 28
+    const val MAX_DI_HEIGHT_DP = 46
+    const val DEFAULT_DI_HEIGHT_DP = 34
+    const val MIN_DI_TOP_OFFSET_DP = -60
+    const val MAX_DI_TOP_OFFSET_DP = 60
     const val DEFAULT_DI_TOP_OFFSET_DP = 6
     const val MIN_DI_SCHEDULE_WARNING_MIN = 1
     const val MAX_DI_SCHEDULE_WARNING_MIN = 30
@@ -316,6 +321,8 @@ object FocusSettingsRepository {
             dynamicIslandTopOffsetDp = prefs.getInt(KEY_DI_TOP_OFFSET_DP, DEFAULT_DI_TOP_OFFSET_DP)
                 .coerceIn(MIN_DI_TOP_OFFSET_DP, MAX_DI_TOP_OFFSET_DP),
             dynamicIslandScale = prefs.getFloat(KEY_DI_SCALE, DEFAULT_DI_SCALE).coerceIn(MIN_DI_SCALE, MAX_DI_SCALE),
+            dynamicIslandHeightDp = prefs.getInt(KEY_DI_HEIGHT_DP, DEFAULT_DI_HEIGHT_DP)
+                .coerceIn(MIN_DI_HEIGHT_DP, MAX_DI_HEIGHT_DP),
             dynamicIslandEssentialAppEnabled = prefs.getBoolean(KEY_DI_ESSENTIAL_ENABLED, true),
             dynamicIslandScheduleWarningEnabled = prefs.getBoolean(KEY_DI_SCHEDULE_WARNING_ENABLED, true),
             dynamicIslandScheduleWarningMinutes = prefs.getInt(KEY_DI_SCHEDULE_WARNING_MIN, DEFAULT_DI_SCHEDULE_WARNING_MIN)
@@ -441,6 +448,12 @@ object FocusSettingsRepository {
 
     fun setDynamicIslandScale(context: Context, scale: Float) {
         update(context) { putFloat(KEY_DI_SCALE, scale.coerceIn(MIN_DI_SCALE, MAX_DI_SCALE)) }
+    }
+
+    fun setDynamicIslandHeightDp(context: Context, heightDp: Int) {
+        update(context) {
+            putInt(KEY_DI_HEIGHT_DP, heightDp.coerceIn(MIN_DI_HEIGHT_DP, MAX_DI_HEIGHT_DP))
+        }
     }
 
     fun setDynamicIslandEssentialAppEnabled(context: Context, enabled: Boolean) {

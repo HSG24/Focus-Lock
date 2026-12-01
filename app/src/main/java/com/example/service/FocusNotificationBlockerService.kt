@@ -90,10 +90,7 @@ class FocusNotificationBlockerService : NotificationListenerService() {
                 cat == Notification.CATEGORY_STOPWATCH ||
                 cat == Notification.CATEGORY_PROGRESS
             val usesChronometer = notif.extras?.getBoolean(Notification.EXTRA_SHOW_CHRONOMETER, false) == true
-            val isKnownIslandApp = pkg.contains("dynamicspot", ignoreCase = true) ||
-                pkg.contains("dynamicisland", ignoreCase = true) ||
-                pkg.contains("dynamicbar", ignoreCase = true)
-            hasMediaSession || (isOngoing && (isMediaOrLiveCategory || usesChronometer)) || (isOngoing && isKnownIslandApp)
+            hasMediaSession || (isOngoing && (isMediaOrLiveCategory || usesChronometer))
         }
         hasActiveExternalLiveActivity = hasExternal
         lastLiveActivityCheckMs = System.currentTimeMillis()

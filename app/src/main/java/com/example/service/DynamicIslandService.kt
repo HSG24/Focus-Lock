@@ -52,10 +52,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.roundToInt
 
 class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
@@ -66,9 +68,9 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
         private const val CHANNEL_ID = "focus_dynamic_island_channel"
         private const val NOTIF_ID = 42
-        private const val ALIGNMENT_GUIDE_AUTO_HIDE_MS = 2_600L
+        private const val ALIGNMENT_GUIDE_AUTO_HIDE_MS = 4_500L
         private const val COEXISTENCE_POLL_MS = 1_200L
-        const val COEXISTENCE_STACK_OFFSET_DP = 38
+        const val COEXISTENCE_STACK_OFFSET_DP = 44
 
         @Volatile
         var isRunning: Boolean = false
@@ -100,6 +102,8 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     private var lastAppliedExpanded: Boolean? = null
     private var lastStartId: Int = -1
     private var stackedBelowCutout: Boolean = false
+    private val expandedAnchorTopDpFlow = MutableStateFlow(52f)
+    private var lastMeasuredSmallBottomDp: Float? = null
 
     private var observerJob: Job? = null
     private var celebrationAutoHideJob: Job? = null
@@ -204,7 +208,17 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             return
         }
 
-        stackedBelowCutout = DynamicIslandManager.shouldStackBelowCutout(this, settings)
+        // During camera-cutout alignment calibration, keep the guide right at the cutout unless
+        // the user explicitly picked ALWAYS_BELOW.
+        stackedBelowCutout = if (islandState.alignmentGuideActive) {
+            settings.dynamicIslandCoexistenceMode == DynamicIslandCoexistenceMode.ALWAYS_BELOW
+        } else {
+            DynamicIslandManager.shouldStackBelowCutout(this, settings)
+        }
+        if (!islandState.isExpanded) {
+            captureSmallPillBottomAnchor(settings)
+        }
+        expandedAnchorTopDpFlow.value = computeExpandedAnchorTopDp(settings)
         ensureOverlayAttached(islandState, settings)
         updateWindowLayoutParams(islandState, settings)
 
@@ -295,7 +309,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         settings: FocusSettingsState
     ): String {
         val isGuide = !islandState.isExpanded && islandState.activeKind == ActiveIslandKind.ALIGNMENT_GUIDE
-        return "${islandState.isExpanded}|$isGuide|$stackedBelowCutout|${settings.dynamicIslandOffsetXFraction}|${settings.dynamicIslandTopOffsetDp}|${settings.dynamicIslandScale}"
+        return "${islandState.isExpanded}|$isGuide|$stackedBelowCutout|${settings.dynamicIslandOffsetXFraction}|${settings.dynamicIslandTopOffsetDp}|${settings.dynamicIslandScale}|${settings.dynamicIslandHeightDp}"
     }
 
     private fun ensureOverlayAttached(
@@ -314,12 +328,14 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 val uiState by DynamicIslandManager.uiState.collectAsState()
                 val currentSettings by FocusSettingsRepository.observe(this@DynamicIslandService).collectAsState()
                 val blockerState by NotificationBlockerRepository.observe(this@DynamicIslandService).collectAsState()
+                val expandedAnchorTopDp by expandedAnchorTopDpFlow.collectAsState()
 
                 MyApplicationTheme(appTheme = currentSettings.appTheme) {
                     DynamicIslandOverlayRoot(
                         uiState = uiState,
                         settings = currentSettings,
                         blockerState = blockerState,
+                        expandedTopAnchorDp = expandedAnchorTopDp,
                         onIslandClick = {
                             DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
                         },
@@ -459,12 +475,52 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             params.fitInsetsTypes = 0
+            params.fitInsetsSides = 0
             params.isFitInsetsIgnoringVisibility = true
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         applyHighRefreshRate(params)
         return params
+    }
+
+    private fun captureSmallPillBottomAnchor(settings: FocusSettingsState) {
+        val container = overlayContainer ?: return
+        if (!container.isAttachedToWindow) return
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val loc = IntArray(2)
+        runCatching {
+            container.getLocationOnScreen(loc)
+            val topScreenDp = loc[1] / density
+            val pillHeightDp = DynamicIslandDimensions.pillHeightDp(settings.dynamicIslandHeightDp)
+            lastMeasuredSmallBottomDp = topScreenDp + pillHeightDp
+        }
+    }
+
+    private fun getHardwareCutoutBottomDp(): Float {
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val wm = windowManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && wm != null) {
+            val cutoutBottomPx = runCatching {
+                wm.currentWindowMetrics.windowInsets.displayCutout?.boundingRectTop?.bottom ?: 0
+            }.getOrDefault(0)
+            if (cutoutBottomPx > 0) {
+                return cutoutBottomPx / density
+            }
+        }
+        val statusBarResId = resources.getIdentifier("status_bar_height", "dimen", "android")
+        val statusBarPx = if (statusBarResId > 0) resources.getDimensionPixelSize(statusBarResId) else 0
+        return if (statusBarPx > 0) (statusBarPx / density) else 34f
+    }
+
+    private fun computeExpandedAnchorTopDp(settings: FocusSettingsState): Float {
+        val cutoutBottom = getHardwareCutoutBottomDp()
+        val extraStackDp = if (stackedBelowCutout) COEXISTENCE_STACK_OFFSET_DP else 0
+        val pillHeightDp = DynamicIslandDimensions.pillHeightDp(settings.dynamicIslandHeightDp)
+        val fallbackBottom = (settings.dynamicIslandTopOffsetDp + extraStackDp + pillHeightDp)
+            .coerceAtLeast(cutoutBottom)
+        val smallBottom = lastMeasuredSmallBottomDp ?: fallbackBottom
+        return (max(smallBottom, cutoutBottom) + 10f).coerceIn(36f, 150f)
     }
 
     /**
@@ -501,6 +557,9 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         val dist = hypot((ev.rawX - downX).toDouble(), (ev.rawY - downY).toDouble())
                         val dt = System.currentTimeMillis() - downTimeMs
                         if (dist <= maxTapDistancePx && dt <= 500L) {
+                            val curSettings = FocusSettingsRepository.getCurrent(this@DynamicIslandService)
+                            captureSmallPillBottomAnchor(curSettings)
+                            expandedAnchorTopDpFlow.value = computeExpandedAnchorTopDp(curSettings)
                             runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
                             DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
                             return true
@@ -520,6 +579,9 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 val dist = hypot((event.rawX - downX).toDouble(), (event.rawY - downY).toDouble())
                 val dt = System.currentTimeMillis() - downTimeMs
                 if (dist <= maxTapDistancePx && dt <= 500L) {
+                    val curSettings = FocusSettingsRepository.getCurrent(this@DynamicIslandService)
+                    captureSmallPillBottomAnchor(curSettings)
+                    expandedAnchorTopDpFlow.value = computeExpandedAnchorTopDp(curSettings)
                     runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
                     DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
                     performClick()
