@@ -71,7 +71,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.example.data.DynamicIslandCoexistenceMode
 import com.example.data.DynamicIslandTheme
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
@@ -325,7 +324,7 @@ fun DynamicIslandStudioSubPage(
                     if (!isA11yReady) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             SettingsActionButton(
-                                text = "Enable Cutout Taps & Auto Split",
+                                text = "Enable Cutout Taps",
                                 icon = Icons.Outlined.TouchApp,
                                 style = SettingsButtonStyle.SECONDARY,
                                 enabled = masterEnabled,
@@ -341,7 +340,7 @@ fun DynamicIslandStudioSubPage(
                                 testTag = "di_enable_accessibility_button"
                             )
                             Text(
-                                text = "Turn on Focus Lock in Accessibility so cutout taps work above the status bar and Auto Split tracks other island apps.",
+                                text = "Turn on Focus Lock in Accessibility so taps work directly over the status bar.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp,
@@ -582,83 +581,6 @@ fun DynamicIslandStudioSubPage(
                         },
                         testTag = "di_height_slider"
                     )
-
-                    ThemedDivider(palette = palette)
-
-                    // Coexistence with other Dynamic Island apps
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = "Other Island Apps",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = palette.textPrimary
-                                )
-                                InfoTipIconButton(
-                                    expanded = expandedTipKey == "coexistence",
-                                    contentDescription = "About Other Island Apps",
-                                    onClick = { toggleTip("coexistence") }
-                                )
-                            }
-                            Text(
-                                text = settingsState.dynamicIslandCoexistenceMode.shortLabel,
-                                fontFamily = JetBrainsMono,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.primary
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(50))
-                                .background(palette.surfaceElevated.copy(alpha = 0.85f))
-                                .border(0.75.dp, palette.border, RoundedCornerShape(50))
-                                .padding(3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            DynamicIslandCoexistenceMode.entries.forEach { mode ->
-                                val selected = settingsState.dynamicIslandCoexistenceMode == mode
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(34.dp)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(if (selected) palette.primary else Color.Transparent)
-                                        .clickable(enabled = masterEnabled) {
-                                            haptics.segment()
-                                            FocusSettingsRepository.setDynamicIslandCoexistenceMode(context, mode)
-                                            triggerRealAlignmentGuide()
-                                        }
-                                        .testTag("di_coexistence_${mode.id}"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = mode.shortLabel,
-                                        fontFamily = JetBrainsMono,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) palette.onPrimary else palette.textSecondary
-                                    )
-                                }
-                            }
-                        }
-
-                        ExpandableInfoTip(
-                            visible = expandedTipKey == "coexistence",
-                            text = "Auto Split mirrors iOS twin-island behavior: when another app shows an active island (Hotspot, Music, Calls), Focus Lock detaches into a sleek side bubble right next to it on the exact same row — taking zero vertical space — and returns to center as soon as it closes. Side Bubble keeps it permanently docked beside your cutout; Cutout always stays centered."
-                        )
-                    }
 
                     if (canShowOverlay) {
                         ThemedDivider(palette = palette)

@@ -4,19 +4,14 @@ import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.Rect
-import android.media.AudioManager
-import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.runtime.Immutable
 import com.example.LockService
-import com.example.data.DynamicIslandCoexistenceMode
 import com.example.data.FocusSchedule
 import com.example.data.FocusScheduleRepository
 import com.example.data.FocusSettingsRepository
-import com.example.data.FocusSettingsState
 import com.example.data.FocusXpRepository
 import com.example.data.FocusXpState
 import com.example.data.NotificationBlockerRepository
@@ -185,100 +180,6 @@ object DynamicIslandManager {
             refreshActiveScheduleWarning(appCtx)
             onDeviceOrLockUnlocked(appCtx)
         }
-    }
-
-    data class CoexistenceSplitResult(
-        val useSplitBubble: Boolean,
-        val otherIslandBounds: FocusPowerBlockerAccessibilityService.OtherIslandBounds? = null
-    )
-
-    private fun isHotspotActiveFallback(context: Context): Boolean {
-        val wifiManager = runCatching {
-            context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        }.getOrNull() ?: return false
-        val viaBool = runCatching {
-            val method = wifiManager.javaClass.getDeclaredMethod("isWifiApEnabled")
-            method.isAccessible = true
-            method.invoke(wifiManager) as? Boolean == true
-        }.getOrDefault(false)
-        if (viaBool) return true
-        return runCatching {
-            val method = wifiManager.javaClass.getDeclaredMethod("getWifiApState")
-            method.isAccessible = true
-            val state = method.invoke(wifiManager) as? Int ?: -1
-            state == 13 // WifiManager.WIFI_AP_STATE_ENABLED
-        }.getOrDefault(false)
-    }
-
-    fun isExternalIslandActive(
-        context: Context,
-        ownOverlayScreenRect: Rect? = null,
-        desiredCutoutRect: Rect? = null
-    ): Boolean {
-        val appCtx = context.applicationContext
-        val otherBounds = FocusPowerBlockerAccessibilityService
-            .detectOtherActiveIslandBounds(appCtx, ownOverlayScreenRect, desiredCutoutRect)
-        if (otherBounds != null) return true
-
-        val audioActive = runCatching {
-            val am = appCtx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-            am != null && (
-                am.isMusicActive ||
-                    am.mode == AudioManager.MODE_IN_CALL ||
-                    am.mode == AudioManager.MODE_IN_COMMUNICATION
-                )
-        }.getOrDefault(false)
-        if (audioActive) return true
-
-        if (isHotspotActiveFallback(appCtx)) return true
-        return FocusNotificationBlockerService.hasActiveExternalLiveActivity
-    }
-
-    fun evaluateCoexistenceSplit(
-        context: Context,
-        settings: FocusSettingsState,
-        ownOverlayScreenRect: Rect? = null,
-        desiredCutoutRect: Rect? = null
-    ): CoexistenceSplitResult {
-        return when (settings.dynamicIslandCoexistenceMode) {
-            DynamicIslandCoexistenceMode.CUTOUT -> CoexistenceSplitResult(useSplitBubble = false)
-            DynamicIslandCoexistenceMode.ALWAYS_BELOW -> {
-                val bounds = FocusPowerBlockerAccessibilityService
-                    .detectOtherActiveIslandBounds(
-                        context.applicationContext,
-                        ownOverlayScreenRect,
-                        desiredCutoutRect
-                    )
-                CoexistenceSplitResult(useSplitBubble = true, otherIslandBounds = bounds)
-            }
-            DynamicIslandCoexistenceMode.AUTO_STACK -> {
-                val appCtx = context.applicationContext
-                val detectedBounds = FocusPowerBlockerAccessibilityService
-                    .detectOtherActiveIslandBounds(appCtx, ownOverlayScreenRect, desiredCutoutRect)
-                if (detectedBounds != null) {
-                    CoexistenceSplitResult(
-                        useSplitBubble = true,
-                        otherIslandBounds = detectedBounds
-                    )
-                } else if (isExternalIslandActive(appCtx, ownOverlayScreenRect, desiredCutoutRect)) {
-                    CoexistenceSplitResult(
-                        useSplitBubble = true,
-                        otherIslandBounds = null
-                    )
-                } else {
-                    CoexistenceSplitResult(useSplitBubble = false)
-                }
-            }
-        }
-    }
-
-    fun shouldStackBelowCutout(
-        context: Context,
-        settings: FocusSettingsState,
-        ownOverlayScreenRect: Rect? = null,
-        desiredCutoutRect: Rect? = null
-    ): Boolean {
-        return evaluateCoexistenceSplit(context, settings, ownOverlayScreenRect, desiredCutoutRect).useSplitBubble
     }
 
     @Synchronized

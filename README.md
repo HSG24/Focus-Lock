@@ -104,7 +104,6 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
   - **Milestone Celebrations:** Celebrates streaks, daily goal hits, and rank-ups in the island—and automatically waits until both Focus Lock and your phone are unlocked if earned mid-session.
   - **Notification Summary Island:** Holds your silenced notification digest persistently in the island after a session (instead of popping up in-app). Tap to expand into a scrollable digest and tap **OK** to dismiss, or disable it to keep the classic in-app summary sheet.
 - **Independent Island Themes & Real-Cutout Alignment:** Pick **Dot** or **Material You** independently of your main app theme, dial in compact width/size (`50%–100%`), and align directly at your camera punch hole using a real-location white-and-black outline guide plus a **Show Live Preview** toggle.
-- **Smart Coexistence With Other Island Apps:** Choose **Auto**, **Below**, or **Cutout**. In **Auto** mode, Focus Lock detects active media playback, calls, or another Dynamic Island app and automatically stacks its island cleanly underneath so both islands stay readable and tappable without overlapping.
 
 ### XP, Ranks, Streaks & Stats
 - **Progress System:**

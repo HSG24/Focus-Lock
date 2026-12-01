@@ -548,7 +548,7 @@ fun SettingsScreen(
                                     icon = Icons.Outlined.CenterFocusWeak,
                                     title = "Dynamic Island",
                                     subtitle = if (settingsState.dynamicIslandEnabled) {
-                                        "${settingsState.dynamicIslandTheme.displayName} · ${settingsState.dynamicIslandCoexistenceMode.shortLabel} placement"
+                                        "${settingsState.dynamicIslandTheme.displayName} theme · Camera cutout"
                                     } else {
                                         "Turned off"
                                     },

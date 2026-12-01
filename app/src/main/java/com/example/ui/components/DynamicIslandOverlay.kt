@@ -286,23 +286,6 @@ object DynamicIslandDimensions {
     fun pillHeightDp(heightDp: Int): Float {
         return heightDp.toFloat().coerceIn(MIN_HEIGHT_DP, MAX_HEIGHT_DP)
     }
-
-    /**
-     * Compact iOS-style Split Satellite Bubble width (same height as the main island, sitting
-     * beside another app's island on the exact same status-bar row with zero vertical space loss).
-     */
-    fun splitBubbleWidthDp(kind: ActiveIslandKind, heightDp: Int): Float {
-        val h = pillHeightDp(heightDp)
-        return when (kind) {
-            ActiveIslandKind.ESSENTIAL_APP -> h // Perfect circular iOS lock satellite orb
-            ActiveIslandKind.NOTIFICATION_SUMMARY -> (h + 22f).coerceIn(54f, 68f)
-            ActiveIslandKind.SCHEDULE_WARNING -> (h + 34f).coerceIn(66f, 80f)
-            ActiveIslandKind.CELEBRATION -> (h + 26f).coerceIn(58f, 72f)
-            ActiveIslandKind.SETTINGS_PREVIEW -> (h + 28f).coerceIn(60f, 74f)
-            ActiveIslandKind.ALIGNMENT_GUIDE -> (h + 24f).coerceIn(56f, 70f)
-            ActiveIslandKind.NONE -> h
-        }
-    }
 }
 
 @Composable
@@ -311,7 +294,6 @@ fun DynamicIslandOverlayRoot(
     settings: FocusSettingsState,
     blockerState: NotificationBlockerState,
     expandedTopAnchorDp: Float = 52f,
-    isSplitBubble: Boolean = false,
     onIslandClick: () -> Unit,
     onOutsideClick: () -> Unit,
     onStartScheduleNow: () -> Unit,
@@ -364,7 +346,6 @@ fun DynamicIslandOverlayRoot(
                 nowMs = nowMs,
                 scale = scale,
                 heightDp = heightDp,
-                isSplitBubble = isSplitBubble,
                 onClick = {
                     if (uiState.activeKind == ActiveIslandKind.ESSENTIAL_APP) {
                         onReturnToLock()
@@ -390,7 +371,6 @@ fun SmallDynamicIslandPill(
     nowMs: Long,
     scale: Float,
     heightDp: Int = FocusSettingsRepository.DEFAULT_DI_HEIGHT_DP,
-    isSplitBubble: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -417,18 +397,10 @@ fun SmallDynamicIslandPill(
     val screenWidthDp = LocalConfiguration.current.screenWidthDp.coerceAtLeast(300).toFloat()
     val wProgress = DynamicIslandDimensions.normalizedProgress(scale)
     val hProgress = DynamicIslandDimensions.normalizedHeightProgress(heightDp)
-    val pillWidthDp = if (isSplitBubble) {
-        DynamicIslandDimensions.splitBubbleWidthDp(uiState.activeKind, heightDp)
-    } else {
-        DynamicIslandDimensions.pillWidthDp(scale, screenWidthDp)
-    }
+    val pillWidthDp = DynamicIslandDimensions.pillWidthDp(scale, screenWidthDp)
     val pillHeightDp = DynamicIslandDimensions.pillHeightDp(heightDp)
     val pillShape = RoundedCornerShape(50)
-    val hPad = if (isSplitBubble) {
-        if (uiState.activeKind == ActiveIslandKind.ESSENTIAL_APP) 0.dp else 7.dp
-    } else {
-        (8f + 4.5f * wProgress).dp
-    }
+    val hPad = (8f + 4.5f * wProgress).dp
 
     if (uiState.activeKind == ActiveIslandKind.ALIGNMENT_GUIDE) {
         // Precision Camera-Aim Alignment Guide:
@@ -580,72 +552,48 @@ fun SmallDynamicIslandPill(
             contentAlignment = Alignment.Center
         ) {
             AnimatedContent(
-                targetState = uiState.activeKind to isSplitBubble,
+                targetState = uiState.activeKind,
                 transitionSpec = {
                     (fadeIn(tween(200)) + scaleIn(initialScale = 0.88f, animationSpec = tween(220)))
                         .togetherWith(fadeOut(tween(150)) + scaleOut(targetScale = 0.92f, animationSpec = tween(150)))
                 },
                 label = "small_island_mode"
-            ) { (kind, splitMode) ->
-                if (splitMode) {
-                    SplitSatelliteBubbleContent(
-                        kind = kind,
-                        uiState = uiState,
-                        blockerState = blockerState,
-                        spec = spec,
-                        nowMs = nowMs,
-                        heightProgress = hProgress,
-                        pillHeightDp = pillHeightDp,
-                        ledPulse = ledPulse
-                    )
-                } else {
-                    when (kind) {
-                        ActiveIslandKind.ESSENTIAL_APP -> {
-                            val info = uiState.essentialApp
-                            if (info != null) {
-                                SmallEssentialAppContent(
-                                    info = info,
-                                    spec = spec,
-                                    nowMs = nowMs,
-                                    widthProgress = wProgress,
-                                    heightProgress = hProgress,
-                                    pillWidthDp = pillWidthDp,
-                                    pillHeightDp = pillHeightDp,
-                                    ledPulse = ledPulse
-                                )
-                            }
+            ) { kind ->
+                when (kind) {
+                    ActiveIslandKind.ESSENTIAL_APP -> {
+                        val info = uiState.essentialApp
+                        if (info != null) {
+                            SmallEssentialAppContent(
+                                info = info,
+                                spec = spec,
+                                nowMs = nowMs,
+                                widthProgress = wProgress,
+                                heightProgress = hProgress,
+                                pillWidthDp = pillWidthDp,
+                                pillHeightDp = pillHeightDp,
+                                ledPulse = ledPulse
+                            )
                         }
-                        ActiveIslandKind.SCHEDULE_WARNING -> {
-                            val warning = uiState.scheduleWarning
-                            if (warning != null) {
-                                SmallScheduleWarningContent(
-                                    warning = warning,
-                                    spec = spec,
-                                    nowMs = nowMs,
-                                    widthProgress = wProgress,
-                                    heightProgress = hProgress,
-                                    pillHeightDp = pillHeightDp,
-                                    ledPulse = ledPulse
-                                )
-                            }
+                    }
+                    ActiveIslandKind.SCHEDULE_WARNING -> {
+                        val warning = uiState.scheduleWarning
+                        if (warning != null) {
+                            SmallScheduleWarningContent(
+                                warning = warning,
+                                spec = spec,
+                                nowMs = nowMs,
+                                widthProgress = wProgress,
+                                heightProgress = hProgress,
+                                pillHeightDp = pillHeightDp,
+                                ledPulse = ledPulse
+                            )
                         }
-                        ActiveIslandKind.CELEBRATION -> {
-                            val cel = uiState.activeCelebration
-                            if (cel != null) {
-                                SmallCelebrationContent(
-                                    celebration = cel,
-                                    spec = spec,
-                                    widthProgress = wProgress,
-                                    heightProgress = hProgress,
-                                    pillWidthDp = pillWidthDp,
-                                    pillHeightDp = pillHeightDp,
-                                    ledPulse = ledPulse
-                                )
-                            }
-                        }
-                        ActiveIslandKind.NOTIFICATION_SUMMARY -> {
-                            SmallNotificationSummaryContent(
-                                blockerState = blockerState,
+                    }
+                    ActiveIslandKind.CELEBRATION -> {
+                        val cel = uiState.activeCelebration
+                        if (cel != null) {
+                            SmallCelebrationContent(
+                                celebration = cel,
                                 spec = spec,
                                 widthProgress = wProgress,
                                 heightProgress = hProgress,
@@ -654,178 +602,32 @@ fun SmallDynamicIslandPill(
                                 ledPulse = ledPulse
                             )
                         }
-                        ActiveIslandKind.SETTINGS_PREVIEW -> {
-                            SmallSettingsPreviewContent(
-                                spec = spec,
-                                widthProgress = wProgress,
-                                heightProgress = hProgress,
-                                pillHeightDp = pillHeightDp,
-                                ledPulse = ledPulse
-                            )
-                        }
-                        ActiveIslandKind.ALIGNMENT_GUIDE,
-                        ActiveIslandKind.NONE -> Unit
                     }
+                    ActiveIslandKind.NOTIFICATION_SUMMARY -> {
+                        SmallNotificationSummaryContent(
+                            blockerState = blockerState,
+                            spec = spec,
+                            widthProgress = wProgress,
+                            heightProgress = hProgress,
+                            pillWidthDp = pillWidthDp,
+                            pillHeightDp = pillHeightDp,
+                            ledPulse = ledPulse
+                        )
+                    }
+                    ActiveIslandKind.SETTINGS_PREVIEW -> {
+                        SmallSettingsPreviewContent(
+                            spec = spec,
+                            widthProgress = wProgress,
+                            heightProgress = hProgress,
+                            pillHeightDp = pillHeightDp,
+                            ledPulse = ledPulse
+                        )
+                    }
+                    ActiveIslandKind.ALIGNMENT_GUIDE,
+                    ActiveIslandKind.NONE -> Unit
                 }
             }
         }
-    }
-}
-
-/**
- * Sleek iOS Twin-Island Satellite Bubble rendered on the EXACT same horizontal status-bar row
- * beside another app's active Dynamic Island (Hotspot, Music, Calls, Timers) so both islands
- * coexist with zero vertical screen waste and full tap interactivity.
- */
-@Composable
-private fun SplitSatelliteBubbleContent(
-    kind: ActiveIslandKind,
-    uiState: DynamicIslandUiState,
-    blockerState: NotificationBlockerState,
-    spec: DynamicIslandVisualSpec,
-    nowMs: Long,
-    heightProgress: Float,
-    pillHeightDp: Float,
-    ledPulse: Float
-) {
-    val palette = spec.palette
-    val iconDp = (pillHeightDp * 0.44f).coerceIn(13f, 18f).dp
-    val textSp = (11f + 1.2f * heightProgress).coerceIn(11f, 13.2f).sp
-
-    when (kind) {
-        ActiveIslandKind.ESSENTIAL_APP -> {
-            // Pure circular iOS satellite orb with pulsing lock icon — tap returns straight to Focus Lock
-            val tint = if (spec.theme == DynamicIslandTheme.DOT) Color(0xFFFF4D57) else palette.primary
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size((pillHeightDp * 0.72f).dp)
-                        .clip(CircleShape)
-                        .background(tint.copy(alpha = 0.16f + 0.12f * ledPulse)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Lock,
-                        contentDescription = "Return to Focus Lock",
-                        tint = tint,
-                        modifier = Modifier.size(iconDp)
-                    )
-                }
-            }
-        }
-        ActiveIslandKind.SCHEDULE_WARNING -> {
-            val warning = uiState.scheduleWarning ?: return
-            val remainingMs = (warning.startTimeMs - nowMs).coerceAtLeast(0L)
-            val countdown = formatCompactCountdown(remainingMs)
-            val amber = Color(0xFFFFBF47)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Schedule,
-                    contentDescription = "Upcoming Schedule",
-                    tint = amber,
-                    modifier = Modifier.size((pillHeightDp * 0.38f).coerceIn(11.5f, 15.5f).dp)
-                )
-                Text(
-                    text = countdown,
-                    fontFamily = palette.numeralFont,
-                    fontSize = textSp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp,
-                    color = amber,
-                    maxLines = 1,
-                    softWrap = false,
-                    style = TextStyle(fontFeatureSettings = "tnum")
-                )
-            }
-        }
-        ActiveIslandKind.NOTIFICATION_SUMMARY -> {
-            val count = blockerState.lastSessionSummary.size.coerceAtLeast(1)
-            val accent = if (spec.theme == DynamicIslandTheme.DOT) Color(0xFFFF4D57) else palette.primary
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.NotificationsOff,
-                    contentDescription = "Blocked notifications summary",
-                    tint = accent,
-                    modifier = Modifier.size((pillHeightDp * 0.40f).coerceIn(12f, 16f).dp)
-                )
-                Text(
-                    text = count.toString(),
-                    fontFamily = palette.numeralFont,
-                    fontSize = textSp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                    softWrap = false,
-                    style = TextStyle(fontFeatureSettings = "tnum")
-                )
-            }
-        }
-        ActiveIslandKind.CELEBRATION -> {
-            val cel = uiState.activeCelebration ?: return
-            val accent = celebrationAccentColor(cel.type, palette)
-            val icon = celebrationIcon(cel.type)
-            val shortTag = when (cel.type) {
-                DynamicIslandCelebrationType.STREAK -> "${cel.streakDays}D"
-                DynamicIslandCelebrationType.DAILY_GOAL -> "${cel.goalPercent}%"
-                DynamicIslandCelebrationType.RANK_UP -> "UP"
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = cel.title,
-                    tint = accent,
-                    modifier = Modifier.size((pillHeightDp * 0.40f).coerceIn(12f, 16f).dp)
-                )
-                Text(
-                    text = shortTag,
-                    fontFamily = JetBrainsMono,
-                    fontSize = textSp,
-                    fontWeight = FontWeight.Bold,
-                    color = accent,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-        }
-        ActiveIslandKind.SETTINGS_PREVIEW -> {
-            val accent = if (spec.theme == DynamicIslandTheme.DOT) Color(0xFFFF4D57) else palette.primary
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Lock,
-                    contentDescription = "Live preview",
-                    tint = accent,
-                    modifier = Modifier.size((pillHeightDp * 0.38f).coerceIn(11.5f, 15.5f).dp)
-                )
-                Text(
-                    text = "04:59",
-                    fontFamily = palette.numeralFont,
-                    fontSize = textSp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.3).sp,
-                    color = Color.White,
-                    maxLines = 1,
-                    softWrap = false,
-                    style = TextStyle(fontFeatureSettings = "tnum")
-                )
-            }
-        }
-        ActiveIslandKind.ALIGNMENT_GUIDE,
-        ActiveIslandKind.NONE -> Unit
     }
 }
 

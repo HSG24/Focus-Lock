@@ -13,19 +13,8 @@ import com.example.data.NotificationBlockerRepository
 
 class FocusNotificationBlockerService : NotificationListenerService() {
 
-    override fun onListenerConnected() {
-        super.onListenerConnected()
-        refreshExternalLiveActivityState()
-    }
-
-    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
-        super.onNotificationRemoved(sbn)
-        refreshExternalLiveActivityState()
-    }
-
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val notification = sbn ?: return
-        refreshExternalLiveActivityState()
         if (LockService.currentSessionStartTimeMs <= 0L) return
 
         val settings = FocusSettingsRepository.getCurrent(this)
@@ -75,40 +64,7 @@ class FocusNotificationBlockerService : NotificationListenerService() {
         }.getOrNull().orEmpty().ifBlank { pkg }
     }
 
-    private fun refreshExternalLiveActivityState() {
-        val active = runCatching { activeNotifications }.getOrNull() ?: return
-        val hasExternal = active.any { sbn ->
-            val pkg = sbn.packageName.orEmpty()
-            if (pkg.isBlank() || pkg == packageName) return@any false
-            val notif = sbn.notification ?: return@any false
-            val isOngoing = (notif.flags and Notification.FLAG_ONGOING_EVENT) != 0
-            if (!isOngoing) return@any false
-
-            val cat = notif.category
-            val isActiveLiveCategory = cat == Notification.CATEGORY_CALL ||
-                cat == Notification.CATEGORY_NAVIGATION ||
-                cat == Notification.CATEGORY_STOPWATCH
-            val isSystemLiveBanner = run {
-                val title = notif.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
-                val text = notif.extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-                val combined = "$title $text"
-                combined.contains("hotspot", ignoreCase = true) ||
-                    combined.contains("tethering", ignoreCase = true) ||
-                    combined.contains("screen record", ignoreCase = true) ||
-                    combined.contains("casting", ignoreCase = true)
-            }
-            isActiveLiveCategory || isSystemLiveBanner
-        }
-        hasActiveExternalLiveActivity = hasExternal
-        lastLiveActivityCheckMs = System.currentTimeMillis()
-    }
-
     companion object {
-        @Volatile
-        var hasActiveExternalLiveActivity: Boolean = false
-
-        @Volatile
-        var lastLiveActivityCheckMs: Long = 0L
 
         private val EXEMPT_CALL_PACKAGES = setOf(
             "com.android.dialer",

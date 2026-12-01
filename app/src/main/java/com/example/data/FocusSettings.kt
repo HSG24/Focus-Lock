@@ -62,37 +62,6 @@ enum class DynamicIslandTheme(
     }
 }
 
-enum class DynamicIslandCoexistenceMode(
-    val id: String,
-    val shortLabel: String,
-    val description: String
-) {
-    AUTO_STACK(
-        id = "auto_stack",
-        shortLabel = "Auto Split",
-        description = "Detaches into an iOS-style side bubble on the same row while another island (Hotspot, Music, Calls) is active, then returns to center."
-    ),
-    ALWAYS_BELOW(
-        id = "always_below",
-        shortLabel = "Side Bubble",
-        description = "Always sits as a sleek side bubble beside your cutout on the same status-bar row — zero vertical space taken."
-    ),
-    CUTOUT(
-        id = "cutout",
-        shortLabel = "Cutout",
-        description = "Always stays full-width centered on the camera punch hole."
-    );
-
-    companion object {
-        fun fromName(raw: String?): DynamicIslandCoexistenceMode {
-            if (raw.isNullOrBlank()) return AUTO_STACK
-            return entries.firstOrNull {
-                it.name.equals(raw.trim(), ignoreCase = true) ||
-                    it.id.equals(raw.trim(), ignoreCase = true)
-            } ?: AUTO_STACK
-        }
-    }
-}
 
 @Immutable
 data class AllowedApp(
@@ -131,7 +100,6 @@ data class FocusSettingsState(
     val activeLiveShareStartDateMs: Long = 0L,
     val dynamicIslandEnabled: Boolean = true,
     val dynamicIslandTheme: DynamicIslandTheme = DynamicIslandTheme.DOT,
-    val dynamicIslandCoexistenceMode: DynamicIslandCoexistenceMode = DynamicIslandCoexistenceMode.AUTO_STACK,
     val dynamicIslandOffsetXFraction: Float = 0f,
     val dynamicIslandTopOffsetDp: Int = FocusSettingsRepository.DEFAULT_DI_TOP_OFFSET_DP,
     val dynamicIslandScale: Float = FocusSettingsRepository.DEFAULT_DI_SCALE,
@@ -167,7 +135,6 @@ object FocusSettingsRepository {
     private const val KEY_ACTIVE_LIVE_SHARE_START_MS = "active_live_share_start_ms"
     private const val KEY_DI_MASTER_ENABLED = "dynamic_island_master_enabled"
     private const val KEY_DI_THEME = "dynamic_island_theme"
-    private const val KEY_DI_COEXISTENCE_MODE = "dynamic_island_coexistence_mode"
     private const val KEY_DI_OFFSET_X_FRAC = "dynamic_island_offset_x_frac"
     private const val KEY_DI_TOP_OFFSET_DP = "dynamic_island_top_offset_dp"
     private const val KEY_DI_SCALE = "dynamic_island_scale"
@@ -314,9 +281,6 @@ object FocusSettingsRepository {
             dynamicIslandTheme = DynamicIslandTheme.fromName(
                 prefs.getString(KEY_DI_THEME, DynamicIslandTheme.DOT.name)
             ),
-            dynamicIslandCoexistenceMode = DynamicIslandCoexistenceMode.fromName(
-                prefs.getString(KEY_DI_COEXISTENCE_MODE, DynamicIslandCoexistenceMode.AUTO_STACK.name)
-            ),
             dynamicIslandOffsetXFraction = prefs.getFloat(KEY_DI_OFFSET_X_FRAC, 0f).coerceIn(-1f, 1f),
             dynamicIslandTopOffsetDp = prefs.getInt(KEY_DI_TOP_OFFSET_DP, DEFAULT_DI_TOP_OFFSET_DP)
                 .coerceIn(MIN_DI_TOP_OFFSET_DP, MAX_DI_TOP_OFFSET_DP),
@@ -430,10 +394,6 @@ object FocusSettingsRepository {
 
     fun setDynamicIslandTheme(context: Context, theme: DynamicIslandTheme) {
         update(context) { putString(KEY_DI_THEME, theme.name) }
-    }
-
-    fun setDynamicIslandCoexistenceMode(context: Context, mode: DynamicIslandCoexistenceMode) {
-        update(context) { putString(KEY_DI_COEXISTENCE_MODE, mode.name) }
     }
 
     fun setDynamicIslandOffsetXFraction(context: Context, fraction: Float) {
