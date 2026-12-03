@@ -51,9 +51,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.DynamicIslandTheme
@@ -75,15 +78,35 @@ internal fun LargeFocusCatHabitatContent(
     catState: FocusCatState,
     spec: DynamicIslandVisualSpec,
     onPet: (Float) -> Unit,
-    onFeed: () -> Unit
+    onFeed: () -> Unit,
+    onPlayYarn: () -> Unit = {},
+    onBrushCat: () -> Unit = {}
 ) {
     val palette = spec.palette
     val haptics = rememberFocusHaptics()
     val isDot = spec.theme == DynamicIslandTheme.DOT
     val captionFont = if (isDot) DotGothic16 else palette.bodyFont
     val isRefill = catState.bowlActive && catState.foodLevel > 0f
-    val buttonAccent = if (isDot) Color(0xFFFFB86B) else palette.primary
+    val feedAccent = if (isDot) Color(0xFFFFB86B) else palette.primary
+    val yarnAccent = if (isDot) Color(0xFFFF8BA7) else Color(0xFFF06A8A)
+    val brushAccent = if (isDot) Color(0xFF84E6C5) else Color(0xFF4CC69E)
     val buttonShape = RoundedCornerShape(50)
+
+    // Fix wide kerning gap between the double 'l's in "Refill" while keeping the exact accessible string
+    val refillAnnotatedLabel = remember(isRefill, isDot) {
+        if (!isRefill) {
+            buildAnnotatedString { append("Feed") }
+        } else {
+            val kernFix = if (isDot) (-2.6).sp else (-0.45).sp
+            buildAnnotatedString {
+                append("Refi")
+                withStyle(SpanStyle(letterSpacing = kernFix)) {
+                    append("l")
+                }
+                append("l")
+            }
+        }
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -95,7 +118,7 @@ internal fun LargeFocusCatHabitatContent(
             onPet = onPet,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(148.dp)
+                .height(150.dp)
                 .clip(RoundedCornerShape(24.dp))
                 .background(
                     Brush.verticalGradient(
@@ -117,7 +140,7 @@ internal fun LargeFocusCatHabitatContent(
             Text(
                 text = catState.moodCaption,
                 fontFamily = captionFont,
-                fontSize = if (isDot) 12.sp else 12.5.sp,
+                fontSize = if (isDot) 11.5.sp else 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = palette.textPrimary,
                 maxLines = 1,
@@ -125,15 +148,33 @@ internal fun LargeFocusCatHabitatContent(
                 modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = catState.smallActivityTag,
+                fontFamily = captionFont,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp,
+                color = palette.textSecondary
+            )
+        }
 
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // 1. Feed / Refill kibble bowl
             Row(
                 modifier = Modifier
+                    .weight(1f)
                     .heightIn(min = 34.dp)
                     .clip(buttonShape)
-                    .background(buttonAccent.copy(alpha = if (isRefill) 0.24f else 0.16f), buttonShape)
+                    .background(feedAccent.copy(alpha = if (isRefill) 0.22f else 0.16f), buttonShape)
                     .border(
                         width = 0.9.dp,
-                        color = buttonAccent.copy(alpha = if (isRefill) 0.65f else 0.44f),
+                        color = feedAccent.copy(alpha = if (isRefill) 0.62f else 0.44f),
                         shape = buttonShape
                     )
                     .clickable(
@@ -143,28 +184,168 @@ internal fun LargeFocusCatHabitatContent(
                         haptics.tap()
                         onFeed()
                     }
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
                     .semantics {
                         contentDescription = if (isRefill) "Refill cat food bowl" else "Feed Focus Cat"
                     }
                     .testTag("focus_cat_feed_button"),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
             ) {
                 MiniFoodBowlIcon(
-                    tint = buttonAccent,
-                    modifier = Modifier.size(14.dp)
+                    tint = feedAccent,
+                    modifier = Modifier.size(13.5.dp)
                 )
                 Text(
-                    text = if (isRefill) "Refill" else "Feed",
+                    text = refillAnnotatedLabel,
                     fontFamily = if (isDot) DotGothic16 else palette.bodyFont,
-                    fontSize = 11.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = buttonAccent,
+                    color = feedAccent,
+                    maxLines = 1
+                )
+            }
+
+            // 2. Toss / Bat Yarn Ball
+            val yarnActive = catState.yarnActive
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 34.dp)
+                    .clip(buttonShape)
+                    .background(yarnAccent.copy(alpha = if (yarnActive) 0.24f else 0.14f), buttonShape)
+                    .border(
+                        width = 0.9.dp,
+                        color = yarnAccent.copy(alpha = if (yarnActive) 0.68f else 0.40f),
+                        shape = buttonShape
+                    )
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = "Play with yarn ball"
+                    ) {
+                        haptics.tap()
+                        onPlayYarn()
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .semantics {
+                        contentDescription = "Play with yarn ball"
+                    }
+                    .testTag("focus_cat_yarn_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
+            ) {
+                MiniYarnBallIcon(
+                    tint = yarnAccent,
+                    modifier = Modifier.size(13.5.dp)
+                )
+                Text(
+                    text = "Play",
+                    fontFamily = if (isDot) DotGothic16 else palette.bodyFont,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = yarnAccent,
+                    maxLines = 1
+                )
+            }
+
+            // 3. Brush / Groom & Knead
+            val brushing = catState.isBrushing
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 34.dp)
+                    .clip(buttonShape)
+                    .background(brushAccent.copy(alpha = if (brushing) 0.24f else 0.14f), buttonShape)
+                    .border(
+                        width = 0.9.dp,
+                        color = brushAccent.copy(alpha = if (brushing) 0.68f else 0.40f),
+                        shape = buttonShape
+                    )
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = "Brush Focus Cat fur"
+                    ) {
+                        haptics.tap()
+                        onBrushCat()
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .semantics {
+                        contentDescription = "Brush Focus Cat fur"
+                    }
+                    .testTag("focus_cat_brush_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
+            ) {
+                MiniGroomSparkIcon(
+                    tint = brushAccent,
+                    modifier = Modifier.size(13.5.dp)
+                )
+                Text(
+                    text = "Brush",
+                    fontFamily = if (isDot) DotGothic16 else palette.bodyFont,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = brushAccent,
                     maxLines = 1
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun MiniYarnBallIcon(
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val r = size.minDimension * 0.42f
+        val c = Offset(size.width * 0.5f, size.height * 0.5f)
+        drawCircle(
+            color = tint.copy(alpha = 0.28f),
+            radius = r,
+            center = c
+        )
+        drawCircle(
+            color = tint,
+            radius = r,
+            center = c,
+            style = Stroke(width = 1.35.dp.toPx())
+        )
+        drawLine(
+            color = tint,
+            start = Offset(c.x - r * 0.72f, c.y - r * 0.25f),
+            end = Offset(c.x + r * 0.72f, c.y + r * 0.35f),
+            strokeWidth = 1.15.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(c.x - r * 0.22f, c.y - r * 0.78f),
+            end = Offset(c.x + r * 0.26f, c.y + r * 0.78f),
+            strokeWidth = 1.15.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun MiniGroomSparkIcon(
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val p = Path().apply {
+            moveTo(w * 0.50f, h * 0.10f)
+            quadraticTo(w * 0.54f, h * 0.44f, w * 0.88f, h * 0.50f)
+            quadraticTo(w * 0.54f, h * 0.56f, w * 0.50f, h * 0.90f)
+            quadraticTo(w * 0.46f, h * 0.56f, w * 0.12f, h * 0.50f)
+            quadraticTo(w * 0.46f, h * 0.44f, w * 0.50f, h * 0.10f)
+            close()
+        }
+        drawPath(p, color = tint)
     }
 }
 

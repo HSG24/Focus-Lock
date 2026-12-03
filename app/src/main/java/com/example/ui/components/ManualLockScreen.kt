@@ -18,6 +18,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,7 +41,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -608,6 +608,7 @@ private fun ManualLockedOverview(
                     onClick = onStartUnlockQuiz,
                     interactionSource = unlockInteraction,
                     shape = RoundedCornerShape(50),
+                    border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.24f)),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.primary,
                         contentColor = palette.onPrimary
@@ -618,7 +619,7 @@ private fun ManualLockedOverview(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
+                        .height(56.dp)
                         .graphicsLayer {
                             scaleX = unlockScale
                             scaleY = unlockScale
@@ -781,16 +782,9 @@ internal fun ManualUnlockQuizStage(
                     .clip(pillShape)
                     .background(pillBg, pillShape)
                     .border(width = 0.9.dp, color = palette.primary.copy(alpha = 0.42f), shape = pillShape)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(palette.primary)
-                )
                 Text(
                     text = "${questionIndex + 1}/$totalQuestions",
                     fontFamily = JetBrainsMono,
@@ -814,18 +808,6 @@ internal fun ManualUnlockQuizStage(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Spacer(modifier = Modifier.height(catClearanceDp))
-
-            // 10-Segment Theme-Crafted Progress Track
-            ThemedProgressSegments(
-                total = totalQuestions,
-                completed = questionIndex,
-                activeIndex = questionIndex,
-                palette = palette,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp)
-                    .testTag("quiz_segment_track")
-            )
 
             if (!warningBannerText.isNullOrBlank()) {
                 val warnShape = RoundedCornerShape(50)
