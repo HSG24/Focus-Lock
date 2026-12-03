@@ -128,6 +128,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     private var lastExpandedSignature: String? = null
     private var lastExpandedMode: ExpandedWindowMode? = null
     private var pendingSmallRemovalJob: Job? = null
+    private var pendingExpandedRemovalJob: Job? = null
 
     private var lastBringToFrontToken: Long = 0L
     private var lastStartId: Int = -1
@@ -266,6 +267,8 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         anchorGeometryFlow.value = computeAnchorGeometry(settings)
 
         if (islandState.isEffectivelyExpanded) {
+            pendingExpandedRemovalJob?.cancel()
+            pendingExpandedRemovalJob = null
             val targetMode = desiredExpandedMode(islandState)
             expandedModeFlow.value = targetMode
             ensureExpandedOverlayAttached(islandState, settings, targetMode)
@@ -278,7 +281,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             pendingSmallRemovalJob = null
             ensureSmallOverlayAttached(islandState, settings)
             updateSmallWindowLayout(islandState, settings)
-            removeExpandedOverlayView()
+            scheduleExpandedRemovalAfterSmallFirstDraw()
         }
 
         // Persistent white calibration screen keeps the black alignment guide on screen continuously;
@@ -364,6 +367,37 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             delay(36L)
             if (DynamicIslandManager.uiState.value.isEffectivelyExpanded) {
                 removeSmallOverlayView()
+            }
+        }
+    }
+
+    private fun scheduleExpandedRemovalAfterSmallFirstDraw() {
+        if (expandedOverlayContainer == null) return
+        val smallContainer = smallOverlayContainer
+        if (smallContainer == null) {
+            removeExpandedOverlayView()
+            return
+        }
+        pendingExpandedRemovalJob?.cancel()
+        val vto = smallContainer.viewTreeObserver
+        if (vto.isAlive) {
+            val listener = object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    if (smallContainer.viewTreeObserver.isAlive) {
+                        smallContainer.viewTreeObserver.removeOnPreDrawListener(this)
+                    }
+                    if (!DynamicIslandManager.uiState.value.isEffectivelyExpanded) {
+                        removeExpandedOverlayView()
+                    }
+                    return true
+                }
+            }
+            vto.addOnPreDrawListener(listener)
+        }
+        pendingExpandedRemovalJob = mainScope.launch {
+            delay(36L)
+            if (!DynamicIslandManager.uiState.value.isEffectivelyExpanded) {
+                removeExpandedOverlayView()
             }
         }
     }
@@ -529,6 +563,12 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         },
                         onFeedCat = {
                             FocusCatEngine.dropFoodBowl(this@DynamicIslandService)
+                        },
+                        onPlayYarn = {
+                            FocusCatEngine.playWithYarn(this@DynamicIslandService)
+                        },
+                        onBrushCat = {
+                            FocusCatEngine.groomOrBrush(this@DynamicIslandService)
                         }
                     )
                 }
@@ -981,6 +1021,8 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     }
 
     private fun removeExpandedOverlayView() {
+        pendingExpandedRemovalJob?.cancel()
+        pendingExpandedRemovalJob = null
         lastExpandedSignature = null
         lastExpandedMode = null
         expandedComposeView?.let { runCatching { it.disposeComposition() } }

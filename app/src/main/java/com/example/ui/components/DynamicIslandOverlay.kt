@@ -68,6 +68,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -344,7 +345,9 @@ fun DynamicIslandExpandedOnlyRoot(
     onDismissCelebration: () -> Unit,
     onReturnToLock: () -> Unit = {},
     onPetCat: (Float) -> Unit = {},
-    onFeedCat: () -> Unit = {}
+    onFeedCat: () -> Unit = {},
+    onPlayYarn: () -> Unit = {},
+    onBrushCat: () -> Unit = {}
 ) {
     val spec = rememberDynamicIslandVisualSpec(settings.dynamicIslandTheme)
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -378,7 +381,9 @@ fun DynamicIslandExpandedOnlyRoot(
             onDismissCelebration = onDismissCelebration,
             onReturnToLock = onReturnToLock,
             onPetCat = onPetCat,
-            onFeedCat = onFeedCat
+            onFeedCat = onFeedCat,
+            onPlayYarn = onPlayYarn,
+            onBrushCat = onBrushCat
         )
     }
 }
@@ -400,7 +405,9 @@ fun DynamicIslandOverlayRoot(
     onDismissCelebration: () -> Unit,
     onReturnToLock: () -> Unit,
     onPetCat: (Float) -> Unit = {},
-    onFeedCat: () -> Unit = {}
+    onFeedCat: () -> Unit = {},
+    onPlayYarn: () -> Unit = {},
+    onBrushCat: () -> Unit = {}
 ) {
     if (uiState.isEffectivelyExpanded) {
         DynamicIslandExpandedOnlyRoot(
@@ -418,7 +425,9 @@ fun DynamicIslandOverlayRoot(
             onDismissCelebration = onDismissCelebration,
             onReturnToLock = onReturnToLock,
             onPetCat = onPetCat,
-            onFeedCat = onFeedCat
+            onFeedCat = onFeedCat,
+            onPlayYarn = onPlayYarn,
+            onBrushCat = onBrushCat
         )
     } else {
         DynamicIslandSmallOnlyRoot(
@@ -769,7 +778,7 @@ private fun SmallFocusCatContent(
 ) {
     val isDot = spec.theme == DynamicIslandTheme.DOT
     val headSizeDp = (pillHeightDp * 0.80f).coerceIn(23f, 36f).dp
-    val waveWidthDp = (34f + 12f * widthProgress).dp
+    val waveWidthDp = (46f + 16f * widthProgress).dp
     val waveHeightDp = (pillHeightDp * 0.56f).coerceIn(16f, 24f).dp
 
     CompactCameraWingRow(
@@ -1077,7 +1086,9 @@ private fun ExpandedLargeIslandOverlay(
     onDismissCelebration: () -> Unit,
     onReturnToLock: () -> Unit,
     onPetCat: (Float) -> Unit,
-    onFeedCat: () -> Unit
+    onFeedCat: () -> Unit,
+    onPlayYarn: () -> Unit,
+    onBrushCat: () -> Unit
 ) {
     val palette = spec.palette
     val haptics = rememberFocusHaptics()
@@ -1112,6 +1123,7 @@ private fun ExpandedLargeIslandOverlay(
     val contentProgress = remember { Animatable(0f) }
     val scrimProgress = remember { Animatable(0f) }
     val dragOffsetAnim = remember { Animatable(0f) }
+    var measuredCardHeightPx by remember { mutableFloatStateOf(0f) }
     var isClosing by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.activeKind) {
@@ -1131,7 +1143,7 @@ private fun ExpandedLargeIslandOverlay(
             shellProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
-                    dampingRatio = 0.70f,
+                    dampingRatio = 0.72f,
                     stiffness = 340f
                 )
             )
@@ -1148,40 +1160,60 @@ private fun ExpandedLargeIslandOverlay(
         }
     }
 
+    val p = shellProgress.value
+    val clampedP = p.coerceIn(0f, 1.08f)
+    val c = contentProgress.value.coerceIn(0f, 1f)
+    val s = scrimProgress.value.coerceIn(0f, 1f)
+    val dragUpPx = dragOffsetAnim.value
+    val dragCollapseFrac = if (isClosing) 0f else ((-dragUpPx) / with(density) { 130.dp.toPx() }).coerceIn(0f, 0.55f)
+    val effectiveP = if (isClosing) {
+        clampedP.coerceIn(0f, 1.08f)
+    } else {
+        (clampedP - dragCollapseFrac * 0.55f).coerceIn(0.02f, 1.08f)
+    }
+
     fun animateCloseAndRun(onFinished: () -> Unit) {
         if (isClosing || !canCollapse) return
+        val startP = effectiveP.coerceIn(0.06f, 1f)
         isClosing = true
         scope.launch {
+            // Seamlessly align shellProgress to visual dragged fraction so release has zero snap
+            shellProgress.snapTo(startP)
+            launch {
+                dragOffsetAnim.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 210, easing = CubicBezierEasing(0.26f, 0.0f, 0.20f, 1f))
+                )
+            }
             launch {
                 contentProgress.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 105, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)
                 )
             }
             launch {
                 scrimProgress.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 215, easing = FastOutSlowInEasing)
                 )
             }
             shellProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = 0.86f,
-                    stiffness = 500f
+                animationSpec = tween(
+                    durationMillis = 235,
+                    easing = CubicBezierEasing(0.28f, 0.0f, 0.14f, 1f)
                 )
             )
             onFinished()
         }
     }
 
-    val p = shellProgress.value
-    val clampedP = p.coerceIn(0f, 1.08f)
-    val c = contentProgress.value.coerceIn(0f, 1f)
-    val s = scrimProgress.value.coerceIn(0f, 1f)
-    val dragUpPx = dragOffsetAnim.value
-    val dragCollapseFrac = ((-dragUpPx) / with(density) { 130.dp.toPx() }).coerceIn(0f, 0.55f)
-    val effectiveP = (clampedP - dragCollapseFrac * 0.58f).coerceIn(0.02f, 1.08f)
+    val anchorHeightPx = with(density) { anchorGeometry.heightDp.dp.toPx() }
+    val targetMinScaleY = if (measuredCardHeightPx > anchorHeightPx) {
+        (anchorHeightPx / measuredCardHeightPx).coerceIn(0.14f, 0.45f)
+    } else {
+        0.22f
+    }
 
     // Dynamic capsule-to-card corner radius morph
     val targetCornerDp = if (isQuizJudge) 28f else 34f
@@ -1261,13 +1293,14 @@ private fun ExpandedLargeIslandOverlay(
 
         Box(
             modifier = cardSizeModifier
+                .onSizeChanged { measuredCardHeightPx = it.height.toFloat() }
                 .graphicsLayer {
                     transformOrigin = TransformOrigin(anchorCenterXFrac, 0f)
                     scaleX = startScaleX + (1f - startScaleX) * effectiveP
-                    scaleY = 0.24f + 0.76f * effectiveP
+                    scaleY = targetMinScaleY + (1f - targetMinScaleY) * effectiveP
                     val pullUpDp = (anchorGeometry.topDp - topMargin.value) * (1f - effectiveP.coerceAtMost(1f))
-                    translationY = (pullUpDp * density.density) + (dragUpPx * 0.42f)
-                    alpha = (effectiveP * 3.4f).coerceIn(0f, 1f)
+                    translationY = (pullUpDp * density.density) + (dragUpPx * 0.36f)
+                    alpha = (effectiveP / 0.16f).coerceIn(0f, 1f)
                 }
                 .shadow(
                     elevation = if (isQuizJudge) 16.dp else 22.dp,
@@ -1347,7 +1380,9 @@ private fun ExpandedLargeIslandOverlay(
                             catState = catState,
                             spec = spec,
                             onPet = onPetCat,
-                            onFeed = onFeedCat
+                            onFeed = onFeedCat,
+                            onPlayYarn = onPlayYarn,
+                            onBrushCat = onBrushCat
                         )
                     }
                     ActiveIslandKind.QUIZ_CAT -> {
