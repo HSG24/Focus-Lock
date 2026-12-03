@@ -288,7 +288,7 @@ fun BackupRestoreScreen(
                     // 1. Current On-Device Archive Summary Card
                     SanctuaryMonolithCard(
                         palette = palette,
-                        cornerRadius = 28.dp,
+                        cornerRadius = 24.dp,
                         contentPaddingHorizontal = 18.dp,
                         contentPaddingVertical = 18.dp,
                         verticalSpacing = 14.dp,
@@ -696,32 +696,33 @@ private fun ArchiveMetricChip(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalFocusTheme.current
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(18.dp)
     Column(
         modifier = modifier
             .clip(shape)
-            .background(palette.background.copy(alpha = 0.45f), shape)
+            .background(palette.background.copy(alpha = 0.48f), shape)
             .border(0.75.dp, palette.border.copy(alpha = 0.55f), shape)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+            .padding(horizontal = 11.dp, vertical = 11.dp),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(
-            text = value,
-            fontFamily = palette.numeralFont,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            color = palette.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
         Text(
             text = label,
             fontFamily = JetBrainsMono,
             fontSize = 8.5.sp,
+            fontWeight = FontWeight.Medium,
             letterSpacing = 0.9.sp,
             color = palette.textSecondary,
             maxLines = 1
+        )
+        Text(
+            text = value,
+            fontFamily = palette.numeralFont,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.textPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

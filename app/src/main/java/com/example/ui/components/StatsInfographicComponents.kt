@@ -844,7 +844,7 @@ fun UnifiedHeroInfographicCard(
         label = "fitbit_goal_progress_bar"
     )
 
-    val heroCardShape = remember { RoundedCornerShape(32.dp) }
+    val heroCardShape = remember { RoundedCornerShape(28.dp) }
     val pillShape = remember { RoundedCornerShape(50) }
     val selectedBucket = selectedBucketIndex?.let { idx ->
         report.chartBuckets.getOrNull(idx)
@@ -1714,10 +1714,10 @@ fun UnifiedBentoMetricsGrid(
                 else -> "${goalPctRaw.roundToInt().coerceAtMost(999)}%"
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FitbitMetricCapsule(
                         icon = Icons.Outlined.Bolt,
@@ -1736,7 +1736,7 @@ fun UnifiedBentoMetricsGrid(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FitbitMetricCapsule(
                         icon = Icons.Outlined.PieChart,
@@ -1756,10 +1756,10 @@ fun UnifiedBentoMetricsGrid(
             }
         } else {
             val currentUnit = if (report.currentStreak == 1) "day" else "days"
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FitbitMetricCapsule(
                         icon = Icons.Outlined.Bolt,
@@ -1778,7 +1778,7 @@ fun UnifiedBentoMetricsGrid(
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FitbitMetricCapsule(
                         icon = Icons.Outlined.Timer,
@@ -1817,31 +1817,38 @@ private fun FitbitMetricCapsule(
     trailingBadgeTint: Color = iconTint
 ) {
     val palette = LocalFocusTheme.current
-    val capsuleShape = remember { RoundedCornerShape(26.dp) }
+    val capsuleShape = remember { RoundedCornerShape(24.dp) }
 
     Box(
         modifier = modifier
             .focusGlassPanel(shape = capsuleShape, palette = palette)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            .padding(horizontal = 16.dp, vertical = 15.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .clip(CircleShape)
-                        .background(iconTint.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.weight(1f, fill = false)
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = label,
                         tint = iconTint,
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 
@@ -1874,25 +1881,16 @@ private fun FitbitMetricCapsule(
                 }
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                RollingMetricText(
-                    text = value,
-                    style = TextStyle(
-                        fontFamily = palette.numeralFont,
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = palette.textPrimary
-                )
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontSize = 11.5.sp,
-                    color = palette.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            RollingMetricText(
+                text = value,
+                style = TextStyle(
+                    fontFamily = palette.numeralFont,
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.4).sp
+                ),
+                color = palette.textPrimary
+            )
         }
     }
 }

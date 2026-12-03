@@ -92,13 +92,13 @@ fun ThemedSettingsSectionCard(
     content: @Composable () -> Unit
 ) {
     val palette = LocalFocusTheme.current
-    val cardShape = remember { RoundedCornerShape(26.dp) }
+    val cardShape = remember { RoundedCornerShape(24.dp) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ThemedSectionHeader(
             title = title,
             palette = palette,
             trailing = trailingAction,
-            modifier = Modifier.padding(horizontal = 8.dp)
+            modifier = Modifier.padding(horizontal = 6.dp)
         )
         Column(
             modifier = Modifier
@@ -248,16 +248,17 @@ fun SettingsNavRow(
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(palette.surfaceElevated),
+                .size(34.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(palette.surfaceElevated)
+                .border(0.75.dp, palette.border.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = palette.primary,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(17.dp)
             )
         }
 

@@ -333,7 +333,8 @@ private fun SchedulesListContent(
     onDeleteSchedule: (String) -> Unit
 ) {
     val palette = LocalFocusTheme.current
-    val cardShape = remember { RoundedCornerShape(30.dp) }
+    val cardShape = remember { RoundedCornerShape(24.dp) }
+    val emptyCardShape = remember { RoundedCornerShape(26.dp) }
     val pillShape = remember { RoundedCornerShape(50) }
 
     LazyColumn(
@@ -415,7 +416,7 @@ private fun SchedulesListContent(
                     modifier = Modifier
                         .widthIn(max = 600.dp)
                         .fillMaxWidth()
-                        .focusGlassPanel(shape = cardShape, palette = palette)
+                        .focusGlassPanel(shape = emptyCardShape, palette = palette)
                         .padding(horizontal = 24.dp, vertical = 34.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -604,17 +605,29 @@ private fun SchedulesListContent(
                     }
 
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ScheduleMetaPill(text = schedule.repeatSummary(), accent = false)
-                        ScheduleMetaPill(text = durLabel, accent = false)
-                        if (schedule.warningMinutesBefore > 0) {
-                            ScheduleMetaPill(text = "Warn ${schedule.warningMinutesBefore}m", accent = false)
+                        val metaSummary = buildString {
+                            append(schedule.repeatSummary())
+                            append(" · ")
+                            append(durLabel)
+                            if (schedule.warningMinutesBefore > 0) {
+                                append(" · Warn ${schedule.warningMinutesBefore}m")
+                            }
                         }
+                        Text(
+                            text = metaSummary,
+                            fontFamily = JetBrainsMono,
+                            fontSize = 11.sp,
+                            color = palette.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        )
                         if (skippedToday) {
                             Box(
                                 modifier = Modifier

@@ -475,12 +475,12 @@ fun SettingsScreen(
                             .fillMaxSize()
                             .verticalScroll(hubScrollState)
                             .padding(start = 20.dp, top = 0.dp, end = 20.dp, bottom = 118.dp),
-                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 2.dp, vertical = 10.dp),
+                                .padding(horizontal = 2.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {

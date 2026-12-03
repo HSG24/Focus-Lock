@@ -26,9 +26,11 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -397,50 +399,63 @@ fun ShareScreen(
                                 )
                             }
 
-                            ShareModePillCard(
-                                title = "Live Share",
-                                subtitle = "Streams focus updates in real time",
-                                badgeText = "LIVE",
-                                badgeColor = palette.success,
-                                icon = Icons.Outlined.Sensors,
-                                iconTint = palette.success,
-                                iconBg = palette.success.copy(alpha = 0.14f),
-                                testTag = "share_mode_live_card",
-                                onClick = {
-                                    haptics.segment()
-                                    selectedMode = ShareMode.LIVE
-                                    liveUseCustomDate = false
-                                    liveStartDateMs = todayStartMs
-                                    errorMessage = null
-                                    currentStep = ShareStep.CONFIGURE
-                                }
-                            )
-
-                            ShareModePillCard(
-                                title = "Range Share",
-                                subtitle = "Static snapshot for chosen dates",
-                                badgeText = "SNAPSHOT",
-                                badgeColor = palette.primary,
-                                icon = Icons.Outlined.DateRange,
-                                iconTint = palette.primary,
-                                iconBg = palette.primaryContainer,
-                                testTag = "share_mode_range_card",
-                                onClick = {
-                                    haptics.segment()
-                                    selectedMode = ShareMode.RANGE
-                                    if (initialDateMs != null && ShareRepository.startOfDayMs(initialDateMs) != todayStartMs) {
-                                        selectedPreset = null
-                                        rangeStartDateMs = ShareRepository.startOfDayMs(initialDateMs)
-                                        rangeEndDateMs = ShareRepository.startOfDayMs(initialDateMs)
-                                    } else {
-                                        selectedPreset = RangePreset.TODAY
-                                        rangeStartDateMs = todayStartMs
-                                        rangeEndDateMs = todayStartMs
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                ShareBentoModeTile(
+                                    title = "Live Share",
+                                    subtitle = "Real-time updates",
+                                    badgeText = "LIVE",
+                                    badgeColor = palette.success,
+                                    icon = Icons.Outlined.Sensors,
+                                    iconTint = palette.success,
+                                    iconBg = palette.success.copy(alpha = 0.14f),
+                                    testTag = "share_mode_live_card",
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                    onClick = {
+                                        haptics.segment()
+                                        selectedMode = ShareMode.LIVE
+                                        liveUseCustomDate = false
+                                        liveStartDateMs = todayStartMs
+                                        errorMessage = null
+                                        currentStep = ShareStep.CONFIGURE
                                     }
-                                    errorMessage = null
-                                    currentStep = ShareStep.CONFIGURE
-                                }
-                            )
+                                )
+
+                                ShareBentoModeTile(
+                                    title = "Range Share",
+                                    subtitle = "Chosen date snapshot",
+                                    badgeText = "SNAPSHOT",
+                                    badgeColor = palette.primary,
+                                    icon = Icons.Outlined.DateRange,
+                                    iconTint = palette.primary,
+                                    iconBg = palette.primaryContainer,
+                                    testTag = "share_mode_range_card",
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight(),
+                                    onClick = {
+                                        haptics.segment()
+                                        selectedMode = ShareMode.RANGE
+                                        if (initialDateMs != null && ShareRepository.startOfDayMs(initialDateMs) != todayStartMs) {
+                                            selectedPreset = null
+                                            rangeStartDateMs = ShareRepository.startOfDayMs(initialDateMs)
+                                            rangeEndDateMs = ShareRepository.startOfDayMs(initialDateMs)
+                                        } else {
+                                            selectedPreset = RangePreset.TODAY
+                                            rangeStartDateMs = todayStartMs
+                                            rangeEndDateMs = todayStartMs
+                                        }
+                                        errorMessage = null
+                                        currentStep = ShareStep.CONFIGURE
+                                    }
+                                )
+                            }
 
                             ShareModePillCard(
                                 title = "Recap Image Card",
@@ -1150,6 +1165,107 @@ private fun ActiveLiveShareCard(
 }
 
 @Composable
+private fun ShareBentoModeTile(
+    title: String,
+    subtitle: String,
+    badgeText: String,
+    badgeColor: Color,
+    icon: ImageVector,
+    iconTint: Color,
+    iconBg: Color,
+    testTag: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalFocusTheme.current
+    val cardShape = remember { RoundedCornerShape(24.dp) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale = rememberSpringPressScale(interactionSource, pressedScale = 0.965f)
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .focusGlassPanel(
+                shape = cardShape,
+                palette = palette,
+                isPressed = isPressed
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            )
+            .padding(horizontal = 15.dp, vertical = 15.dp)
+            .testTag(testTag)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(iconBg)
+                        .border(0.85.dp, iconTint.copy(alpha = 0.28f), RoundedCornerShape(12.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = iconTint,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = badgeColor.copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        text = badgeText,
+                        fontFamily = JetBrainsMono,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = badgeColor,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontSize = 11.5.sp,
+                    color = palette.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ShareModePillCard(
     title: String,
     subtitle: String,
@@ -1162,7 +1278,7 @@ private fun ShareModePillCard(
     onClick: () -> Unit
 ) {
     val palette = LocalFocusTheme.current
-    val cardShape = remember { RoundedCornerShape(30.dp) }
+    val cardShape = remember { RoundedCornerShape(24.dp) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale = rememberSpringPressScale(interactionSource, pressedScale = 0.97f)
@@ -1189,23 +1305,23 @@ private fun ShareModePillCard(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 15.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(iconBg)
-                    .border(0.85.dp, iconTint.copy(alpha = 0.28f), CircleShape),
+                    .border(0.85.dp, iconTint.copy(alpha = 0.28f), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
                     tint = iconTint,
-                    modifier = Modifier.size(21.dp)
+                    modifier = Modifier.size(20.dp)
                 )
             }
 

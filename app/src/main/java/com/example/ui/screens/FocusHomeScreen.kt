@@ -23,8 +23,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,6 +45,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
@@ -69,6 +73,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -251,7 +256,7 @@ fun FocusHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 14.dp)
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
                         .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -274,12 +279,12 @@ fun FocusHomeScreen(
                     }
                 }
 
-                // Centered serene hero sanctuary
+                // Centered serene hero sanctuary + minimalist 2-tile Bento summary
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = heroMinHeight)
-                        .padding(horizontal = 28.dp)
+                        .padding(horizontal = 20.dp)
                         .padding(bottom = 104.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -288,7 +293,7 @@ fun FocusHomeScreen(
                         .widthIn(max = 400.dp)
                         .fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(24.dp)
+                    verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     // Sculpted Theme Orbit Frame + Progress Halo + Quiet Readout
                     ThemedHeroOrbitFrame(
@@ -341,62 +346,162 @@ fun FocusHomeScreen(
                         }
                     }
 
-                    // Quiet Tappable Rank & XP Chip (opens RankXpBottomSheet)
+                    // Minimalist 2-Column Bento Telemetry Grid (Rank/XP + Streak/Goal)
                     val rankInteraction = remember { MutableInteractionSource() }
                     val isRankPressed by rankInteraction.collectIsPressedAsState()
-                    val rankScale = rememberSpringPressScale(rankInteraction, pressedScale = 0.96f)
-                    val rankPillShape = remember { RoundedCornerShape(50) }
-                    Box(
+                    val rankScale = rememberSpringPressScale(rankInteraction, pressedScale = 0.97f)
+                    val bentoTileShape = remember { RoundedCornerShape(24.dp) }
+                    val rankProgress by animateFloatAsState(
+                        targetValue = xpState.progressToNextRank.coerceIn(0f, 1f),
+                        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                        label = "home_bento_xp_progress"
+                    )
+
+                    Row(
                         modifier = Modifier
-                            .graphicsLayer {
-                                scaleX = rankScale
-                                scaleY = rankScale
-                            }
-                            .focusGlassPanel(
-                                shape = rankPillShape,
-                                palette = palette,
-                                isPressed = isRankPressed
-                            )
-                            .clickable(
-                                interactionSource = rankInteraction,
-                                indication = null
-                            ) {
-                                haptics.tap()
-                                showRankSheet = true
-                            }
-                            .testTag("home_rank_xp_pill")
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp)
+                        // Left Bento Tile: Rank & XP (opens RankXpBottomSheet)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .graphicsLayer {
+                                    scaleX = rankScale
+                                    scaleY = rankScale
+                                }
+                                .focusGlassPanel(
+                                    shape = bentoTileShape,
+                                    palette = palette,
+                                    isPressed = isRankPressed
+                                )
+                                .clickable(
+                                    interactionSource = rankInteraction,
+                                    indication = null
+                                ) {
+                                    haptics.tap()
+                                    showRankSheet = true
+                                }
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .testTag("home_rank_xp_pill")
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Bolt,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                                tint = palette.primary
-                            )
-                            Text(
-                                text = xpState.rank.title.uppercase(Locale.US),
-                                fontFamily = palette.numeralFont,
-                                fontSize = 11.5.sp,
-                                letterSpacing = 0.8.sp,
-                                color = palette.textPrimary
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .size(3.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.borderHighlight)
-                            )
-                            Text(
-                                text = "${xpState.totalXp} XP",
-                                fontFamily = JetBrainsMono,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = palette.textSecondary
-                            )
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = xpState.rank.title.uppercase(Locale.US),
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 1.1.sp,
+                                        color = palette.textSecondary
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Outlined.Bolt,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp),
+                                        tint = palette.primary
+                                    )
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        text = "${xpState.totalXp} XP",
+                                        fontFamily = palette.numeralFont,
+                                        fontSize = 19.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.textPrimary
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(2.5.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(palette.surfaceElevated)
+                                    ) {
+                                        if (rankProgress > 0f) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .fillMaxHeight()
+                                                    .graphicsLayer {
+                                                        transformOrigin = TransformOrigin(0f, 0.5f)
+                                                        scaleX = rankProgress.coerceAtLeast(0.06f)
+                                                    }
+                                                    .background(palette.primary)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Right Bento Tile: Focus Streak & Daily Target
+                        val streakUnit = if (xpState.currentStreak == 1) "day" else "days"
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .focusGlassPanel(
+                                    shape = bentoTileShape,
+                                    palette = palette
+                                )
+                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "STREAK",
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 1.1.sp,
+                                        color = palette.textSecondary
+                                    )
+                                    Icon(
+                                        imageVector = if (xpState.currentStreak > 0) {
+                                            Icons.Outlined.LocalFireDepartment
+                                        } else {
+                                            Icons.Outlined.CheckCircle
+                                        },
+                                        contentDescription = null,
+                                        modifier = Modifier.size(15.dp),
+                                        tint = if (goalMet || xpState.currentStreak > 0) palette.primary else palette.textSecondary
+                                    )
+                                }
+
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "${xpState.currentStreak} $streakUnit",
+                                        fontFamily = palette.numeralFont,
+                                        fontSize = 19.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.textPrimary
+                                    )
+                                    Text(
+                                        text = if (goalMet) "Daily goal met" else "Goal $goalFormatted",
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = if (goalMet) palette.success else palette.textSecondary
+                                    )
+                                }
+                            }
                         }
                     }
 

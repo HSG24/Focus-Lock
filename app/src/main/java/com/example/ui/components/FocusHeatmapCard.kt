@@ -67,7 +67,7 @@ fun FocusHeatmapCard(
 ) {
     val palette = LocalFocusTheme.current
     val haptics = rememberFocusHaptics()
-    val cardShape = remember { RoundedCornerShape(30.dp) }
+    val cardShape = remember { RoundedCornerShape(26.dp) }
     val pillShape = remember { RoundedCornerShape(50) }
 
     var selectedDayMillis by remember(heatmap) { mutableStateOf<Long?>(null) }
@@ -102,8 +102,8 @@ fun FocusHeatmapCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .clip(CircleShape)
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(9.dp))
                             .background(palette.primary.copy(alpha = 0.14f)),
                         contentAlignment = Alignment.Center
                     ) {
@@ -111,7 +111,7 @@ fun FocusHeatmapCard(
                             imageVector = Icons.Outlined.GridView,
                             contentDescription = "Consistency Heatmap",
                             tint = palette.primary,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(15.dp)
                         )
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
