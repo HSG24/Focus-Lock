@@ -267,7 +267,7 @@ fun ScheduledLockScreen(
                         errorMessage = errorMessage,
                         hapticKeypad = hapticKeypad,
                         autoClearWrongAnswer = autoClearWrongAnswer,
-                        warningBannerText = "Emergency unlock · -${FocusXpRepository.EARLY_SCHEDULE_UNLOCK_PENALTY_XP} XP if unlocked early",
+                        warningBannerText = null,
                         scrollState = quizScrollState,
                         onBackToLock = {
                             if (hapticKeypad) haptics.tick()

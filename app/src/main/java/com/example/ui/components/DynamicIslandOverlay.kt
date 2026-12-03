@@ -1137,35 +1137,38 @@ private fun ExpandedLargeIslandOverlay(
         .coerceIn(anchorWidthDp * 0.5f, screenWidthDp - anchorWidthDp * 0.5f)
     val targetCenterXDp = screenWidthDp * 0.5f
 
-    val shellProgress = remember { Animatable(0f) }
+    val shellProgress = remember { Animatable(0.05f) }
     val contentProgress = remember { Animatable(0f) }
     val scrimProgress = remember { Animatable(0f) }
     val dragSnapBackAnim = remember { Animatable(0f) }
     var liveDragUpPx by remember { mutableFloatStateOf(0f) }
     var isDraggingUp by remember { mutableStateOf(false) }
     var isClosing by remember { mutableStateOf(false) }
+    var frozenStartOpen by remember { mutableFloatStateOf(1f) }
+    var closeAnimStarted by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.activeKind) {
         isClosing = false
+        closeAnimStarted = false
         isDraggingUp = false
         liveDragUpPx = 0f
         dragSnapBackAnim.snapTo(0f)
-        shellProgress.snapTo(0f)
+        shellProgress.snapTo(0.05f)
         contentProgress.snapTo(0f)
         scrimProgress.snapTo(0f)
 
         launch {
             scrimProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
             )
         }
         launch {
             shellProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
-                    dampingRatio = 0.80f,
-                    stiffness = 430f
+                    dampingRatio = 0.82f,
+                    stiffness = 460f
                 )
             )
         }
@@ -1173,8 +1176,8 @@ private fun ExpandedLargeIslandOverlay(
             contentProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = 190,
-                    delayMillis = 55,
+                    durationMillis = 180,
+                    delayMillis = 45,
                     easing = CubicBezierEasing(0.20f, 0.92f, 0.28f, 1f)
                 )
             )
@@ -1191,10 +1194,10 @@ private fun ExpandedLargeIslandOverlay(
     } else {
         ((-dragUpPx) / dragRangePx).coerceIn(0f, 1f)
     }
-    val openP = if (isClosing) {
-        p.coerceIn(0f, 1.045f)
-    } else {
-        (p - dragCollapseFrac).coerceIn(0f, 1.045f)
+    val openP = when {
+        isClosing && !closeAnimStarted -> frozenStartOpen
+        isClosing -> p.coerceIn(0f, 1.045f)
+        else -> (p - dragCollapseFrac).coerceIn(0f, 1.045f)
     }
     val posP = openP.coerceIn(0f, 1f)
     val overshoot = (openP - 1f).coerceAtLeast(0f)
@@ -1205,6 +1208,8 @@ private fun ExpandedLargeIslandOverlay(
     fun animateCloseAndRun(onFinished: () -> Unit) {
         if (isClosing || !canCollapse) return
         val startOpen = openP.coerceIn(0f, 1f)
+        frozenStartOpen = startOpen
+        closeAnimStarted = false
         isDraggingUp = false
         liveDragUpPx = 0f
         isClosing = true
@@ -1212,6 +1217,7 @@ private fun ExpandedLargeIslandOverlay(
             dragSnapBackAnim.snapTo(0f)
             if (startOpen > 0.03f) {
                 shellProgress.snapTo(startOpen)
+                closeAnimStarted = true
                 launch {
                     contentProgress.animateTo(
                         targetValue = 0f,
@@ -1236,6 +1242,7 @@ private fun ExpandedLargeIslandOverlay(
                 shellProgress.snapTo(0f)
                 contentProgress.snapTo(0f)
                 scrimProgress.snapTo(0f)
+                closeAnimStarted = true
             }
             onFinished()
         }

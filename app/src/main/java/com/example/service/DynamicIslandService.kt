@@ -289,6 +289,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             pendingSmallRemovalJob?.cancel()
             pendingSmallRemovalJob = null
             ensureSmallOverlayAttached(islandState, settings)
+            restoreSmallOverlayVisibility(islandState, settings)
             updateSmallWindowLayout(islandState, settings)
             scheduleExpandedRemovalAfterSmallFirstDraw()
         }
@@ -348,11 +349,43 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         }
     }
 
+    private fun hideSmallOverlayForExpanded(settings: FocusSettingsState) {
+        val container = smallOverlayContainer ?: return
+        if (container.visibility == android.view.View.INVISIBLE) return
+        container.visibility = android.view.View.INVISIBLE
+        val wm = attachedWindowManager ?: windowManager ?: return
+        val params = buildSmallWindowParams(
+            DynamicIslandManager.uiState.value,
+            settings,
+            useAccessibilityType = usingAccessibilityOverlay
+        ).apply {
+            flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+        runCatching { wm.updateViewLayout(container, params) }
+    }
+
+    private fun restoreSmallOverlayVisibility(
+        islandState: DynamicIslandUiState,
+        settings: FocusSettingsState
+    ) {
+        val container = smallOverlayContainer ?: return
+        if (container.visibility != android.view.View.VISIBLE) {
+            container.visibility = android.view.View.VISIBLE
+            val wm = attachedWindowManager ?: windowManager ?: return
+            val params = buildSmallWindowParams(
+                islandState,
+                settings,
+                useAccessibilityType = usingAccessibilityOverlay
+            )
+            runCatching { wm.updateViewLayout(container, params) }
+        }
+    }
+
     private fun scheduleSmallRemovalAfterExpandedFirstDraw() {
         if (smallOverlayContainer == null) return
         val expContainer = expandedOverlayContainer
         if (expContainer == null) {
-            removeSmallOverlayView()
+            hideSmallOverlayForExpanded(FocusSettingsRepository.getCurrent(this))
             return
         }
         pendingSmallRemovalJob?.cancel()
@@ -364,7 +397,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         expContainer.viewTreeObserver.removeOnPreDrawListener(this)
                     }
                     if (DynamicIslandManager.uiState.value.isEffectivelyExpanded) {
-                        removeSmallOverlayView()
+                        hideSmallOverlayForExpanded(FocusSettingsRepository.getCurrent(this@DynamicIslandService))
                     }
                     return true
                 }
@@ -373,9 +406,9 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         }
         // Fallback safety in case preDraw already fired before listener attachment
         pendingSmallRemovalJob = mainScope.launch {
-            delay(36L)
+            delay(20L)
             if (DynamicIslandManager.uiState.value.isEffectivelyExpanded) {
-                removeSmallOverlayView()
+                hideSmallOverlayForExpanded(FocusSettingsRepository.getCurrent(this@DynamicIslandService))
             }
         }
     }
