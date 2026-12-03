@@ -16,13 +16,16 @@ import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -37,13 +40,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AlarmOn
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.Layers
@@ -56,7 +60,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -79,6 +82,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -87,9 +91,11 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -819,19 +825,26 @@ private fun ScheduleEditorDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        val dialogShape = remember { RoundedCornerShape(30.dp) }
+        val dialogShape = remember { RoundedCornerShape(28.dp) }
+        val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.86f).dp
+        val bentoTileBg = palette.background.copy(alpha = 0.56f)
+        val bentoBorderColor = palette.borderHighlight.copy(alpha = 0.34f)
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
                 .widthIn(max = 460.dp)
+                .heightIn(max = maxDialogHeight)
+                .navigationBarsPadding()
+                .imePadding()
                 .clip(dialogShape)
                 .background(palette.surface, dialogShape)
-                .border(0.9.dp, palette.borderHighlight.copy(alpha = 0.6f), dialogShape)
-                .padding(horizontal = 20.dp, vertical = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.45f), dialogShape)
+                .padding(horizontal = 18.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Header
+            // Minimal Header: Title + High-Contrast Duration Bento Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -843,19 +856,32 @@ private fun ScheduleEditorDialog(
                     fontFamily = palette.displayFont,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp,
                     color = palette.textPrimary
                 )
-                Text(
-                    text = durationLabel,
-                    fontFamily = JetBrainsMono,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.primary,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(palette.primaryContainer)
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                )
+                        .background(palette.surfaceElevated)
+                        .border(0.75.dp, bentoBorderColor, RoundedCornerShape(50))
+                        .padding(horizontal = 11.dp, vertical = 5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(palette.primary)
+                    )
+                    Text(
+                        text = durationLabel,
+                        fontFamily = JetBrainsMono,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.textPrimary
+                    )
+                }
             }
 
             Column(
@@ -863,22 +889,59 @@ private fun ScheduleEditorDialog(
                     .fillMaxWidth()
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { if (it.length <= 28) name = it },
-                    label = { Text("Schedule Name") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // Modern Start / End 12-hour AM/PM selector cards
+                // Bento Card 1: Clean Borderless Title Field
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(bentoTileBg)
+                        .border(0.75.dp, bentoBorderColor, RoundedCornerShape(18.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Edit,
+                        contentDescription = null,
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (name.isEmpty()) {
+                            Text(
+                                text = "Schedule name",
+                                fontSize = 14.5.sp,
+                                color = palette.textSecondary.copy(alpha = 0.65f)
+                            )
+                        }
+                        BasicTextField(
+                            value = name,
+                            onValueChange = { if (it.length <= 28) name = it },
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                fontFamily = palette.bodyFont,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.textPrimary
+                            ),
+                            cursorBrush = SolidColor(palette.primary),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
+                // Bento Row 2: Symmetric Start / End Time Bento Tiles
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     TimeSlotTabCard(
                         label = "STARTS",
@@ -890,13 +953,8 @@ private fun ScheduleEditorDialog(
                         },
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .testTag("time_tab_start")
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                        contentDescription = null,
-                        tint = palette.textSecondary.copy(alpha = 0.65f),
-                        modifier = Modifier.size(16.dp)
                     )
                     TimeSlotTabCard(
                         label = "ENDS",
@@ -908,11 +966,12 @@ private fun ScheduleEditorDialog(
                         },
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .testTag("time_tab_stop")
                     )
                 }
 
-                // Modern 12-Hour Interactive Wheel + Fine Minute Stepper + AM/PM Toggle
+                // Bento Card 3: Open-Air 12-Hour Time Wheel (Zero Nested Boxes)
                 Modern12HourTimePicker(
                     hour24 = activeHour24,
                     minute = activeMinute,
@@ -929,93 +988,69 @@ private fun ScheduleEditorDialog(
                     }
                 )
 
-                // Repeat mode grouped inside its own recessed card with tonal rounded-rect chips
+                // Bento Card 4: Compact Single-Row Repeat Selector
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(palette.background.copy(alpha = 0.62f))
-                        .border(0.85.dp, palette.border.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(bentoTileBg)
+                        .border(0.75.dp, bentoBorderColor, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text(
-                        text = "REPEAT",
-                        fontFamily = JetBrainsMono,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 1.1.sp,
-                        color = palette.textSecondary
-                    )
-                    val firstRow = listOf(ScheduleRepeatMode.DAILY, ScheduleRepeatMode.WEEKDAYS, ScheduleRepeatMode.WEEKENDS)
-                    val secondRow = listOf(ScheduleRepeatMode.CUSTOM, ScheduleRepeatMode.ONCE)
-                    val chipShape = remember { RoundedCornerShape(10.dp) }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        firstRow.forEach { mode ->
-                            val selected = repeatMode == mode
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(34.dp)
-                                    .clip(chipShape)
-                                    .background(
-                                        if (selected) palette.primary.copy(alpha = 0.16f)
-                                        else palette.surfaceElevated.copy(alpha = 0.55f)
-                                    )
-                                    .border(
-                                        width = if (selected) 1.2.dp else 0.75.dp,
-                                        color = if (selected) palette.primary else palette.borderHighlight.copy(alpha = 0.35f),
-                                        shape = chipShape
-                                    )
-                                    .clickable { haptics.tick(); repeatMode = mode },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = mode.shortLabel,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) palette.primary else palette.textSecondary
-                                )
-                            }
-                        }
+                        Text(
+                            text = "REPEAT",
+                            fontFamily = JetBrainsMono,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.1.sp,
+                            color = palette.textSecondary
+                        )
+                        Text(
+                            text = repeatMode.shortLabel,
+                            fontFamily = JetBrainsMono,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = palette.primary
+                        )
                     }
+
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        secondRow.forEach { mode ->
+                        ScheduleRepeatMode.entries.forEach { mode ->
                             val selected = repeatMode == mode
                             Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .height(34.dp)
-                                    .clip(chipShape)
+                                    .height(32.dp)
+                                    .clip(RoundedCornerShape(50))
                                     .background(
-                                        if (selected) palette.primary.copy(alpha = 0.16f)
-                                        else palette.surfaceElevated.copy(alpha = 0.55f)
+                                        if (selected) palette.primary
+                                        else palette.surfaceElevated.copy(alpha = 0.72f)
                                     )
-                                    .border(
-                                        width = if (selected) 1.2.dp else 0.75.dp,
-                                        color = if (selected) palette.primary else palette.borderHighlight.copy(alpha = 0.35f),
-                                        shape = chipShape
-                                    )
-                                    .clickable { haptics.tick(); repeatMode = mode },
+                                    .clickable { haptics.tick(); repeatMode = mode }
+                                    .padding(horizontal = 12.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = mode.shortLabel,
                                     fontSize = 11.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) palette.primary else palette.textSecondary
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (selected) palette.onPrimary else palette.textSecondary,
+                                    maxLines = 1
                                 )
                             }
                         }
                     }
 
-                    // Custom days circular pills inside the same Repeat card
                     AnimatedVisibility(visible = repeatMode == ScheduleRepeatMode.CUSTOM) {
                         val days = listOf(
                             Calendar.MONDAY to "M",
@@ -1029,7 +1064,7 @@ private fun ScheduleEditorDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 4.dp),
+                                .padding(top = 2.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             days.forEach { (dow, letter) ->
@@ -1039,13 +1074,8 @@ private fun ScheduleEditorDialog(
                                         .size(32.dp)
                                         .clip(CircleShape)
                                         .background(
-                                            if (active) palette.primary.copy(alpha = 0.18f)
-                                            else palette.surfaceElevated.copy(alpha = 0.55f)
-                                        )
-                                        .border(
-                                            width = if (active) 1.2.dp else 0.75.dp,
-                                            color = if (active) palette.primary else palette.borderHighlight.copy(alpha = 0.35f),
-                                            shape = CircleShape
+                                            if (active) palette.primary
+                                            else palette.surfaceElevated.copy(alpha = 0.72f)
                                         )
                                         .clickable {
                                             haptics.tick()
@@ -1060,9 +1090,9 @@ private fun ScheduleEditorDialog(
                                     Text(
                                         text = letter,
                                         fontFamily = JetBrainsMono,
-                                        fontSize = 11.5.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (active) palette.primary else palette.textSecondary
+                                        color = if (active) palette.onPrimary else palette.textSecondary
                                     )
                                 }
                             }
@@ -1070,15 +1100,15 @@ private fun ScheduleEditorDialog(
                     }
                 }
 
-                // Per-Schedule Dynamic Island Warning Lead-Time Selector
+                // Bento Card 5: Compact Single-Row Island Warning Lead-Time Strip
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(palette.background.copy(alpha = 0.62f))
-                        .border(0.85.dp, palette.border.copy(alpha = 0.85f), RoundedCornerShape(18.dp))
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(bentoTileBg)
+                        .border(0.75.dp, bentoBorderColor, RoundedCornerShape(20.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1086,7 +1116,7 @@ private fun ScheduleEditorDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "ISLAND COUNTDOWN WARNING",
+                            text = "ISLAND WARNING",
                             fontFamily = JetBrainsMono,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -1097,49 +1127,44 @@ private fun ScheduleEditorDialog(
                             text = if (warningMinutesBefore <= 0) "Off" else "${warningMinutesBefore}m before",
                             fontFamily = JetBrainsMono,
                             fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontWeight = FontWeight.Medium,
                             color = if (warningMinutesBefore > 0) palette.primary else palette.textSecondary
                         )
                     }
-                    val warningRowOne = listOf(0 to "Off", 1 to "1m", 2 to "2m", 5 to "5m")
-                    val warningRowTwo = listOf(10 to "10m", 15 to "15m", 30 to "30m")
-                    val warnChipShape = remember { RoundedCornerShape(10.dp) }
-                    listOf(warningRowOne, warningRowTwo).forEach { rowChoices ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            rowChoices.forEach { (mins, label) ->
-                                val selected = warningMinutesBefore == mins
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(38.dp)
-                                        .clip(warnChipShape)
-                                        .background(
-                                            if (selected) palette.primary.copy(alpha = 0.16f)
-                                            else palette.surfaceElevated.copy(alpha = 0.55f)
-                                        )
-                                        .border(
-                                            width = if (selected) 1.2.dp else 0.75.dp,
-                                            color = if (selected) palette.primary else palette.borderHighlight.copy(alpha = 0.35f),
-                                            shape = warnChipShape
-                                        )
-                                        .clickable {
-                                            haptics.tick()
-                                            warningMinutesBefore = mins
-                                        }
-                                        .testTag("schedule_warning_option_$mins"),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = label,
-                                        fontFamily = JetBrainsMono,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        color = if (selected) palette.primary else palette.textSecondary
+                    val warningChoices = listOf(0 to "Off", 1 to "1m", 2 to "2m", 5 to "5m", 10 to "10m", 15 to "15m", 30 to "30m")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        warningChoices.forEach { (mins, label) ->
+                            val selected = warningMinutesBefore == mins
+                            Box(
+                                modifier = Modifier
+                                    .widthIn(min = 42.dp)
+                                    .height(32.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (selected) palette.primary
+                                        else palette.surfaceElevated.copy(alpha = 0.72f)
                                     )
-                                }
+                                    .clickable {
+                                        haptics.tick()
+                                        warningMinutesBefore = mins
+                                    }
+                                    .padding(horizontal = 11.dp)
+                                    .testTag("schedule_warning_option_$mins"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (selected) palette.onPrimary else palette.textSecondary,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
@@ -1147,11 +1172,11 @@ private fun ScheduleEditorDialog(
             }
 
             HorizontalDivider(
-                thickness = 0.85.dp,
-                color = palette.borderHighlight.copy(alpha = 0.38f)
+                thickness = 0.75.dp,
+                color = palette.borderHighlight.copy(alpha = 0.28f)
             )
 
-            // Distinct Bottom Action Footer: Outlined Ghost Cancel + Solid Primary Save Schedule
+            // Pinned Action Footer (never clipped on smaller viewports)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -1160,10 +1185,10 @@ private fun ScheduleEditorDialog(
                 Box(
                     modifier = Modifier
                         .weight(0.9f)
-                        .height(48.dp)
+                        .height(46.dp)
                         .clip(RoundedCornerShape(50))
                         .background(Color.Transparent)
-                        .border(1.dp, palette.borderHighlight.copy(alpha = 0.7f), RoundedCornerShape(50))
+                        .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.55f), RoundedCornerShape(50))
                         .clickable {
                             haptics.tap()
                             onDismiss()
@@ -1181,7 +1206,7 @@ private fun ScheduleEditorDialog(
                 Row(
                     modifier = Modifier
                         .weight(1.35f)
-                        .height(48.dp)
+                        .height(46.dp)
                         .clip(RoundedCornerShape(50))
                         .background(palette.primary)
                         .clickable {
@@ -1219,7 +1244,7 @@ private fun ScheduleEditorDialog(
                         imageVector = Icons.Outlined.Check,
                         contentDescription = null,
                         tint = palette.onPrimary,
-                        modifier = Modifier.size(17.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
@@ -1245,12 +1270,12 @@ private fun TimeSlotTabCard(
     val palette = LocalFocusTheme.current
     val shape = remember { RoundedCornerShape(20.dp) }
     val bg by animateColorAsState(
-        targetValue = if (selected) palette.primary.copy(alpha = 0.13f) else palette.surfaceElevated.copy(alpha = 0.72f),
+        targetValue = if (selected) palette.primary.copy(alpha = 0.14f) else palette.background.copy(alpha = 0.56f),
         animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
         label = "time_slot_bg_$label"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) palette.primary else palette.borderHighlight.copy(alpha = 0.45f),
+        targetValue = if (selected) palette.primary.copy(alpha = 0.72f) else palette.borderHighlight.copy(alpha = 0.34f),
         animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
         label = "time_slot_border_$label"
     )
@@ -1259,24 +1284,38 @@ private fun TimeSlotTabCard(
         modifier = modifier
             .clip(shape)
             .background(bg, shape)
-            .border(width = if (selected) 1.3.dp else 0.8.dp, color = borderColor, shape = shape)
+            .border(width = if (selected) 1.dp else 0.75.dp, color = borderColor, shape = shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(
-            text = label,
-            fontFamily = JetBrainsMono,
-            fontSize = 9.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.1.sp,
-            color = if (selected) palette.primary else palette.textSecondary
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                fontFamily = JetBrainsMono,
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.1.sp,
+                color = if (selected) palette.primary else palette.textSecondary
+            )
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(palette.primary)
+                )
+            }
+        }
         Text(
             text = timeText,
-            fontFamily = JetBrainsMono,
-            fontSize = 15.5.sp,
+            fontFamily = palette.numeralFont,
+            fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
             color = palette.textPrimary,
             maxLines = 1
@@ -1304,109 +1343,100 @@ private fun Modern12HourTimePicker(
 ) {
     val palette = LocalFocusTheme.current
     val haptics = rememberFocusHaptics()
-    val containerShape = remember { RoundedCornerShape(24.dp) }
+    val containerShape = remember { RoundedCornerShape(22.dp) }
 
     val isPm = hour24 >= 12
     val hour12 = toHour12(hour24)
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(containerShape)
-            .background(palette.background.copy(alpha = 0.72f), containerShape)
-            .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.45f), containerShape)
-            .padding(horizontal = 14.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(palette.background.copy(alpha = 0.56f), containerShape)
+            .border(0.75.dp, palette.borderHighlight.copy(alpha = 0.34f), containerShape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        TimeDrumColumn(
+            label = "HOUR",
+            values = remember { (1..12).toList() },
+            selectedValue = hour12,
+            syncKey = tabKey,
+            formatValue = { String.format(Locale.US, "%d", it) },
+            onValueSelected = { newH12 ->
+                haptics.tick()
+                onTimeChange(toHour24(newH12, isPm), minute)
+            },
+            minusTag = "${tagPrefix}_hour_minus",
+            plusTag = "${tagPrefix}_hour_plus",
+            valueTag = "${tagPrefix}_hour_value",
+            modifier = Modifier.weight(1f)
+        )
+
+        Text(
+            text = ":",
+            fontFamily = JetBrainsMono,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.textSecondary.copy(alpha = 0.55f),
+            modifier = Modifier.padding(top = 12.dp)
+        )
+
+        TimeDrumColumn(
+            label = "MIN",
+            values = remember { (0..59).toList() },
+            selectedValue = minute,
+            syncKey = tabKey,
+            formatValue = { String.format(Locale.US, "%02d", it) },
+            onValueSelected = { newMin ->
+                haptics.tick()
+                onTimeChange(hour24, newMin)
+            },
+            minusTag = "${tagPrefix}_minute_minus",
+            plusTag = "${tagPrefix}_minute_plus",
+            valueTag = "${tagPrefix}_minute_value",
+            modifier = Modifier.weight(1f)
+        )
+
+        Column(
+            modifier = Modifier
+                .padding(top = 12.dp)
+                .width(56.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.surfaceElevated.copy(alpha = 0.72f))
+                .padding(3.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            // Hour 1..12 smooth drum + tap steppers
-            TimeDrumColumn(
-                label = "HOUR",
-                values = remember { (1..12).toList() },
-                selectedValue = hour12,
-                syncKey = tabKey,
-                formatValue = { String.format(Locale.US, "%d", it) },
-                onValueSelected = { newH12 ->
-                    haptics.tick()
-                    onTimeChange(toHour24(newH12, isPm), minute)
-                },
-                minusTag = "${tagPrefix}_hour_minus",
-                plusTag = "${tagPrefix}_hour_plus",
-                valueTag = "${tagPrefix}_hour_value",
-                modifier = Modifier.weight(1f)
-            )
-
-            Text(
-                text = ":",
-                fontFamily = JetBrainsMono,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.textSecondary.copy(alpha = 0.7f),
-                modifier = Modifier.padding(top = 14.dp)
-            )
-
-            // Minute 00..59 smooth drum + tap steppers
-            TimeDrumColumn(
-                label = "MIN",
-                values = remember { (0..59).toList() },
-                selectedValue = minute,
-                syncKey = tabKey,
-                formatValue = { String.format(Locale.US, "%02d", it) },
-                onValueSelected = { newMin ->
-                    haptics.tick()
-                    onTimeChange(hour24, newMin)
-                },
-                minusTag = "${tagPrefix}_minute_minus",
-                plusTag = "${tagPrefix}_minute_plus",
-                valueTag = "${tagPrefix}_minute_value",
-                modifier = Modifier.weight(1f)
-            )
-
-            // Stacked AM / PM pill toggle
-            Column(
-                modifier = Modifier
-                    .padding(top = 14.dp)
-                    .width(62.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(palette.surfaceElevated)
-                    .border(0.8.dp, palette.borderHighlight.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
-                    .padding(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                listOf(false to "AM", true to "PM").forEach { (pmFlag, text) ->
-                    val active = isPm == pmFlag
-                    val pillBg by animateColorAsState(
-                        targetValue = if (active) palette.primary else Color.Transparent,
-                        animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-                        label = "ampm_bg_$text"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(42.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(pillBg)
-                            .clickable {
-                                if (!active) {
-                                    haptics.segment()
-                                    onTimeChange(toHour24(hour12, pmFlag), minute)
-                                }
+            listOf(false to "AM", true to "PM").forEach { (pmFlag, text) ->
+                val active = isPm == pmFlag
+                val pillBg by animateColorAsState(
+                    targetValue = if (active) palette.primary else Color.Transparent,
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                    label = "ampm_bg_$text"
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(38.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(pillBg)
+                        .clickable {
+                            if (!active) {
+                                haptics.segment()
+                                onTimeChange(toHour24(hour12, pmFlag), minute)
                             }
-                            .testTag("${tagPrefix}_${text.lowercase()}_button"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = text,
-                            fontFamily = JetBrainsMono,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (active) palette.onPrimary else palette.textSecondary
-                        )
-                    }
+                        }
+                        .testTag("${tagPrefix}_${text.lowercase()}_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = text,
+                        fontFamily = JetBrainsMono,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (active) palette.onPrimary else palette.textSecondary
+                    )
                 }
             }
         }
@@ -1433,7 +1463,7 @@ private fun TimeDrumColumn(
     val loops = 200
     val middleBase = (loops / 2) * count
     val currentIdx = values.indexOf(selectedValue).coerceAtLeast(0)
-    val itemHeight = 36.dp
+    val itemHeight = 34.dp
     val itemHeightPx = remember(density) { with(density) { itemHeight.roundToPx() } }
 
     val latestSelected by rememberUpdatedState(selectedValue)
@@ -1452,7 +1482,6 @@ private fun TimeDrumColumn(
         }
     }
 
-    // Keep wheel aligned whenever external state changes (tab switch, quick chips, +/- buttons)
     LaunchedEffect(syncKey, selectedValue) {
         val visibleMod = ((centeredIndex % count) + count) % count
         if (visibleMod != currentIdx && !listState.isScrollInProgress) {
@@ -1460,7 +1489,6 @@ private fun TimeDrumColumn(
         }
     }
 
-    // Emit value changes cleanly when the user flick-scrolls the drum
     LaunchedEffect(listState, syncKey) {
         snapshotFlow { centeredIndex }
             .distinctUntilChanged()
@@ -1477,22 +1505,21 @@ private fun TimeDrumColumn(
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
             text = label,
             fontFamily = JetBrainsMono,
-            fontSize = 9.5.sp,
+            fontSize = 9.sp,
             letterSpacing = 1.sp,
             color = palette.textSecondary
         )
 
-        // Subtle up (−) stepper tap target
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(26.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .height(24.dp)
+                .clip(RoundedCornerShape(8.dp))
                 .clickable {
                     val prevIdx = (currentIdx - 1 + count) % count
                     val prevVal = values[prevIdx]
@@ -1505,29 +1532,26 @@ private fun TimeDrumColumn(
             Icon(
                 imageVector = Icons.Outlined.KeyboardArrowUp,
                 contentDescription = "Previous $label",
-                tint = palette.textSecondary.copy(alpha = 0.85f),
-                modifier = Modifier.size(18.dp)
+                tint = palette.textSecondary.copy(alpha = 0.78f),
+                modifier = Modifier.size(17.dp)
             )
         }
 
-        // Scrollable 3-row snapping wheel drum
+        // Open-air snapping drum with subtle tonal selection band (zero heavy nested boxes)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(itemHeight * 3)
-                .clip(RoundedCornerShape(16.dp))
-                .background(palette.surfaceElevated.copy(alpha = 0.65f)),
+                .clip(RoundedCornerShape(14.dp)),
             contentAlignment = Alignment.Center
         ) {
-            // Center highlight selection band
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp)
+                    .padding(horizontal = 4.dp)
                     .height(itemHeight)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(10.dp))
                     .background(palette.primary.copy(alpha = 0.14f))
-                    .border(0.9.dp, palette.primary.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
             )
 
             LazyColumn(
@@ -1554,13 +1578,13 @@ private fun TimeDrumColumn(
                     ) {
                         Text(
                             text = formatValue(v),
-                            fontFamily = JetBrainsMono,
-                            fontSize = if (isCenter) 22.sp else 15.sp,
+                            fontFamily = palette.numeralFont,
+                            fontSize = if (isCenter) 21.sp else 14.sp,
                             fontWeight = if (isCenter) FontWeight.Bold else FontWeight.Medium,
-                            color = if (isCenter) palette.textPrimary else palette.textSecondary.copy(alpha = 0.45f),
+                            color = if (isCenter) palette.textPrimary else palette.textSecondary.copy(alpha = 0.42f),
                             modifier = Modifier
                                 .graphicsLayer {
-                                    alpha = if (isCenter) 1f else 0.55f
+                                    alpha = if (isCenter) 1f else 0.50f
                                 }
                                 .then(if (isCenter) Modifier.testTag(valueTag) else Modifier)
                         )
@@ -1569,12 +1593,11 @@ private fun TimeDrumColumn(
             }
         }
 
-        // Subtle down (+) stepper tap target
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(26.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .height(24.dp)
+                .clip(RoundedCornerShape(8.dp))
                 .clickable {
                     val nextIdx = (currentIdx + 1) % count
                     val nextVal = values[nextIdx]
@@ -1587,8 +1610,8 @@ private fun TimeDrumColumn(
             Icon(
                 imageVector = Icons.Outlined.KeyboardArrowDown,
                 contentDescription = "Next $label",
-                tint = palette.textSecondary.copy(alpha = 0.85f),
-                modifier = Modifier.size(18.dp)
+                tint = palette.textSecondary.copy(alpha = 0.78f),
+                modifier = Modifier.size(17.dp)
             )
         }
     }

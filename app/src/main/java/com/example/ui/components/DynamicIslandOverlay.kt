@@ -60,14 +60,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -80,6 +84,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import com.example.data.DynamicIslandTheme
 import com.example.data.FocusSettingsRepository
@@ -1135,12 +1140,16 @@ private fun ExpandedLargeIslandOverlay(
     val shellProgress = remember { Animatable(0f) }
     val contentProgress = remember { Animatable(0f) }
     val scrimProgress = remember { Animatable(0f) }
-    val dragOffsetAnim = remember { Animatable(0f) }
+    val dragSnapBackAnim = remember { Animatable(0f) }
+    var liveDragUpPx by remember { mutableFloatStateOf(0f) }
+    var isDraggingUp by remember { mutableStateOf(false) }
     var isClosing by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.activeKind) {
         isClosing = false
-        dragOffsetAnim.snapTo(0f)
+        isDraggingUp = false
+        liveDragUpPx = 0f
+        dragSnapBackAnim.snapTo(0f)
         shellProgress.snapTo(0f)
         contentProgress.snapTo(0f)
         scrimProgress.snapTo(0f)
@@ -1148,15 +1157,15 @@ private fun ExpandedLargeIslandOverlay(
         launch {
             scrimProgress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
             )
         }
         launch {
             shellProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
-                    dampingRatio = 0.78f,
-                    stiffness = 390f
+                    dampingRatio = 0.80f,
+                    stiffness = 430f
                 )
             )
         }
@@ -1164,8 +1173,8 @@ private fun ExpandedLargeIslandOverlay(
             contentProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = 210,
-                    delayMillis = 65,
+                    durationMillis = 190,
+                    delayMillis = 55,
                     easing = CubicBezierEasing(0.20f, 0.92f, 0.28f, 1f)
                 )
             )
@@ -1175,49 +1184,51 @@ private fun ExpandedLargeIslandOverlay(
     val p = shellProgress.value
     val c = contentProgress.value.coerceIn(0f, 1f)
     val s = scrimProgress.value.coerceIn(0f, 1f)
-    val dragUpPx = dragOffsetAnim.value
+    val dragRangePx = with(density) { 108.dp.toPx() }.coerceAtLeast(1f)
+    val dragUpPx = if (isDraggingUp) liveDragUpPx else dragSnapBackAnim.value
     val dragCollapseFrac = if (isClosing) {
         0f
     } else {
-        ((-dragUpPx) / with(density) { 130.dp.toPx() }).coerceIn(0f, 0.45f)
+        ((-dragUpPx) / dragRangePx).coerceIn(0f, 0.72f)
     }
-    val morphP = if (isClosing) {
+    val openP = if (isClosing) {
         p.coerceIn(0f, 1.045f)
     } else {
-        (p - dragCollapseFrac * 0.40f).coerceIn(0f, 1.045f)
+        (p - dragCollapseFrac * 0.62f).coerceIn(0.02f, 1.045f)
     }
-    val posP = morphP.coerceIn(0f, 1f)
+    val posP = openP.coerceIn(0f, 1f)
+    val overshoot = (openP - 1f).coerceAtLeast(0f)
+    // Width leads on open and preserves horizontal pill silhouette during close (prevents boxy mid-frames)
+    val widthT = (1f - (1f - posP).pow(2.1f)) + overshoot
+    val heightT = posP.pow(1.32f) + overshoot
 
     fun animateCloseAndRun(onFinished: () -> Unit) {
         if (isClosing || !canCollapse) return
-        val startP = morphP.coerceIn(0.05f, 1f)
+        val startOpen = openP.coerceIn(0.04f, 1f)
+        isDraggingUp = false
+        liveDragUpPx = 0f
         isClosing = true
         scope.launch {
-            // Lock onto live dragged progress and fade inner content cleanly before shell collapses
-            shellProgress.snapTo(startP)
-            launch {
-                dragOffsetAnim.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = 215, easing = CubicBezierEasing(0.32f, 0.0f, 0.14f, 1f))
-                )
-            }
+            dragSnapBackAnim.snapTo(0f)
+            shellProgress.snapTo(startOpen)
             launch {
                 contentProgress.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 90, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f))
+                    animationSpec = tween(durationMillis = 68, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f))
                 )
             }
             launch {
                 scrimProgress.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 175, easing = FastOutSlowInEasing)
                 )
             }
             shellProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(
-                    durationMillis = 245,
-                    easing = CubicBezierEasing(0.32f, 0.0f, 0.14f, 1f)
+                animationSpec = spring(
+                    dampingRatio = 0.92f,
+                    stiffness = 620f,
+                    visibilityThreshold = 0.005f
                 )
             )
             onFinished()
@@ -1227,14 +1238,14 @@ private fun ExpandedLargeIslandOverlay(
     val anchorWidthPx = with(density) { anchorWidthDp.dp.toPx() }
     val anchorHeightPx = with(density) { anchorHeightDp.dp.toPx() }
     val curCenterXDp = anchorCenterXDp + (targetCenterXDp - anchorCenterXDp) * posP
-    val curWidthDp = (anchorWidthDp + (targetCardWidthDp - anchorWidthDp) * morphP)
+    val curWidthDp = (anchorWidthDp + (targetCardWidthDp - anchorWidthDp) * widthT)
         .coerceAtLeast(anchorWidthDp)
     val curLeftDp = (curCenterXDp - curWidthDp * 0.5f)
         .coerceIn(4f, (screenWidthDp - curWidthDp - 4f).coerceAtLeast(4f))
     val currentTopDp = (anchorTopDp + (expandedTopDp - anchorTopDp) * posP +
-        (dragUpPx / density.density) * 0.24f).coerceAtLeast(0f)
+        (dragUpPx / density.density) * 0.14f).coerceAtLeast(0f)
 
-    // Continuous capsule corner radius morph from cutout pill -> expanded card
+    // Smooth capsule corner radius morph from cutout pill -> expanded card
     val anchorCornerDp = anchorHeightDp * 0.5f
     val targetCornerDp = if (isQuizJudge) 28f else 36f
     val dynamicCornerDp = (anchorCornerDp + (targetCornerDp - anchorCornerDp) * posP).dp
@@ -1262,34 +1273,64 @@ private fun ExpandedLargeIslandOverlay(
     Box(modifier = rootModifier) {
         val swipeUpModifier = if (canCollapse) {
             Modifier.pointerInput(canCollapse) {
-                val collapseTriggerPx = with(density) { 38.dp.toPx() }
+                val collapseDistPx = with(density) { 28.dp.toPx() }
+                val velocityTracker = VelocityTracker()
+                var rawDragY = 0f
                 detectVerticalDragGestures(
+                    onDragStart = {
+                        if (!isClosing) {
+                            velocityTracker.resetTracking()
+                            rawDragY = dragSnapBackAnim.value
+                            isDraggingUp = true
+                            liveDragUpPx = rawDragY
+                        }
+                    },
                     onDragEnd = {
-                        if (-dragOffsetAnim.value >= collapseTriggerPx) {
+                        if (isClosing) return@detectVerticalDragGestures
+                        val vy = velocityTracker.calculateVelocity().y
+                        val draggedEnough = -rawDragY >= collapseDistPx
+                        val flickedUp = vy <= -360f && -rawDragY >= 8f
+                        if (draggedEnough || flickedUp) {
                             haptics.tick()
                             animateCloseAndRun(onCollapse)
                         } else {
-                            // Playful elastic snap-back if user didn't swipe far enough
+                            val snapStart = rawDragY
+                            isDraggingUp = false
+                            liveDragUpPx = 0f
                             scope.launch {
-                                dragOffsetAnim.animateTo(
+                                dragSnapBackAnim.snapTo(snapStart)
+                                dragSnapBackAnim.animateTo(
                                     targetValue = 0f,
                                     animationSpec = spring(
-                                        dampingRatio = 0.62f,
-                                        stiffness = 460f
+                                        dampingRatio = 0.68f,
+                                        stiffness = 500f
                                     )
                                 )
                             }
                         }
                     },
                     onDragCancel = {
-                        scope.launch {
-                            dragOffsetAnim.animateTo(0f, spring(dampingRatio = 0.68f, stiffness = 460f))
+                        if (isClosing) return@detectVerticalDragGestures
+                        val vy = velocityTracker.calculateVelocity().y
+                        if (-rawDragY >= collapseDistPx || (vy <= -360f && -rawDragY >= 8f)) {
+                            haptics.tick()
+                            animateCloseAndRun(onCollapse)
+                        } else {
+                            val snapStart = rawDragY
+                            isDraggingUp = false
+                            liveDragUpPx = 0f
+                            scope.launch {
+                                dragSnapBackAnim.snapTo(snapStart)
+                                dragSnapBackAnim.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 500f))
+                            }
                         }
                     },
-                    onVerticalDrag = { _, dragAmount ->
-                        if (dragAmount < 0f || dragOffsetAnim.value < 0f) {
-                            val next = (dragOffsetAnim.value + dragAmount).coerceIn(-210f, 0f)
-                            scope.launch { dragOffsetAnim.snapTo(next) }
+                    onVerticalDrag = { change, dragAmount ->
+                        if (isClosing) return@detectVerticalDragGestures
+                        if (dragAmount < 0f || rawDragY < 0f) {
+                            rawDragY = (rawDragY + dragAmount).coerceIn(-dragRangePx * 1.4f, 0f)
+                            liveDragUpPx = rawDragY
+                            velocityTracker.addPosition(change.uptimeMillis, Offset(0f, rawDragY))
                         }
                     }
                 )
@@ -1300,15 +1341,18 @@ private fun ExpandedLargeIslandOverlay(
 
         val curWPx = with(density) { curWidthDp.dp.roundToPx() }.coerceAtLeast(1)
         val cutoutClearanceTopDp = (anchorHeightDp + 6f).coerceIn(28f, 44f).dp
+        val visualFade = (posP / 0.45f).coerceIn(0f, 1f)
+        val capsuleFill = lerp(
+            Color.Black,
+            if (isQuizJudge) Color(0xFA030305) else spec.largeCardFill,
+            visualFade
+        )
 
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(top = currentTopDp.dp)
                 .offset { IntOffset(with(density) { curLeftDp.dp.roundToPx() }, 0) }
-                .graphicsLayer {
-                    alpha = (morphP / 0.08f).coerceIn(0f, 1f)
-                }
                 .shadow(
                     elevation = ((if (isQuizJudge) 16f else 22f) * posP).dp,
                     shape = cardShape,
@@ -1316,47 +1360,60 @@ private fun ExpandedLargeIslandOverlay(
                     spotColor = Color.Black.copy(alpha = 0.85f)
                 )
                 .clip(cardShape)
-                .background(if (isQuizJudge) Color(0xFA030305) else spec.largeCardFill)
+                .background(capsuleFill)
                 .drawBehind {
-                    if (isQuizJudge) {
-                        // Ultra-clean obsidian stage for cat-only Quiz Judge
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = 0.05f),
-                                0.30f to Color.Transparent
-                            )
-                        )
-                    } else if (spec.theme == DynamicIslandTheme.DOT) {
-                        val step = 11.dp.toPx()
-                        var x = step * 0.75f
-                        while (x < size.width - step * 0.45f) {
-                            var y = step * 0.75f
-                            while (y < size.height - step * 0.45f) {
-                                drawCircle(
-                                    color = Color.White.copy(alpha = 0.036f),
-                                    radius = 0.75.dp.toPx(),
-                                    center = Offset(x, y)
+                    if (visualFade > 0.02f) {
+                        if (isQuizJudge) {
+                            // Ultra-clean obsidian stage for cat-only Quiz Judge
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0f to Color.White.copy(alpha = 0.05f * visualFade),
+                                    0.30f to Color.Transparent
                                 )
-                                y += step
+                            )
+                        } else if (spec.theme == DynamicIslandTheme.DOT) {
+                            val step = 11.dp.toPx()
+                            var x = step * 0.75f
+                            while (x < size.width - step * 0.45f) {
+                                var y = step * 0.75f
+                                while (y < size.height - step * 0.45f) {
+                                    drawCircle(
+                                        color = Color.White.copy(alpha = 0.036f * visualFade),
+                                        radius = 0.75.dp.toPx(),
+                                        center = Offset(x, y)
+                                    )
+                                    y += step
+                                }
+                                x += step
                             }
-                            x += step
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0f to Color.White.copy(alpha = 0.06f * visualFade),
+                                    0.22f to Color.Transparent
+                                )
+                            )
+                        } else {
+                            drawRect(
+                                brush = Brush.verticalGradient(
+                                    0f to palette.primary.copy(alpha = 0.14f * visualFade),
+                                    0.34f to Color.Transparent
+                                )
+                            )
                         }
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = 0.06f),
-                                0.22f to Color.Transparent
-                            )
-                        )
-                    } else {
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                0f to palette.primary.copy(alpha = 0.14f),
-                                0.34f to Color.Transparent
-                            )
+                    }
+                }
+                .drawWithContent {
+                    drawContent()
+                    if (visualFade > 0.02f) {
+                        val cPx = dynamicCornerDp.toPx()
+                        drawRoundRect(
+                            brush = spec.largeCardBorder,
+                            cornerRadius = CornerRadius(cPx, cPx),
+                            style = Stroke(width = 1.dp.toPx()),
+                            alpha = visualFade
                         )
                     }
                 }
-                .border(width = 1.dp, brush = spec.largeCardBorder, shape = cardShape)
                 .then(swipeUpModifier)
                 .clickable(
                     interactionSource = cardInteraction,
@@ -1377,7 +1434,7 @@ private fun ExpandedLargeIslandOverlay(
                         )
                     )
                     val fullH = placeable.height.toFloat().coerceAtLeast(anchorHeightPx)
-                    val curH = (anchorHeightPx + (fullH - anchorHeightPx) * morphP)
+                    val curH = (anchorHeightPx + (fullH - anchorHeightPx) * heightT)
                         .roundToInt()
                         .coerceAtLeast(anchorHeightPx.roundToInt().coerceAtLeast(1))
                     layout(curWPx, curH) {
@@ -1401,7 +1458,7 @@ private fun ExpandedLargeIslandOverlay(
                             bottom = if (isQuizJudge) 10.dp else 16.dp
                         )
                         .graphicsLayer {
-                            val contentReveal = (c * (1f - dragCollapseFrac * 0.55f)).coerceIn(0f, 1f)
+                            val contentReveal = (c * (1f - dragCollapseFrac * 1.15f)).coerceIn(0f, 1f)
                             alpha = contentReveal
                             val subtleScale = 0.96f + 0.04f * contentReveal
                             scaleX = subtleScale
