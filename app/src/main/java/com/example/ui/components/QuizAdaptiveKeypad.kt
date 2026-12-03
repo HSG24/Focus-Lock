@@ -279,7 +279,7 @@ private fun AlphaQuizPad(
     val row1 = remember { listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P") }
     val row2 = remember { listOf("A", "S", "D", "F", "G", "H", "J", "K", "L") }
     val row3 = remember { listOf("Z", "X", "C", "V", "B", "N", "M") }
-    val alphaKeyHeight = 52.dp
+    val alphaKeyHeight = 58.dp
     val alphaCornerRadius = 13.dp
     val alphaFontSizeSp = 17.5f
 
