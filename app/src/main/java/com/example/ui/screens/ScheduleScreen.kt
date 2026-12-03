@@ -199,8 +199,9 @@ fun ScheduleScreen(
                                 text = "Schedule",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontFamily = palette.displayFont,
-                                fontSize = 24.sp,
+                                fontSize = 26.sp,
                                 fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.3).sp,
                                 color = palette.textPrimary
                             )
                             Text(
@@ -223,14 +224,16 @@ fun ScheduleScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
                             modifier = Modifier
+                                .heightIn(min = 38.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(palette.primary)
+                                .background(palette.primary, RoundedCornerShape(50))
+                                .border(0.85.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(50))
                                 .clickable {
                                     haptics.tap()
                                     editingSchedule = null
                                     showCreateDialog = true
                                 }
-                                .padding(horizontal = 14.dp, vertical = 9.dp)
+                                .padding(horizontal = 15.dp, vertical = 9.dp)
                                 .testTag("add_schedule_button")
                         ) {
                             Icon(

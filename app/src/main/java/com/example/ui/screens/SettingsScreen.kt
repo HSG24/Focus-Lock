@@ -480,7 +480,7 @@ fun SettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 2.dp, vertical = 14.dp),
+                                .padding(horizontal = 2.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -488,18 +488,22 @@ fun SettingsScreen(
                                 text = "Settings",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontFamily = palette.displayFont,
-                                fontSize = 23.sp,
+                                fontSize = 26.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.3).sp,
                                 color = palette.textPrimary
                             )
                             Text(
                                 text = "v$installedVersion",
                                 fontFamily = JetBrainsMono,
                                 fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
                                 color = palette.textSecondary,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(palette.surfaceElevated.copy(alpha = 0.85f))
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .background(palette.surfaceElevated.copy(alpha = 0.85f), RoundedCornerShape(50))
+                                    .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                    .padding(horizontal = 11.dp, vertical = 5.dp)
                             )
                         }
                             // 1. APPEARANCE

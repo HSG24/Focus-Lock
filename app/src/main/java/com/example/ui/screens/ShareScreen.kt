@@ -1196,7 +1196,8 @@ private fun ShareModePillCard(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(iconBg),
+                    .background(iconBg)
+                    .border(0.85.dp, iconTint.copy(alpha = 0.28f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -1614,8 +1615,9 @@ private fun ShareScrollableTopBar(
         Text(
             text = title,
             fontFamily = palette.displayFont,
-            fontSize = 22.sp,
+            fontSize = 26.sp,
             fontWeight = FontWeight.Bold,
+            letterSpacing = (-0.3).sp,
             color = palette.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

@@ -146,13 +146,13 @@ fun SettingsActionButton(
         SettingsButtonStyle.SECONDARY -> palette.primary
     }
     val borderColor = when (style) {
-        SettingsButtonStyle.PRIMARY -> Color.Transparent
+        SettingsButtonStyle.PRIMARY -> Color.White.copy(alpha = 0.24f)
         SettingsButtonStyle.SECONDARY -> palette.borderHighlight.copy(alpha = 0.65f)
     }
 
     val appliedModifier = modifier
         .fillMaxWidth()
-        .height(48.dp)
+        .height(50.dp)
         .graphicsLayer {
             scaleX = scale
             scaleY = scale
@@ -160,13 +160,7 @@ fun SettingsActionButton(
         }
         .clip(shape)
         .background(containerColor, shape)
-        .then(
-            if (borderColor != Color.Transparent) {
-                Modifier.border(0.85.dp, borderColor, shape)
-            } else {
-                Modifier
-            }
-        )
+        .border(0.85.dp, borderColor, shape)
         .clickable(
             enabled = enabled && !isLoading,
             interactionSource = interaction,
