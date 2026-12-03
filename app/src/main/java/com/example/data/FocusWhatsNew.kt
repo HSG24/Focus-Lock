@@ -36,34 +36,39 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 25
+    const val CURRENT_RELEASE_ID = 26
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 25,
+            releaseId = 26,
             versionLabel = "Latest Update",
-            headline = "Dynamic Island & smoother navigation",
-            summary = "A floating smart pill near your camera cutout for focus controls, schedule warnings, celebrations, and silenced notifications.",
+            headline = "Meet Focus Cat & Dynamic Island 2.0",
+            summary = "A living ginger tabby companion on your lock screen and unlock quiz, sharper Dot and Material You islands, smooth swipe gestures, and a pure-white alignment studio.",
             items = listOf(
                 WhatsNewItem(
-                    title = "Custom Dynamic Island Near Your Camera",
-                    description = "Turn on Focus Lock's floating pill near your front camera and line it up with any camera punch hole using position and size sliders in Settings. Pick Dot or Material You styling independently from your app theme.",
+                    title = "Live Focus Cat Companion",
+                    description = "A realistic ginger tabby now keeps you company inside Dynamic Island during focus sessions. Tap or swipe to pet it for soft purring vibrations, tap Feed to set out a bowl of kibble and watch it run over and eat every bite, watch it swat sneaking blocked notifications, and see a compact cat-only judge react live to every right or wrong answer in the Unlock Quiz.",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "One-Tap Return & Upcoming Schedule Warnings",
-                    description = "While using an essential app during a session, a compact island keeps your timer handy and brings you straight back to the lock screen on tap—no floating button needed. Set a heads-up timer before any schedule to watch the countdown and tap to expand or Start Now.",
+                    title = "Sharper Dot & Material You Islands + Swipe Gestures",
+                    description = "Every island has been redesigned with crisper typography, cleaner colors, and real dot-matrix icons and pixel timers in the Dot style. Expand smoothly on tap or swipe-down and collapse with swipe-up—with zero cutout artifacts and all tiny arrows removed.",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Milestone Celebrations & Waiting Notification Summary",
-                    description = "Streak milestones, daily goal completions, and rank ups appear in the island right after your session unlocks, and you can choose how long they stay visible. Silenced notifications wait cleanly inside the island until you open the summary and tap OK.",
+                    title = "Quick Return & One-Time 10-Min Delay",
+                    description = "While using an allowed essential app, tap Quick Return to jump straight back to Focus Lock under your cat's watchful gaze. Upcoming Session Heads-Up cards also include a one-time Delay 10 min button.",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Crisper Tab Swipe Feel",
-                    description = "Swiping between Focus, Schedule, and Stats now plays a single clean haptic tap each time you switch tabs.",
+                    title = "White Calibration Screen, Simpler Names & Welcome Setup",
+                    description = "Tap Customize in Dynamic Island Settings to open a bright white alignment screen with an always-visible black cutout guide and sleek curvy black cards for instructions and sliders. Islands now use simple everyday names (Focus Cat, Quick Return, Session Heads-Up, Focus Wins, Missed Alerts), and first-time setup includes a dedicated Dynamic Island step.",
                     category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Smoother Settings Scrolling & Missed Alerts OK Fix",
+                    description = "Fixed sluggish scrolling in Settings, removed the distracting circles around the Welcome icon, and made the OK button inside Missed Alerts fully clear your summary so it never pops up again inside the app.",
+                    category = WhatsNewCategory.FIX
                 )
             )
         )

@@ -872,11 +872,11 @@ fun ThemedProgressSegments(
             val isCurrent = i == activeIndex && !isDone
             when (palette.theme) {
                 AppVisualTheme.NOTHING_DOT -> {
-                    Canvas(modifier = Modifier.size(if (isCurrent) 10.dp else 8.dp)) {
+                    Canvas(modifier = Modifier.size(if (isCurrent) 12.dp else 9.dp)) {
                         val c = Offset(size.width / 2f, size.height / 2f)
                         if (isDone || isCurrent) {
                             drawCircle(
-                                color = palette.primary.copy(alpha = if (isCurrent) 0.34f else 0.22f),
+                                color = palette.primary.copy(alpha = if (isCurrent) 0.38f else 0.24f),
                                 radius = size.minDimension * 0.5f,
                                 center = c
                             )
@@ -885,12 +885,12 @@ fun ThemedProgressSegments(
                             color = when {
                                 isDone -> palette.primary
                                 isCurrent -> Color(0xFFFF5A62)
-                                else -> palette.borderHighlight.copy(alpha = 0.65f)
+                                else -> Color.White.copy(alpha = 0.26f)
                             },
                             radius = when {
-                                isDone -> 2.8.dp.toPx()
-                                isCurrent -> 3.1.dp.toPx()
-                                else -> 1.7.dp.toPx()
+                                isDone -> 3.0.dp.toPx()
+                                isCurrent -> 3.5.dp.toPx()
+                                else -> 2.1.dp.toPx()
                             },
                             center = c
                         )

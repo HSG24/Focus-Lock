@@ -109,7 +109,8 @@ data class FocusSettingsState(
     val dynamicIslandScheduleWarningMinutes: Int = FocusSettingsRepository.DEFAULT_DI_SCHEDULE_WARNING_MIN,
     val dynamicIslandCelebrationEnabled: Boolean = true,
     val dynamicIslandCelebrationDurationSec: Int = 5,
-    val dynamicIslandNotificationSummaryEnabled: Boolean = true
+    val dynamicIslandNotificationSummaryEnabled: Boolean = true,
+    val dynamicIslandCatEnabled: Boolean = true
 )
 
 object FocusSettingsRepository {
@@ -145,6 +146,7 @@ object FocusSettingsRepository {
     private const val KEY_DI_CELEBRATION_ENABLED = "dynamic_island_celebration_enabled"
     private const val KEY_DI_CELEBRATION_DURATION_SEC = "dynamic_island_celebration_duration_sec"
     private const val KEY_DI_NOTIF_SUMMARY_ENABLED = "dynamic_island_notif_summary_enabled"
+    private const val KEY_DI_CAT_ENABLED = "dynamic_island_cat_enabled"
 
     const val MIN_PILL_BUTTON_SIZE_DP = 28
     const val MAX_PILL_BUTTON_SIZE_DP = 52
@@ -294,7 +296,8 @@ object FocusSettingsRepository {
             dynamicIslandCelebrationEnabled = prefs.getBoolean(KEY_DI_CELEBRATION_ENABLED, true),
             dynamicIslandCelebrationDurationSec = prefs.getInt(KEY_DI_CELEBRATION_DURATION_SEC, 5)
                 .coerceIn(MIN_DI_CELEBRATION_SEC, MAX_DI_CELEBRATION_SEC),
-            dynamicIslandNotificationSummaryEnabled = prefs.getBoolean(KEY_DI_NOTIF_SUMMARY_ENABLED, true)
+            dynamicIslandNotificationSummaryEnabled = prefs.getBoolean(KEY_DI_NOTIF_SUMMARY_ENABLED, true),
+            dynamicIslandCatEnabled = prefs.getBoolean(KEY_DI_CAT_ENABLED, true)
         )
     }
 
@@ -453,6 +456,11 @@ object FocusSettingsRepository {
 
     fun setDynamicIslandNotificationSummaryEnabled(context: Context, enabled: Boolean) {
         update(context) { putBoolean(KEY_DI_NOTIF_SUMMARY_ENABLED, enabled) }
+    }
+
+    fun setDynamicIslandCatEnabled(context: Context, enabled: Boolean) {
+        update(context) { putBoolean(KEY_DI_CAT_ENABLED, enabled) }
+        runCatching { com.example.service.DynamicIslandManager.onCatEnabledChanged(context, enabled) }
     }
 
     fun addAllowedApp(context: Context, app: AllowedApp) {

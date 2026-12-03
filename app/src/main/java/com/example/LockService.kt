@@ -773,11 +773,20 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                     sessionStartMs = if (startTime > 0L) startTime else System.currentTimeMillis(),
                     isScheduled = isScheduledSession,
                     scheduledEndMs = activeScheduleEndTimeMs.takeIf { it > 0L },
-                    blockedCount = NotificationBlockerRepository.getCurrent(applicationContext).activeSessionBlocked.size
+                    blockedCount = NotificationBlockerRepository.getCurrent(applicationContext).displayedActiveBlockedCount
                 )
             }
         } else {
             runCatching { DynamicIslandManager.hideEssentialAppMode(applicationContext) }
+            if (!minimized && isRunning) {
+                runCatching {
+                    DynamicIslandManager.onFocusLockVisibilityChanged(
+                        context = applicationContext,
+                        active = true,
+                        bringToFront = true
+                    )
+                }
+            }
         }
 
         val layoutParams = if (minimized && useDynamicIsland) {
@@ -1078,6 +1087,15 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
 
         if (Settings.canDrawOverlays(this)) {
             runCatching { windowManager?.addView(container, layoutParams) }
+        }
+        runCatching {
+            DynamicIslandManager.onFocusLockVisibilityChanged(
+                context = applicationContext,
+                active = !isMinimizedVolatile,
+                inQuiz = false,
+                sessionJustStarted = true,
+                bringToFront = true
+            )
         }
     }
 
@@ -1400,6 +1418,13 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
     private fun presentSuccessOverlay(payload: ScheduledSuccessPayload) {
         scheduledSuccessUiState.value = payload
         setMinimized(false)
+        // Ensure no small Focus Cat or Quick Return island remains visible on the final Session Complete screen
+        DynamicIslandManager.hideEssentialAppMode(applicationContext)
+        DynamicIslandManager.onFocusLockVisibilityChanged(
+            context = applicationContext,
+            active = false,
+            inQuiz = false
+        )
 
         runCatching {
             val nm = getSystemService(NotificationManager::class.java)

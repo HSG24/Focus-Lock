@@ -85,6 +85,8 @@ import com.example.data.FocusSettingsRepository
 import com.example.data.LockAppLayout
 import com.example.data.NotificationBlockerRepository
 import com.example.data.QuizDifficulty
+import com.example.service.DynamicIslandManager
+import com.example.service.FocusCatEngine
 import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
@@ -146,10 +148,29 @@ fun ManualLockScreen(
     var pauseStartedAtMs by remember(sessionStartTimeMs) { mutableStateOf<Long?>(null) }
     var finalFocusedMs by remember(sessionStartTimeMs) { mutableStateOf<Long?>(null) }
 
+    LaunchedEffect(stage) {
+        if (stage == ManualLockStage.UNLOCKING) {
+            // Hide Focus Cat completely during the final Session Complete screen
+            DynamicIslandManager.onFocusLockVisibilityChanged(
+                context = context,
+                active = false,
+                inQuiz = false
+            )
+        } else {
+            DynamicIslandManager.onUnlockQuizVisibilityChanged(
+                context = context,
+                inQuiz = stage == ManualLockStage.QUIZ
+            )
+        }
+    }
+
     LaunchedEffect(sessionStartTimeMs, stage) {
         if (stage == ManualLockStage.LOCKED) {
             while (true) {
-                nowMs = System.currentTimeMillis()
+                val cur = System.currentTimeMillis()
+                nowMs = cur
+                val liveElapsed = (cur - sessionStartTimeMs - accumulatedPausedMs).coerceAtLeast(0L)
+                FocusCatEngine.onFocusProgressTick(liveElapsed, dailyGoalPercent)
                 delay(1000L)
             }
         }
@@ -172,7 +193,7 @@ fun ManualLockScreen(
     val liveDateText = remember(nowMs / 3_600_000L) {
         SimpleDateFormat("EEE, MMM d", Locale.US).format(Date(nowMs)).uppercase(Locale.US)
     }
-    val silencedCount = blockerState.activeSessionBlocked.size
+    val silencedCount = blockerState.displayedActiveBlockedCount
 
     val haloAccent by animateColorAsState(
         targetValue = if (stage == ManualLockStage.UNLOCKING) palette.success else palette.primary,
@@ -182,6 +203,11 @@ fun ManualLockScreen(
 
     val lockedScrollState = rememberScrollState()
     val quizScrollState = rememberScrollState()
+    LaunchedEffect(lockedScrollState.value) {
+        if (lockedScrollState.value > 0) {
+            FocusCatEngine.onSuddenScreenActivity()
+        }
+    }
     val scrollOffsetProvider = remember(lockedScrollState, quizScrollState) {
         {
             when (stage) {
@@ -644,12 +670,18 @@ internal fun ManualUnlockQuizStage(
     warningBannerText: String? = null,
     scrollState: ScrollState = rememberScrollState()
 ) {
+    val context = LocalContext.current
+    val settingsState by FocusSettingsRepository.observe(context).collectAsState()
+    val hasQuizJudgeCat = settingsState.dynamicIslandEnabled && settingsState.dynamicIslandCatEnabled
     val haptics = rememberFocusHaptics()
     val scope = rememberCoroutineScope()
     val shakeOffset = remember { Animatable(0f) }
+    var isCelebratingFinalAnswer by remember(questionIndex) { mutableStateOf(false) }
 
     fun triggerWrongFeedback() {
+        if (isCelebratingFinalAnswer) return
         if (hapticKeypad) haptics.reject()
+        FocusCatEngine.onQuizAnswerWrong()
         onWrongAnswer()
         scope.launch {
             shakeOffset.snapTo(0f)
@@ -661,13 +693,33 @@ internal fun ManualUnlockQuizStage(
     }
 
     fun submitAnswer() {
-        if (userInput.isBlank()) return
+        if (userInput.isBlank() || isCelebratingFinalAnswer) return
         if (FocusQuizEngine.checkAnswer(question, userInput)) {
             if (hapticKeypad) haptics.confirm()
-            onCorrectAnswer()
+            FocusCatEngine.onQuizAnswerCorrect(context)
+            if (questionIndex + 1 >= totalQuestions && hasQuizJudgeCat) {
+                // Let the cat's final joyful celebration animation play completely before Session Complete!
+                isCelebratingFinalAnswer = true
+                scope.launch {
+                    delay(1_450L)
+                    onCorrectAnswer()
+                }
+            } else {
+                onCorrectAnswer()
+            }
         } else {
             triggerWrongFeedback()
         }
+    }
+
+    // When the centered compact Quiz Cat island is active, the top-left & top-right corners
+    // beside the cat are 100% open & tappable! Pin `← Lock` and `1 / 10` cleanly at the very top
+    // flanking the cat, then place the progress track & question card neatly right underneath the cat.
+    val catClearanceDp = if (hasQuizJudgeCat) {
+        (settingsState.dynamicIslandTopOffsetDp + settingsState.dynamicIslandHeightDp + 66)
+            .coerceIn(96, 134).dp
+    } else {
+        8.dp
     }
 
     Column(
@@ -675,11 +727,83 @@ internal fun ManualUnlockQuizStage(
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 18.dp, vertical = 14.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp)
             .testTag("manual_unlock_quiz_stage"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
+        // Top Header pinned right at the top of the screen (flanking the centered Quiz Cat island!)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 420.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            val pillShape = RoundedCornerShape(50)
+            val pillBg = if (palette.isLiquidGlass) {
+                Color(0x99161B28)
+            } else {
+                Color(0xFF171820)
+            }
+            val pillBorder = Color.White.copy(alpha = 0.16f)
+
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 42.dp)
+                    .clip(pillShape)
+                    .background(pillBg, pillShape)
+                    .border(width = 0.9.dp, color = pillBorder, shape = pillShape)
+                    .clickable(onClick = onBackToLock)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .testTag("quiz_back_to_lock_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Return to lock screen",
+                    tint = palette.textPrimary,
+                    modifier = Modifier.size(15.dp)
+                )
+                Text(
+                    text = "Lock",
+                    fontFamily = palette.bodyFont,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textPrimary
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 42.dp)
+                    .clip(pillShape)
+                    .background(pillBg, pillShape)
+                    .border(width = 0.9.dp, color = palette.primary.copy(alpha = 0.42f), shape = pillShape)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(palette.primary)
+                )
+                Text(
+                    text = "${questionIndex + 1}/$totalQuestions",
+                    fontFamily = JetBrainsMono,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.6.sp,
+                    color = palette.textPrimary,
+                    modifier = Modifier.testTag("quiz_progress_counter")
+                )
+            }
+        }
+
+        // Scrollable Question Region sitting cleanly beneath the compact Quiz Cat
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -689,55 +813,7 @@ internal fun ManualUnlockQuizStage(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Top Bar: Return to Lock pill + Step Counter
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                val backShape = RoundedCornerShape(50)
-                Row(
-                    modifier = Modifier
-                        .heightIn(min = 40.dp)
-                        .clip(backShape)
-                        .focusGlassPanel(shape = backShape, palette = palette)
-                        .clickable(onClick = onBackToLock)
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                        .testTag("quiz_back_to_lock_button"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "Return to lock screen",
-                        tint = palette.textPrimary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = "Lock",
-                        fontFamily = palette.bodyFont,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.textPrimary
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FocusLockEmblem(size = 24.dp, showAmbientGlow = false)
-                    Text(
-                        text = "${questionIndex + 1} / $totalQuestions",
-                        fontFamily = JetBrainsMono,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.sp,
-                        color = palette.primary,
-                        modifier = Modifier.testTag("quiz_progress_counter")
-                    )
-                }
-            }
+            Spacer(modifier = Modifier.height(catClearanceDp))
 
             // 10-Segment Theme-Crafted Progress Track
             ThemedProgressSegments(
@@ -747,6 +823,7 @@ internal fun ManualUnlockQuizStage(
                 palette = palette,
                 modifier = Modifier
                     .fillMaxWidth()
+                    .padding(horizontal = 4.dp)
                     .testTag("quiz_segment_track")
             )
 
@@ -755,9 +832,9 @@ internal fun ManualUnlockQuizStage(
                 Box(
                     modifier = Modifier
                         .clip(warnShape)
-                        .background(palette.warning.copy(alpha = 0.14f), warnShape)
-                        .border(0.75.dp, palette.warning.copy(alpha = 0.36f), warnShape)
-                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                        .background(palette.warning.copy(alpha = 0.16f), warnShape)
+                        .border(0.85.dp, palette.warning.copy(alpha = 0.42f), warnShape)
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
                         .testTag("quiz_warning_banner")
                 ) {
                     Text(
@@ -771,7 +848,7 @@ internal fun ManualUnlockQuizStage(
                 }
             }
 
-            // Question Monolith Card
+            // Elevated Question Monolith Card
             AnimatedContent(
                 targetState = question,
                 transitionSpec = {
@@ -784,9 +861,9 @@ internal fun ManualUnlockQuizStage(
                     palette = palette,
                     cornerRadius = 28.dp,
                     contentPaddingHorizontal = 20.dp,
-                    contentPaddingVertical = 22.dp,
-                    verticalSpacing = 14.dp,
-                    accentRim = if (errorMessage != null) palette.error else null,
+                    contentPaddingVertical = 20.dp,
+                    verticalSpacing = 12.dp,
+                    accentRim = if (errorMessage != null) palette.error else palette.borderHighlight,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("quiz_question_card")
@@ -796,15 +873,15 @@ internal fun ManualUnlockQuizStage(
                     Box(
                         modifier = Modifier
                             .clip(catShape)
-                            .background(palette.primary.copy(alpha = 0.14f), catShape)
-                            .border(0.75.dp, palette.primary.copy(alpha = 0.34f), catShape)
+                            .background(palette.primary.copy(alpha = 0.16f), catShape)
+                            .border(0.85.dp, palette.primary.copy(alpha = 0.42f), catShape)
                             .padding(horizontal = 12.dp, vertical = 5.dp)
                     ) {
                         Text(
                             text = q.category.uppercase(Locale.US),
                             fontFamily = JetBrainsMono,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             letterSpacing = 1.6.sp,
                             color = palette.primary
                         )
@@ -815,7 +892,7 @@ internal fun ManualUnlockQuizStage(
                         fontFamily = palette.bodyFont,
                         fontSize = 13.5.sp,
                         fontWeight = FontWeight.Medium,
-                        color = palette.textSecondary,
+                        color = palette.textSecondary.copy(alpha = 0.92f),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.testTag("quiz_question_hint")
                     )
@@ -823,9 +900,10 @@ internal fun ManualUnlockQuizStage(
                     Text(
                         text = q.prompt,
                         fontFamily = JetBrainsMono,
-                        fontSize = if (q.prompt.length > 22) 19.sp else 23.sp,
-                        lineHeight = 31.sp,
+                        fontSize = if (q.prompt.length > 22) 20.sp else 26.sp,
+                        lineHeight = 32.sp,
                         fontWeight = FontWeight.Bold,
+                        letterSpacing = if (q.prompt.length <= 14) 2.2.sp else 0.4.sp,
                         color = palette.textPrimary,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -836,27 +914,27 @@ internal fun ManualUnlockQuizStage(
 
                     ThemedDivider(palette = palette)
 
-                    // Live Answer Display Capsule (with spring shake on wrong answer)
+                    // Crisp High-Contrast Answer Input Box (with spring shake on wrong answer)
                     val answerShape = RoundedCornerShape(18.dp)
                     val answerBorder = when {
-                        errorMessage != null -> palette.error.copy(alpha = 0.85f)
-                        userInput.isNotEmpty() -> palette.primary.copy(alpha = 0.72f)
-                        else -> palette.borderHighlight.copy(alpha = 0.45f)
+                        errorMessage != null -> palette.error.copy(alpha = 0.92f)
+                        userInput.isNotEmpty() -> palette.primary.copy(alpha = 0.88f)
+                        else -> Color.White.copy(alpha = 0.22f)
                     }
                     val answerBg = if (palette.isLiquidGlass) {
-                        Color(0x6606080E)
+                        Color(0x880B0F1A)
                     } else {
-                        palette.background.copy(alpha = 0.55f)
+                        Color(0xFF13141C)
                     }
 
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
+                            .height(54.dp)
                             .offset { IntOffset(shakeOffset.value.roundToInt(), 0) }
                             .clip(answerShape)
                             .background(answerBg, answerShape)
-                            .border(width = 1.25.dp, color = answerBorder, shape = answerShape)
+                            .border(width = 1.35.dp, color = answerBorder, shape = answerShape)
                             .padding(horizontal = 16.dp)
                             .testTag("quiz_answer_display"),
                         contentAlignment = Alignment.Center
@@ -866,16 +944,17 @@ internal fun ManualUnlockQuizStage(
                                 text = "TAP ANSWER BELOW",
                                 fontFamily = JetBrainsMono,
                                 fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
                                 letterSpacing = 1.8.sp,
-                                color = palette.textSecondary.copy(alpha = 0.46f)
+                                color = palette.textSecondary.copy(alpha = 0.72f)
                             )
                         } else {
                             Text(
                                 text = userInput,
                                 fontFamily = JetBrainsMono,
-                                fontSize = 22.sp,
+                                fontSize = 23.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 3.sp,
+                                letterSpacing = 3.2.sp,
                                 color = if (errorMessage != null) palette.error else palette.textPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -891,8 +970,8 @@ internal fun ManualUnlockQuizStage(
                         },
                         fontFamily = palette.bodyFont,
                         fontSize = 12.sp,
-                        fontWeight = if (errorMessage != null) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (errorMessage != null) palette.error else palette.textSecondary.copy(alpha = 0.72f),
+                        fontWeight = if (errorMessage != null) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (errorMessage != null) palette.error else palette.textSecondary.copy(alpha = 0.80f),
                         textAlign = TextAlign.Center,
                         modifier = Modifier.testTag("quiz_feedback_text")
                     )
@@ -905,7 +984,7 @@ internal fun ManualUnlockQuizStage(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 420.dp)
-                .padding(top = 12.dp)
+                .padding(top = 10.dp)
         ) {
             QuizAdaptiveKeypad(
                 inputMode = question.inputMode,

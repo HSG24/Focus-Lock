@@ -20,8 +20,10 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.FrameLayout
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
@@ -38,12 +40,13 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.example.LockService
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
 import com.example.data.NotificationBlockerRepository
-import com.example.LockService
 import com.example.ui.components.DynamicIslandDimensions
-import com.example.ui.components.DynamicIslandOverlayRoot
+import com.example.ui.components.DynamicIslandExpandedOnlyRoot
+import com.example.ui.components.DynamicIslandSmallOnlyRoot
 import com.example.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -55,9 +58,26 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.roundToInt
+
+@Immutable
+data class SmallPillAnchorGeometry(
+    val leftDp: Float = 100f,
+    val topDp: Float = 10f,
+    val widthDp: Float = 157f,
+    val heightDp: Float = 34f,
+    val expandedTopDp: Float = 52f,
+    val screenWidthDp: Float = 390f
+)
+
+private enum class ExpandedWindowMode {
+    QUIZ_COMPACT_PASS_THROUGH,
+    TOP_PASS_THROUGH,
+    FULL_SCRIM
+}
 
 class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
 
@@ -95,12 +115,24 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     private var windowManager: WindowManager? = null
     private var attachedWindowManager: WindowManager? = null
     private var usingAccessibilityOverlay: Boolean = false
-    private var overlayContainer: IslandOverlayContainer? = null
-    private var composeView: ComposeView? = null
-    private var lastAppliedSignature: String? = null
-    private var lastAppliedExpanded: Boolean? = null
+
+    // Dedicated Dual-Window architecture:
+    // - smallOverlayContainer ALWAYS lives at (cutoutX, cutoutY) with WRAP_CONTENT — it NEVER jumps to x=0!
+    // - expandedOverlayContainer ALWAYS lives at its expanded position — never inherits a stale small-pill buffer!
+    private var smallOverlayContainer: SmallPillOverlayContainer? = null
+    private var smallComposeView: ComposeView? = null
+    private var lastSmallSignature: String? = null
+
+    private var expandedOverlayContainer: FrameLayout? = null
+    private var expandedComposeView: ComposeView? = null
+    private var lastExpandedSignature: String? = null
+    private var lastExpandedMode: ExpandedWindowMode? = null
+    private var pendingSmallRemovalJob: Job? = null
+
+    private var lastBringToFrontToken: Long = 0L
     private var lastStartId: Int = -1
-    private val expandedAnchorTopDpFlow = MutableStateFlow(52f)
+    private val anchorGeometryFlow = MutableStateFlow(SmallPillAnchorGeometry())
+    private val expandedModeFlow = MutableStateFlow(ExpandedWindowMode.FULL_SCRIM)
     private var lastMeasuredSmallBottomDp: Float? = null
 
     private var observerJob: Job? = null
@@ -109,7 +141,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     private var warningRefreshJob: Job? = null
     private var lastCelebrationKey: String? = null
     private var lastAlignmentGuideToken: Long = -1L
-    private var unlockReceiver: BroadcastReceiver? = null
+    private var screenStateReceiver: BroadcastReceiver? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -119,7 +151,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         isForegroundStarted = false
         DynamicIslandManager.ensureInitialized(this)
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        registerUnlockReceiver()
+        registerScreenStateReceiver()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -194,6 +226,13 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         }
     }
 
+    private fun desiredExpandedMode(islandState: DynamicIslandUiState): ExpandedWindowMode {
+        return when (islandState.activeKind) {
+            ActiveIslandKind.QUIZ_CAT -> ExpandedWindowMode.QUIZ_COMPACT_PASS_THROUGH
+            else -> ExpandedWindowMode.FULL_SCRIM
+        }
+    }
+
     private fun applyCurrentState(
         islandState: DynamicIslandUiState,
         settings: FocusSettingsState
@@ -204,26 +243,47 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         }
 
         if (!islandState.hasVisibleIsland) {
-            removeOverlayView()
+            removeAllOverlayViews()
             return
         }
 
-        // If Accessibility service connected or disconnected while attached, seamlessly upgrade or
-        // fall back the WindowManager layer so cutout clicks work above the Android status bar.
         val wantAccessibilityOverlay = FocusPowerBlockerAccessibilityService.activeInstance != null
-        if (overlayContainer != null && usingAccessibilityOverlay != wantAccessibilityOverlay) {
-            removeOverlayView()
+        val anyAttached = smallOverlayContainer != null || expandedOverlayContainer != null
+        val needsZOrderReattach = !wantAccessibilityOverlay &&
+            islandState.bringToFrontToken != lastBringToFrontToken &&
+            anyAttached
+
+        if (anyAttached && (usingAccessibilityOverlay != wantAccessibilityOverlay || needsZOrderReattach)) {
+            lastBringToFrontToken = islandState.bringToFrontToken
+            removeAllOverlayViews()
+        } else {
+            lastBringToFrontToken = islandState.bringToFrontToken
         }
 
-        if (!islandState.isExpanded) {
+        if (!islandState.isEffectivelyExpanded) {
             captureSmallPillBottomAnchor(settings)
         }
-        expandedAnchorTopDpFlow.value = computeExpandedAnchorTopDp(settings)
-        ensureOverlayAttached(islandState, settings)
-        updateWindowLayoutParams(islandState, settings)
+        anchorGeometryFlow.value = computeAnchorGeometry(settings)
 
-        // Auto-hide white-with-black-outline alignment guide shortly after user stops adjusting
-        if (islandState.alignmentGuideActive) {
+        if (islandState.isEffectivelyExpanded) {
+            val targetMode = desiredExpandedMode(islandState)
+            expandedModeFlow.value = targetMode
+            ensureExpandedOverlayAttached(islandState, settings, targetMode)
+            updateExpandedWindowLayout(islandState, settings, targetMode)
+            // Hand off smoothly: remove the small pill on the very next draw frame of the expanded window
+            // so there is ZERO flicker, ZERO top-left jump, and NO black pill left in the cutout!
+            scheduleSmallRemovalAfterExpandedFirstDraw()
+        } else {
+            pendingSmallRemovalJob?.cancel()
+            pendingSmallRemovalJob = null
+            ensureSmallOverlayAttached(islandState, settings)
+            updateSmallWindowLayout(islandState, settings)
+            removeExpandedOverlayView()
+        }
+
+        // Persistent white calibration screen keeps the black alignment guide on screen continuously;
+        // transient quick-adjustments auto-hide after ALIGNMENT_GUIDE_AUTO_HIDE_MS.
+        if (islandState.alignmentGuideActive && !islandState.calibrationPersistent) {
             if (lastAlignmentGuideToken != islandState.alignmentGuideToken || alignmentGuideAutoHideJob?.isActive != true) {
                 lastAlignmentGuideToken = islandState.alignmentGuideToken
                 alignmentGuideAutoHideJob?.cancel()
@@ -238,10 +298,10 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             alignmentGuideAutoHideJob = null
         }
 
-        // Celebration auto-dismiss timer (paused if user tapped to expand into Large Island)
+        // Celebration auto-dismiss timer (paused if expanded)
         val activeKind = islandState.activeKind
         val celebration = islandState.activeCelebration
-        if (activeKind == ActiveIslandKind.CELEBRATION && celebration != null && !islandState.isExpanded) {
+        if (activeKind == ActiveIslandKind.CELEBRATION && celebration != null && !islandState.isEffectivelyExpanded) {
             val key = "${celebration.id}:${settings.dynamicIslandCelebrationDurationSec}"
             if (lastCelebrationKey != key || celebrationAutoHideJob?.isActive != true) {
                 lastCelebrationKey = key
@@ -258,7 +318,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             celebrationAutoHideJob = null
         }
 
-        // Schedule warning auto-expiry & exact-second lock trigger when countdown reaches 0
+        // Schedule warning auto-expiry & exact-second lock trigger
         if (islandState.scheduleWarning != null) {
             if (warningRefreshJob?.isActive != true) {
                 warningRefreshJob = mainScope.launch {
@@ -276,20 +336,74 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         }
     }
 
-    private fun buildLayoutSignature(
+    private fun scheduleSmallRemovalAfterExpandedFirstDraw() {
+        if (smallOverlayContainer == null) return
+        val expContainer = expandedOverlayContainer
+        if (expContainer == null) {
+            removeSmallOverlayView()
+            return
+        }
+        pendingSmallRemovalJob?.cancel()
+        val vto = expContainer.viewTreeObserver
+        if (vto.isAlive) {
+            val listener = object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    if (expContainer.viewTreeObserver.isAlive) {
+                        expContainer.viewTreeObserver.removeOnPreDrawListener(this)
+                    }
+                    if (DynamicIslandManager.uiState.value.isEffectivelyExpanded) {
+                        removeSmallOverlayView()
+                    }
+                    return true
+                }
+            }
+            vto.addOnPreDrawListener(listener)
+        }
+        // Fallback safety in case preDraw already fired before listener attachment
+        pendingSmallRemovalJob = mainScope.launch {
+            delay(36L)
+            if (DynamicIslandManager.uiState.value.isEffectivelyExpanded) {
+                removeSmallOverlayView()
+            }
+        }
+    }
+
+    private fun resolveOverlayWindowManager(): Pair<WindowManager, Boolean>? {
+        val a11yService = FocusPowerBlockerAccessibilityService.activeInstance
+        if (a11yService != null) {
+            val a11yWm = runCatching {
+                a11yService.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            }.getOrNull()
+            if (a11yWm != null) return a11yWm to true
+        }
+        val fallbackWm = windowManager ?: return null
+        if (runCatching { Settings.canDrawOverlays(this) }.getOrDefault(false)) {
+            return fallbackWm to false
+        }
+        return null
+    }
+
+    private fun buildSmallSignature(
         islandState: DynamicIslandUiState,
         settings: FocusSettingsState
     ): String {
-        val isGuide = !islandState.isExpanded && islandState.activeKind == ActiveIslandKind.ALIGNMENT_GUIDE
-        return "${islandState.isExpanded}|$isGuide|$usingAccessibilityOverlay|${settings.dynamicIslandOffsetXFraction}|${settings.dynamicIslandTopOffsetDp}|${settings.dynamicIslandScale}|${settings.dynamicIslandHeightDp}"
+        val isGuide = islandState.activeKind == ActiveIslandKind.ALIGNMENT_GUIDE
+        return "SMALL|$isGuide|$usingAccessibilityOverlay|${settings.dynamicIslandOffsetXFraction}|${settings.dynamicIslandTopOffsetDp}|${settings.dynamicIslandScale}|${settings.dynamicIslandHeightDp}"
     }
 
-    private fun ensureOverlayAttached(
+    private fun buildExpandedSignature(
+        settings: FocusSettingsState,
+        mode: ExpandedWindowMode
+    ): String {
+        return "EXP|$mode|$usingAccessibilityOverlay|${settings.dynamicIslandTopOffsetDp}|${settings.dynamicIslandHeightDp}"
+    }
+
+    private fun ensureSmallOverlayAttached(
         islandState: DynamicIslandUiState,
         settings: FocusSettingsState
     ) {
-        if (overlayContainer != null) return
-        val fallbackWm = windowManager ?: return
+        if (smallOverlayContainer != null) return
+        val (wm, isA11y) = resolveOverlayWindowManager() ?: return
 
         val cView = ComposeView(this).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
@@ -300,28 +414,16 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 val uiState by DynamicIslandManager.uiState.collectAsState()
                 val currentSettings by FocusSettingsRepository.observe(this@DynamicIslandService).collectAsState()
                 val blockerState by NotificationBlockerRepository.observe(this@DynamicIslandService).collectAsState()
-                val expandedAnchorTopDp by expandedAnchorTopDpFlow.collectAsState()
+                val catState by FocusCatEngine.state.collectAsState()
 
                 MyApplicationTheme(appTheme = currentSettings.appTheme) {
-                    DynamicIslandOverlayRoot(
+                    DynamicIslandSmallOnlyRoot(
                         uiState = uiState,
                         settings = currentSettings,
                         blockerState = blockerState,
-                        expandedTopAnchorDp = expandedAnchorTopDp,
+                        catState = catState,
                         onIslandClick = {
                             DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
-                        },
-                        onOutsideClick = {
-                            DynamicIslandManager.handleOutsideScrimClick(this@DynamicIslandService)
-                        },
-                        onStartScheduleNow = {
-                            DynamicIslandManager.triggerStartScheduleEarlyFromWarning(this@DynamicIslandService)
-                        },
-                        onDismissNotificationSummary = {
-                            DynamicIslandManager.dismissNotificationSummary(this@DynamicIslandService)
-                        },
-                        onDismissCelebration = {
-                            DynamicIslandManager.dismissActiveCelebration(this@DynamicIslandService)
                         },
                         onReturnToLock = {
                             DynamicIslandManager.returnToFocusLockScreen(this@DynamicIslandService)
@@ -331,92 +433,166 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             }
         }
 
-        // CRITICAL: Attach ViewTree owners on the WindowManager root container as well as ComposeView
-        // because Jetpack Compose's WindowRecomposer resolves LifecycleOwner from the window root view.
-        val container = IslandOverlayContainer(this).apply {
+        val container = SmallPillOverlayContainer(this).apply {
             setViewTreeLifecycleOwner(this@DynamicIslandService)
             setViewTreeSavedStateRegistryOwner(this@DynamicIslandService)
             setViewTreeViewModelStoreOwner(this@DynamicIslandService)
             addView(
                 cView,
                 FrameLayout.LayoutParams(
-                    if (islandState.isExpanded) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT,
-                    if (islandState.isExpanded) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT
                 )
             )
         }
 
-        // Prefer TYPE_ACCESSIBILITY_OVERLAY via the live AccessibilityService WindowManager so the
-        // Dynamic Island sits ABOVE SystemUI's Status Bar and receives 100% of cutout taps.
-        val a11yService = FocusPowerBlockerAccessibilityService.activeInstance
-        var attached = false
-        if (a11yService != null) {
-            val a11yWm = runCatching {
-                a11yService.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-            }.getOrNull()
-            if (a11yWm != null) {
-                val a11yParams = buildWindowParams(islandState, settings, useAccessibilityType = true)
-                attached = runCatching {
-                    a11yWm.addView(container, a11yParams)
-                    attachedWindowManager = a11yWm
-                    usingAccessibilityOverlay = true
-                    true
-                }.getOrDefault(false)
-            }
-        }
-
-        if (!attached && runCatching { Settings.canDrawOverlays(this) }.getOrDefault(false)) {
-            val appOverlayParams = buildWindowParams(islandState, settings, useAccessibilityType = false)
-            attached = runCatching {
-                fallbackWm.addView(container, appOverlayParams)
-                attachedWindowManager = fallbackWm
-                usingAccessibilityOverlay = false
-                true
-            }.getOrDefault(false)
-        }
+        val params = buildSmallWindowParams(islandState, settings, useAccessibilityType = isA11y)
+        val attached = runCatching {
+            wm.addView(container, params)
+            attachedWindowManager = wm
+            usingAccessibilityOverlay = isA11y
+            true
+        }.getOrDefault(false)
 
         if (attached) {
-            overlayContainer = container
-            composeView = cView
-            lastAppliedSignature = buildLayoutSignature(islandState, settings)
-            lastAppliedExpanded = islandState.isExpanded
+            smallOverlayContainer = container
+            smallComposeView = cView
+            lastSmallSignature = buildSmallSignature(islandState, settings)
         }
     }
 
-    private fun updateWindowLayoutParams(
+    private fun updateSmallWindowLayout(
         islandState: DynamicIslandUiState,
         settings: FocusSettingsState
     ) {
-        val container = overlayContainer ?: return
-        val cView = composeView ?: return
+        val container = smallOverlayContainer ?: return
         val wm = attachedWindowManager ?: windowManager ?: return
+        val sig = buildSmallSignature(islandState, settings)
+        if (sig == lastSmallSignature) return
+        lastSmallSignature = sig
+        val params = buildSmallWindowParams(islandState, settings, useAccessibilityType = usingAccessibilityOverlay)
+        runCatching { wm.updateViewLayout(container, params) }
+    }
 
-        val sig = buildLayoutSignature(islandState, settings)
-        if (sig == lastAppliedSignature) return
-        lastAppliedSignature = sig
+    private fun ensureExpandedOverlayAttached(
+        islandState: DynamicIslandUiState,
+        settings: FocusSettingsState,
+        mode: ExpandedWindowMode
+    ) {
+        if (expandedOverlayContainer != null) return
+        val (wm, isA11y) = resolveOverlayWindowManager() ?: return
 
-        val params = buildWindowParams(islandState, settings, useAccessibilityType = usingAccessibilityOverlay)
-        if (lastAppliedExpanded != islandState.isExpanded) {
-            lastAppliedExpanded = islandState.isExpanded
-            cView.layoutParams = FrameLayout.LayoutParams(
-                if (islandState.isExpanded) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT,
-                if (islandState.isExpanded) FrameLayout.LayoutParams.MATCH_PARENT else FrameLayout.LayoutParams.WRAP_CONTENT
-            )
+        val cView = ComposeView(this).apply {
+            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+            setViewTreeLifecycleOwner(this@DynamicIslandService)
+            setViewTreeSavedStateRegistryOwner(this@DynamicIslandService)
+            setViewTreeViewModelStoreOwner(this@DynamicIslandService)
+            setContent {
+                val uiState by DynamicIslandManager.uiState.collectAsState()
+                val currentSettings by FocusSettingsRepository.observe(this@DynamicIslandService).collectAsState()
+                val blockerState by NotificationBlockerRepository.observe(this@DynamicIslandService).collectAsState()
+                val catState by FocusCatEngine.state.collectAsState()
+                val anchorGeometry by anchorGeometryFlow.collectAsState()
+                val activeMode by expandedModeFlow.collectAsState()
+
+                MyApplicationTheme(appTheme = currentSettings.appTheme) {
+                    DynamicIslandExpandedOnlyRoot(
+                        uiState = uiState,
+                        settings = currentSettings,
+                        blockerState = blockerState,
+                        catState = catState,
+                        anchorGeometry = anchorGeometry,
+                        isPassThroughTopWindow = activeMode != ExpandedWindowMode.FULL_SCRIM,
+                        onSwipeCollapse = {
+                            DynamicIslandManager.collapseFromSwipe(this@DynamicIslandService)
+                        },
+                        onOutsideClick = {
+                            DynamicIslandManager.handleOutsideScrimClick(this@DynamicIslandService)
+                        },
+                        onStartScheduleNow = {
+                            DynamicIslandManager.triggerStartScheduleEarlyFromWarning(this@DynamicIslandService)
+                        },
+                        onDelayScheduleTenMin = {
+                            DynamicIslandManager.delayScheduleWarningByTenMinutes(this@DynamicIslandService)
+                        },
+                        onDismissNotificationSummary = {
+                            DynamicIslandManager.dismissNotificationSummary(this@DynamicIslandService)
+                        },
+                        onDismissCelebration = {
+                            DynamicIslandManager.dismissActiveCelebration(this@DynamicIslandService)
+                        },
+                        onReturnToLock = {
+                            DynamicIslandManager.returnToFocusLockScreen(this@DynamicIslandService)
+                        },
+                        onPetCat = { normX ->
+                            FocusCatEngine.onPetted(this@DynamicIslandService, normX)
+                        },
+                        onFeedCat = {
+                            FocusCatEngine.dropFoodBowl(this@DynamicIslandService)
+                        }
+                    )
+                }
+            }
         }
-        runCatching {
-            wm.updateViewLayout(container, params)
+
+        val (childW, childH) = expandedChildDims(mode)
+        val container = FrameLayout(this).apply {
+            setViewTreeLifecycleOwner(this@DynamicIslandService)
+            setViewTreeSavedStateRegistryOwner(this@DynamicIslandService)
+            setViewTreeViewModelStoreOwner(this@DynamicIslandService)
+            addView(cView, FrameLayout.LayoutParams(childW, childH))
+        }
+
+        val params = buildExpandedWindowParams(mode, useAccessibilityType = isA11y)
+        val attached = runCatching {
+            wm.addView(container, params)
+            attachedWindowManager = wm
+            usingAccessibilityOverlay = isA11y
+            true
+        }.getOrDefault(false)
+
+        if (attached) {
+            expandedOverlayContainer = container
+            expandedComposeView = cView
+            lastExpandedMode = mode
+            lastExpandedSignature = buildExpandedSignature(settings, mode)
         }
     }
 
-    private fun buildWindowParams(
+    private fun expandedChildDims(mode: ExpandedWindowMode): Pair<Int, Int> {
+        return when (mode) {
+            ExpandedWindowMode.QUIZ_COMPACT_PASS_THROUGH ->
+                FrameLayout.LayoutParams.WRAP_CONTENT to FrameLayout.LayoutParams.WRAP_CONTENT
+            ExpandedWindowMode.TOP_PASS_THROUGH ->
+                FrameLayout.LayoutParams.MATCH_PARENT to FrameLayout.LayoutParams.WRAP_CONTENT
+            ExpandedWindowMode.FULL_SCRIM ->
+                FrameLayout.LayoutParams.MATCH_PARENT to FrameLayout.LayoutParams.MATCH_PARENT
+        }
+    }
+
+    private fun updateExpandedWindowLayout(
         islandState: DynamicIslandUiState,
         settings: FocusSettingsState,
-        useAccessibilityType: Boolean
-    ): WindowManager.LayoutParams {
-        val (screenW, _) = getScreenBounds()
-        val density = resources.displayMetrics.density
-        val screenWidthDp = (screenW / density).coerceAtLeast(300f)
-        val overlayType = if (useAccessibilityType) {
+        mode: ExpandedWindowMode
+    ) {
+        val container = expandedOverlayContainer ?: return
+        val cView = expandedComposeView ?: return
+        val wm = attachedWindowManager ?: windowManager ?: return
+        val sig = buildExpandedSignature(settings, mode)
+        if (sig == lastExpandedSignature) return
+        lastExpandedSignature = sig
+
+        if (lastExpandedMode != mode) {
+            lastExpandedMode = mode
+            val (childW, childH) = expandedChildDims(mode)
+            cView.layoutParams = FrameLayout.LayoutParams(childW, childH)
+        }
+        val params = buildExpandedWindowParams(mode, useAccessibilityType = usingAccessibilityOverlay)
+        runCatching { wm.updateViewLayout(container, params) }
+    }
+
+    private fun overlayWindowType(useAccessibilityType: Boolean): Int {
+        return if (useAccessibilityType) {
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -424,55 +600,112 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             @Suppress("DEPRECATION")
             WindowManager.LayoutParams.TYPE_PHONE
         }
+    }
 
-        val params = if (islandState.isExpanded) {
-            WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT,
-                WindowManager.LayoutParams.MATCH_PARENT,
-                overlayType,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.TOP or Gravity.START
-                x = 0
-                y = 0
+    private fun buildSmallWindowParams(
+        islandState: DynamicIslandUiState,
+        settings: FocusSettingsState,
+        useAccessibilityType: Boolean
+    ): WindowManager.LayoutParams {
+        val (screenW, _) = getScreenBounds()
+        val density = resources.displayMetrics.density
+        val screenWidthDp = (screenW / density).coerceAtLeast(300f)
+        val isGuide = islandState.activeKind == ActiveIslandKind.ALIGNMENT_GUIDE
+        val apronHPx = if (isGuide) 0f else DynamicIslandDimensions.SMALL_TOUCH_APRON_H_DP * density
+        val marginPx = 8f * density
+        val pillWidthDp = DynamicIslandDimensions.pillWidthDp(settings.dynamicIslandScale, screenWidthDp)
+        val pillWidthPx = pillWidthDp * density
+        val centerStartX = (screenW - pillWidthPx) * 0.5f
+        val availableShift = (centerStartX - marginPx).coerceAtLeast(0f)
+        val visibleStartX = (centerStartX + settings.dynamicIslandOffsetXFraction.coerceIn(-1f, 1f) * availableShift)
+            .coerceIn(marginPx, (screenW - pillWidthPx - marginPx).coerceAtLeast(marginPx))
+
+        val windowX = (visibleStartX - apronHPx).roundToInt().coerceAtLeast(0)
+        val windowY = (settings.dynamicIslandTopOffsetDp * density).roundToInt()
+
+        var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        if (isGuide) {
+            flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            overlayWindowType(useAccessibilityType),
+            flags,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = windowX
+            y = windowY
+        }
+        applyCutoutAndRefresh(params)
+        return params
+    }
+
+    private fun buildExpandedWindowParams(
+        mode: ExpandedWindowMode,
+        useAccessibilityType: Boolean
+    ): WindowManager.LayoutParams {
+        val type = overlayWindowType(useAccessibilityType)
+        val params = when (mode) {
+            ExpandedWindowMode.QUIZ_COMPACT_PASS_THROUGH -> {
+                // Tightly wrapped centered window ONLY around the compact Quiz Judge cat!
+                WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    type,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                    x = 0
+                    y = 0
+                }
             }
-        } else {
-            val isGuide = islandState.activeKind == ActiveIslandKind.ALIGNMENT_GUIDE
-            val apronHPx = if (isGuide) 0f else DynamicIslandDimensions.SMALL_TOUCH_APRON_H_DP * density
-            val marginPx = 8f * density
-            val pillWidthDp = DynamicIslandDimensions.pillWidthDp(settings.dynamicIslandScale, screenWidthDp)
-            val pillWidthPx = pillWidthDp * density
-            val centerStartX = (screenW - pillWidthPx) * 0.5f
-            val availableShift = (centerStartX - marginPx).coerceAtLeast(0f)
-            val visibleStartX = (centerStartX + settings.dynamicIslandOffsetXFraction.coerceIn(-1f, 1f) * availableShift)
-                .coerceIn(marginPx, (screenW - pillWidthPx - marginPx).coerceAtLeast(marginPx))
-
-            val windowX = (visibleStartX - apronHPx).roundToInt().coerceAtLeast(0)
-            val windowY = (settings.dynamicIslandTopOffsetDp * density).roundToInt()
-
-            var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-            if (isGuide) {
-                flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+            ExpandedWindowMode.TOP_PASS_THROUGH -> {
+                // Non-blocking top window for Focus Cat so Focus Lock below stays 100% interactive
+                WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    type,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    x = 0
+                    y = 0
+                }
             }
-            WindowManager.LayoutParams(
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                WindowManager.LayoutParams.WRAP_CONTENT,
-                overlayType,
-                flags,
-                PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.TOP or Gravity.START
-                x = windowX
-                y = windowY
+            ExpandedWindowMode.FULL_SCRIM -> {
+                WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    type,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    x = 0
+                    y = 0
+                }
             }
         }
+        applyCutoutAndRefresh(params)
+        return params
+    }
 
+    private fun applyCutoutAndRefresh(params: WindowManager.LayoutParams) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
             params.fitInsetsTypes = 0
@@ -482,11 +715,33 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         applyHighRefreshRate(params)
-        return params
+    }
+
+    private fun computeAnchorGeometry(settings: FocusSettingsState): SmallPillAnchorGeometry {
+        val (screenW, _) = getScreenBounds()
+        val density = resources.displayMetrics.density.coerceAtLeast(1f)
+        val screenWidthDp = (screenW / density).coerceAtLeast(300f)
+        val pillWidthDp = DynamicIslandDimensions.pillWidthDp(settings.dynamicIslandScale, screenWidthDp)
+        val pillHeightDp = DynamicIslandDimensions.pillHeightDp(settings.dynamicIslandHeightDp)
+        val marginDp = 8f
+        val centerStartDp = (screenWidthDp - pillWidthDp) * 0.5f
+        val availableShiftDp = (centerStartDp - marginDp).coerceAtLeast(0f)
+        val leftDp = (centerStartDp + settings.dynamicIslandOffsetXFraction.coerceIn(-1f, 1f) * availableShiftDp)
+            .coerceIn(marginDp, (screenWidthDp - pillWidthDp - marginDp).coerceAtLeast(marginDp))
+        val topDp = settings.dynamicIslandTopOffsetDp.toFloat()
+        val expandedTopDp = computeExpandedAnchorTopDp(settings)
+        return SmallPillAnchorGeometry(
+            leftDp = leftDp,
+            topDp = topDp,
+            widthDp = pillWidthDp,
+            heightDp = pillHeightDp,
+            expandedTopDp = expandedTopDp,
+            screenWidthDp = screenWidthDp
+        )
     }
 
     private fun captureSmallPillBottomAnchor(settings: FocusSettingsState) {
-        val container = overlayContainer ?: return
+        val container = smallOverlayContainer ?: return
         if (!container.isAttachedToWindow) return
         val density = resources.displayMetrics.density.coerceAtLeast(1f)
         val loc = IntArray(2)
@@ -520,79 +775,116 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         val fallbackBottom = (settings.dynamicIslandTopOffsetDp + pillHeightDp)
             .coerceAtLeast(cutoutBottom)
         val smallBottom = lastMeasuredSmallBottomDp ?: fallbackBottom
-        return (max(smallBottom, cutoutBottom) + 10f).coerceIn(36f, 140f)
+        return (max(smallBottom, cutoutBottom) + 6f).coerceIn(34f, 132f)
     }
 
     /**
-     * Native FrameLayout wrapper that claims the full tap gesture on the compact Small Island pill
-     * so every interactive island (Notification Summary, Schedule Timer, Essential App Mode,
-     * Celebrations, Live Preview) responds reliably on first tap, while forwarding all expanded
-     * Large Island gestures directly to Compose.
+     * Native FrameLayout wrapper on the compact Small Island pill supporting:
+     * - Crisp single tap (return to Focus Lock on Quick Return, smooth expand on expandable islands)
+     * - Smooth swipe-down gesture to expand expandable islands (Quick Return stays tap-only)
      */
-    private inner class IslandOverlayContainer(context: Context) : FrameLayout(context) {
-        private val maxTapDistancePx = ViewConfiguration.get(context).scaledTouchSlop * 2.5f
+    private inner class SmallPillOverlayContainer(context: Context) : FrameLayout(context) {
+        private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
+        private val maxTapDistancePx = touchSlop * 2.4f
+        private val swipeDownThresholdPx = (24f * resources.displayMetrics.density).coerceAtLeast(touchSlop * 2.2f)
         private var downX = 0f
         private var downY = 0f
         private var downTimeMs = 0L
-        private var trackingSmallTap = false
+        private var trackingSmallGesture = false
+        private var gestureConsumed = false
 
         private fun isInteractiveSmallIsland(): Boolean {
             val state = DynamicIslandManager.uiState.value
-            return !state.isExpanded &&
+            return !state.isEffectivelyExpanded &&
                 state.activeKind != ActiveIslandKind.NONE &&
                 state.activeKind != ActiveIslandKind.ALIGNMENT_GUIDE
         }
 
+        private fun canSwipeExpandCurrent(): Boolean {
+            val kind = DynamicIslandManager.uiState.value.activeKind
+            return kind == ActiveIslandKind.FOCUS_CAT ||
+                kind == ActiveIslandKind.SCHEDULE_WARNING ||
+                kind == ActiveIslandKind.NOTIFICATION_SUMMARY ||
+                kind == ActiveIslandKind.CELEBRATION ||
+                kind == ActiveIslandKind.SETTINGS_PREVIEW
+        }
+
+        private fun prepareAnchorBeforeExpand() {
+            val curSettings = FocusSettingsRepository.getCurrent(this@DynamicIslandService)
+            captureSmallPillBottomAnchor(curSettings)
+            anchorGeometryFlow.value = computeAnchorGeometry(curSettings)
+        }
+
         override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
             if (!isInteractiveSmallIsland()) {
-                trackingSmallTap = false
+                trackingSmallGesture = false
                 return false
             }
             if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-                downX = ev.rawX
-                downY = ev.rawY
-                downTimeMs = System.currentTimeMillis()
-                trackingSmallTap = true
+                startSmallGesture(ev)
                 return true
             }
             return false
         }
 
+        private fun startSmallGesture(ev: MotionEvent) {
+            downX = ev.rawX
+            downY = ev.rawY
+            downTimeMs = System.currentTimeMillis()
+            trackingSmallGesture = true
+            gestureConsumed = false
+        }
+
         override fun onTouchEvent(event: MotionEvent): Boolean {
             if (!isInteractiveSmallIsland()) {
-                trackingSmallTap = false
+                trackingSmallGesture = false
                 return super.onTouchEvent(event)
             }
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    downX = event.rawX
-                    downY = event.rawY
-                    downTimeMs = System.currentTimeMillis()
-                    trackingSmallTap = true
+                    startSmallGesture(event)
                     return true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (!trackingSmallGesture || gestureConsumed) return true
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (canSwipeExpandCurrent() && dy >= swipeDownThresholdPx && dy > abs(dx) * 1.1f) {
+                        gestureConsumed = true
+                        trackingSmallGesture = false
+                        prepareAnchorBeforeExpand()
+                        runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                        DynamicIslandManager.expandFromSwipe(this@DynamicIslandService)
+                    }
                     return true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (trackingSmallTap) {
-                        trackingSmallTap = false
-                        val dist = hypot((event.rawX - downX).toDouble(), (event.rawY - downY).toDouble())
+                    if (trackingSmallGesture && !gestureConsumed) {
+                        trackingSmallGesture = false
+                        val dx = event.rawX - downX
+                        val dy = event.rawY - downY
+                        val dist = hypot(dx.toDouble(), dy.toDouble())
                         val dt = System.currentTimeMillis() - downTimeMs
+                        if (canSwipeExpandCurrent() && dy >= swipeDownThresholdPx && dy > abs(dx)) {
+                            prepareAnchorBeforeExpand()
+                            runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                            DynamicIslandManager.expandFromSwipe(this@DynamicIslandService)
+                            return true
+                        }
                         if (dist <= maxTapDistancePx && dt <= 700L) {
-                            val curSettings = FocusSettingsRepository.getCurrent(this@DynamicIslandService)
-                            captureSmallPillBottomAnchor(curSettings)
-                            expandedAnchorTopDpFlow.value = computeExpandedAnchorTopDp(curSettings)
+                            prepareAnchorBeforeExpand()
                             runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
                             DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
                             performClick()
                             return true
                         }
                     }
+                    trackingSmallGesture = false
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    trackingSmallTap = false
+                    trackingSmallGesture = false
+                    gestureConsumed = false
                     return false
                 }
             }
@@ -639,39 +931,70 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         }
     }
 
-    private fun registerUnlockReceiver() {
-        if (unlockReceiver != null) return
+    private fun registerScreenStateReceiver() {
+        if (screenStateReceiver != null) return
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_USER_PRESENT)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
         }
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                if (!LockService.isRunning && !LockService.isShowingSuccessOverlay) {
-                    DynamicIslandManager.onDeviceOrLockUnlocked(this@DynamicIslandService)
-                    DynamicIslandManager.refreshActiveScheduleWarning(this@DynamicIslandService)
+                when (intent?.action) {
+                    Intent.ACTION_SCREEN_OFF -> {
+                        // Pause cat simulation loop completely while display is off to save battery!
+                        FocusCatEngine.setScreenInteractive(false)
+                    }
+                    Intent.ACTION_SCREEN_ON,
+                    Intent.ACTION_USER_PRESENT -> {
+                        FocusCatEngine.setScreenInteractive(true)
+                        if (LockService.isRunning && !LockService.isMinimizedNow) {
+                            FocusCatEngine.onSuddenScreenActivity()
+                        } else if (!LockService.isRunning && !LockService.isShowingSuccessOverlay) {
+                            DynamicIslandManager.onDeviceOrLockUnlocked(this@DynamicIslandService)
+                            DynamicIslandManager.refreshActiveScheduleWarning(this@DynamicIslandService)
+                        }
+                    }
                 }
             }
         }
         ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
-        unlockReceiver = receiver
+        screenStateReceiver = receiver
     }
 
-    private fun unregisterUnlockReceiver() {
-        unlockReceiver?.let { runCatching { unregisterReceiver(it) } }
-        unlockReceiver = null
+    private fun unregisterScreenStateReceiver() {
+        screenStateReceiver?.let { runCatching { unregisterReceiver(it) } }
+        screenStateReceiver = null
     }
 
-    private fun removeOverlayView() {
-        lastAppliedSignature = null
-        lastAppliedExpanded = null
-        composeView?.let { runCatching { it.disposeComposition() } }
+    private fun removeSmallOverlayView() {
+        pendingSmallRemovalJob?.cancel()
+        pendingSmallRemovalJob = null
+        lastSmallSignature = null
+        smallComposeView?.let { runCatching { it.disposeComposition() } }
         val wm = attachedWindowManager ?: windowManager
-        overlayContainer?.let { container ->
+        smallOverlayContainer?.let { container ->
             runCatching { wm?.removeViewImmediate(container) }
         }
-        overlayContainer = null
-        composeView = null
+        smallOverlayContainer = null
+        smallComposeView = null
+    }
+
+    private fun removeExpandedOverlayView() {
+        lastExpandedSignature = null
+        lastExpandedMode = null
+        expandedComposeView?.let { runCatching { it.disposeComposition() } }
+        val wm = attachedWindowManager ?: windowManager
+        expandedOverlayContainer?.let { container ->
+            runCatching { wm?.removeViewImmediate(container) }
+        }
+        expandedOverlayContainer = null
+        expandedComposeView = null
+    }
+
+    private fun removeAllOverlayViews() {
+        removeSmallOverlayView()
+        removeExpandedOverlayView()
         attachedWindowManager = null
         usingAccessibilityOverlay = false
     }
@@ -691,7 +1014,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         warningRefreshJob = null
         observerJob?.cancel()
         observerJob = null
-        removeOverlayView()
+        removeAllOverlayViews()
         isForegroundStarted = false
         DynamicIslandManager.serviceStartPending = false
         @Suppress("DEPRECATION")
@@ -714,14 +1037,14 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         isRunning = false
         isForegroundStarted = false
         DynamicIslandManager.serviceStartPending = false
-        unregisterUnlockReceiver()
+        unregisterScreenStateReceiver()
         alignmentGuideAutoHideJob?.cancel()
         celebrationAutoHideJob?.cancel()
         warningRefreshJob?.cancel()
         observerJob?.cancel()
         serviceJob.cancel()
         mainScope.cancel()
-        removeOverlayView()
+        removeAllOverlayViews()
         _viewModelStore.clear()
         if (lifecycleRegistry.currentState != Lifecycle.State.DESTROYED &&
             lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.CREATED)

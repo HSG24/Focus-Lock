@@ -87,7 +87,11 @@ data class FocusSchedule(
     /** yyyy-MM-dd key when this schedule was skipped or auto-cancelled by a manual OTP session */
     val skippedDateKey: String? = null,
     /** Minutes before startTime to show the Dynamic Island countdown warning (0 = disabled for this schedule) */
-    val warningMinutesBefore: Int = 10
+    val warningMinutesBefore: Int = 10,
+    /** yyyy-MM-dd key of an occurrence that has already used its one-time 10-minute delay */
+    val delayedOccurrenceDateKey: String? = null,
+    /** Minutes by which [delayedOccurrenceDateKey] was postponed (e.g. 10) */
+    val delayedOffsetMinutes: Int = 0
 ) {
     fun durationMinutes(): Int {
         val startTotal = startHour * 60 + startMinute
@@ -181,7 +185,9 @@ data class UpcomingScheduleWindow(
     val schedule: FocusSchedule,
     val startTimeMs: Long,
     val endTimeMs: Long,
-    val isCurrentlyActive: Boolean
+    val isCurrentlyActive: Boolean,
+    val isDelayed: Boolean = false,
+    val occurrenceDateKey: String = ""
 )
 
 @Immutable
@@ -385,6 +391,42 @@ object FocusScheduleRepository {
         NothingFocusWidgetUpdater.scheduleUpdateAll(context)
     }
 
+    /**
+     * One-time delay for a specific schedule occurrence (e.g. +10 minutes from the expanded
+     * Session Heads-Up island). Returns true if the delay was applied, or false if this
+     * occurrence was already delayed once.
+     */
+    fun delayOccurrenceByMinutes(
+        context: Context,
+        scheduleId: String,
+        occurrenceDateKey: String,
+        delayMinutes: Int = 10
+    ): Boolean {
+        val safeKey = occurrenceDateKey.trim().ifBlank { todayDateKey() }
+        val safeMinutes = delayMinutes.coerceIn(1, 60)
+        var applied = false
+        mutate(context) { current ->
+            current.copy(
+                schedules = current.schedules.map { s ->
+                    if (s.id == scheduleId && s.enabled && s.delayedOccurrenceDateKey != safeKey) {
+                        applied = true
+                        s.copy(
+                            delayedOccurrenceDateKey = safeKey,
+                            delayedOffsetMinutes = safeMinutes
+                        )
+                    } else {
+                        s
+                    }
+                }
+            )
+        }
+        if (applied) {
+            ScheduleAlarmScheduler.syncAllAlarms(context)
+            NothingFocusWidgetUpdater.scheduleUpdateAll(context)
+        }
+        return applied
+    }
+
     // --- Scheduled Lock Layout Customizer Mutations ---
 
     fun toggleModule(context: Context, type: ScheduledLockModuleType, enabled: Boolean) {
@@ -476,7 +518,9 @@ object FocusScheduleRepository {
             if (schedule.skippedDateKey == startDateKey) continue
             if (!schedule.matchesDayOfWeek(startCal.get(Calendar.DAY_OF_WEEK))) continue
 
-            val startMs = startCal.timeInMillis
+            val isDelayedOcc = schedule.delayedOccurrenceDateKey == startDateKey && schedule.delayedOffsetMinutes > 0
+            val delayShiftMs = if (isDelayedOcc) schedule.delayedOffsetMinutes * 60_000L else 0L
+            val startMs = startCal.timeInMillis + delayShiftMs
             val endMs = startMs + durationMs
 
             if (nowMs in startMs until endMs) {
@@ -484,7 +528,9 @@ object FocusScheduleRepository {
                     schedule = schedule,
                     startTimeMs = startMs,
                     endTimeMs = endMs,
-                    isCurrentlyActive = true
+                    isCurrentlyActive = true,
+                    isDelayed = isDelayedOcc,
+                    occurrenceDateKey = startDateKey
                 )
             }
             if (startMs > nowMs) {
@@ -492,7 +538,9 @@ object FocusScheduleRepository {
                     schedule = schedule,
                     startTimeMs = startMs,
                     endTimeMs = endMs,
-                    isCurrentlyActive = false
+                    isCurrentlyActive = false,
+                    isDelayed = isDelayedOcc,
+                    occurrenceDateKey = startDateKey
                 )
             }
         }
@@ -584,6 +632,10 @@ object FocusScheduleRepository {
                     put("enabled", s.enabled)
                     if (s.skippedDateKey != null) put("skippedDateKey", s.skippedDateKey)
                     put("warningMinutesBefore", s.warningMinutesBefore.coerceIn(0, 60))
+                    if (s.delayedOccurrenceDateKey != null && s.delayedOffsetMinutes > 0) {
+                        put("delayedOccurrenceDateKey", s.delayedOccurrenceDateKey)
+                        put("delayedOffsetMinutes", s.delayedOffsetMinutes)
+                    }
                 }
             )
         }
@@ -620,7 +672,9 @@ object FocusScheduleRepository {
                             customDays = days,
                             enabled = o.optBoolean("enabled", true),
                             skippedDateKey = o.optString("skippedDateKey", "").takeIf { it.isNotBlank() },
-                            warningMinutesBefore = o.optInt("warningMinutesBefore", 10).coerceIn(0, 60)
+                            warningMinutesBefore = o.optInt("warningMinutesBefore", 10).coerceIn(0, 60),
+                            delayedOccurrenceDateKey = o.optString("delayedOccurrenceDateKey", "").takeIf { it.isNotBlank() },
+                            delayedOffsetMinutes = o.optInt("delayedOffsetMinutes", 0).coerceIn(0, 60)
                         )
                     )
                 }

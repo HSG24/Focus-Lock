@@ -54,6 +54,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.CenterFocusWeak
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -63,11 +64,14 @@ import androidx.compose.material.icons.outlined.QueryStats
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -85,8 +89,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -96,12 +98,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.data.DynamicIslandTheme
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
+import com.example.service.DynamicIslandManager
 import com.example.service.FocusNotificationBlockerService
+import com.example.ui.components.DynamicIslandCalibrationScreen
+import com.example.ui.components.DynamicIslandThemeOptionCard
 import com.example.ui.components.FocusLockEmblem
 import com.example.ui.components.SanctuaryMonolithCard
 import com.example.ui.components.ThemeMiniArtPreview
@@ -117,10 +125,8 @@ import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
 import kotlinx.coroutines.launch
-import kotlin.math.cos
-import kotlin.math.sin
 
-private const val TOTAL_SETUP_STEPS = 4
+private const val TOTAL_SETUP_STEPS = 5
 
 /**
  * First-Install Sanctuary Setup experience.
@@ -143,6 +149,7 @@ fun FirstInstallSetupScreen(
     val scope = rememberCoroutineScope()
 
     var step by remember { mutableIntStateOf(0) }
+    var showDiCalibration by remember { mutableStateOf(false) }
     var hasOverlay by remember { mutableStateOf(false) }
     var hasUsage by remember { mutableStateOf(false) }
     var hasExactAlarm by remember { mutableStateOf(true) }
@@ -322,7 +329,7 @@ fun FirstInstallSetupScreen(
                                     FocusSettingsRepository.setDailyGoalMinutes(context, mins)
                                 }
                             )
-                            else -> SetupPermissionsStep(
+                            3 -> SetupPermissionsStep(
                                 hasOverlay = hasOverlay,
                                 hasUsage = hasUsage,
                                 hasExactAlarm = hasExactAlarm,
@@ -354,6 +361,27 @@ fun FirstInstallSetupScreen(
                                 onRequestNotification = {
                                     haptics.tap()
                                     launchSafe(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                }
+                            )
+                            else -> SetupDynamicIslandStep(
+                                settingsState = settingsState,
+                                hasOverlay = hasOverlay,
+                                onRequestOverlay = {
+                                    haptics.tap()
+                                    launchSafe(
+                                        Intent(
+                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                            Uri.parse("package:${context.packageName}")
+                                        )
+                                    )
+                                },
+                                onOpenCalibration = {
+                                    haptics.tap()
+                                    if (!settingsState.dynamicIslandEnabled) {
+                                        FocusSettingsRepository.setDynamicIslandEnabled(context, true)
+                                        DynamicIslandManager.onMasterEnabledChanged(context, true)
+                                    }
+                                    showDiCalibration = true
                                 }
                             )
                         }
@@ -452,6 +480,21 @@ fun FirstInstallSetupScreen(
                 }
             }
         }
+
+        if (showDiCalibration) {
+            Dialog(
+                onDismissRequest = { showDiCalibration = false },
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = false
+                )
+            ) {
+                DynamicIslandCalibrationScreen(
+                    settingsState = settingsState,
+                    onDone = { showDiCalibration = false }
+                )
+            }
+        }
     }
 }
 
@@ -548,7 +591,7 @@ private fun SetupEditorialSpotlightBackdrop(
             )
         }
 
-        // Warm subtle solar-eclipse echo right behind the emblem on Step 0
+        // Warm subtle solar-eclipse echo right behind the emblem on Step 0 (no concentric rings)
         if (apertureVisibility > 0.01f) {
             val warmRadius = (minOf(w, h) * 0.34f).coerceAtLeast(1f)
             drawCircle(
@@ -563,51 +606,6 @@ private fun SetupEditorialSpotlightBackdrop(
                 radius = warmRadius,
                 center = stageCenter
             )
-
-            // Whisper-thin architectural concentric spotlight aperture rings
-            val innerR = 86.dp.toPx()
-            val outerR = 132.dp.toPx()
-            drawCircle(
-                brush = Brush.verticalGradient(
-                    0.0f to Color.White.copy(alpha = 0.15f * apertureVisibility),
-                    0.5f to Color.White.copy(alpha = 0.035f * apertureVisibility),
-                    1.0f to Color.White.copy(alpha = 0.08f * apertureVisibility),
-                    startY = stageCenter.y - innerR,
-                    endY = stageCenter.y + innerR
-                ),
-                radius = innerR,
-                center = stageCenter,
-                style = Stroke(width = 0.75.dp.toPx())
-            )
-            drawCircle(
-                brush = Brush.verticalGradient(
-                    0.0f to Color.White.copy(alpha = 0.075f * apertureVisibility),
-                    0.5f to Color.Transparent,
-                    1.0f to Color.White.copy(alpha = 0.045f * apertureVisibility),
-                    startY = stageCenter.y - outerR,
-                    endY = stageCenter.y + outerR
-                ),
-                radius = outerR,
-                center = stageCenter,
-                style = Stroke(width = 0.7.dp.toPx())
-            )
-
-            // 4 ultra-delicate cardinal stage alignment ticks on the outer aperture ring
-            val tickHalf = 3.dp.toPx()
-            for (i in 0 until 4) {
-                val rad = Math.toRadians(-90.0 + i * 90.0)
-                val x1 = stageCenter.x + ((outerR - tickHalf) * cos(rad)).toFloat()
-                val y1 = stageCenter.y + ((outerR - tickHalf) * sin(rad)).toFloat()
-                val x2 = stageCenter.x + ((outerR + tickHalf) * cos(rad)).toFloat()
-                val y2 = stageCenter.y + ((outerR + tickHalf) * sin(rad)).toFloat()
-                drawLine(
-                    color = Color.White.copy(alpha = 0.18f * apertureVisibility),
-                    start = Offset(x1, y1),
-                    end = Offset(x2, y2),
-                    strokeWidth = 0.85.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-            }
         }
 
         // 3. Quiet architectural floor hairline grounding the bottom action dock
@@ -1251,4 +1249,259 @@ private fun SetupPermissionRow(
             }
         }
     }
+}
+
+@Composable
+private fun SetupDynamicIslandStep(
+    settingsState: FocusSettingsState,
+    hasOverlay: Boolean,
+    onRequestOverlay: () -> Unit,
+    onOpenCalibration: () -> Unit
+) {
+    val context = LocalContext.current
+    val palette = LocalFocusTheme.current
+    val haptics = rememberFocusHaptics()
+    val islandEnabled = settingsState.dynamicIslandEnabled
+    val catEnabled = settingsState.dynamicIslandCatEnabled
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(palette.primaryContainer),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.CenterFocusWeak,
+                contentDescription = null,
+                tint = palette.primary,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+        Text(
+            text = "SMART CAMERA PILL",
+            fontFamily = JetBrainsMono,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.8.sp,
+            color = palette.primary
+        )
+        Text(
+            text = "Dynamic Island Setup",
+            fontFamily = palette.displayFont,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold,
+            color = palette.textPrimary,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = "Line up the floating pill with your camera cutout and meet your Focus Cat companion.",
+            fontSize = 13.5.sp,
+            lineHeight = 19.sp,
+            color = palette.textSecondary,
+            textAlign = TextAlign.Center
+        )
+    }
+
+    SanctuaryMonolithCard(
+        palette = palette,
+        cornerRadius = 28.dp,
+        contentPaddingHorizontal = 16.dp,
+        contentPaddingVertical = 16.dp,
+        verticalSpacing = 14.dp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("setup_dynamic_island_card")
+    ) {
+        // Master toggle
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Enable Dynamic Island",
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.textPrimary
+                )
+                Text(
+                    text = "Live controls, countdowns & missed alerts at your cutout",
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = palette.textSecondary
+                )
+            }
+            Switch(
+                checked = islandEnabled,
+                onCheckedChange = { enabled ->
+                    haptics.toggle(enabled)
+                    FocusSettingsRepository.setDynamicIslandEnabled(context, enabled)
+                    DynamicIslandManager.onMasterEnabledChanged(context, enabled)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = palette.onPrimary,
+                    checkedTrackColor = palette.primary,
+                    uncheckedThumbColor = palette.textSecondary,
+                    uncheckedTrackColor = palette.surfaceElevated,
+                    uncheckedBorderColor = Color.Transparent
+                ),
+                modifier = Modifier.testTag("setup_di_master_switch")
+            )
+        }
+
+        ThemedDivider(palette = palette)
+
+        // Focus Cat companion toggle
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Focus Cat Companion",
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (islandEnabled) palette.textPrimary else palette.textSecondary
+                )
+                Text(
+                    text = "A live ginger tabby that purrs, swats alerts & judges unlock quizzes",
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = palette.textSecondary
+                )
+            }
+            Switch(
+                checked = catEnabled,
+                enabled = islandEnabled,
+                onCheckedChange = { enabled ->
+                    haptics.toggle(enabled)
+                    FocusSettingsRepository.setDynamicIslandCatEnabled(context, enabled)
+                    DynamicIslandManager.onCatEnabledChanged(context, enabled)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = palette.onPrimary,
+                    checkedTrackColor = palette.primary,
+                    uncheckedThumbColor = palette.textSecondary,
+                    uncheckedTrackColor = palette.surfaceElevated,
+                    uncheckedBorderColor = Color.Transparent
+                ),
+                modifier = Modifier.testTag("setup_di_cat_switch")
+            )
+        }
+
+        ThemedDivider(palette = palette)
+
+        // Style picker (Dot vs Material You)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "ISLAND STYLE",
+                fontFamily = JetBrainsMono,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 1.4.sp,
+                color = palette.textSecondary
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                DynamicIslandTheme.entries.forEach { theme ->
+                    DynamicIslandThemeOptionCard(
+                        theme = theme,
+                        selected = settingsState.dynamicIslandTheme == theme,
+                        enabled = islandEnabled,
+                        onSelect = {
+                            haptics.tap()
+                            FocusSettingsRepository.setDynamicIslandTheme(context, theme)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        ThemedDivider(palette = palette)
+
+        // Direct Customize Position & Size button (opens white calibration studio)
+        if (hasOverlay) {
+            Button(
+                onClick = onOpenCalibration,
+                shape = RoundedCornerShape(18.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.primaryContainer,
+                    contentColor = palette.primary
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("setup_di_customize_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Tune,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Customize Position & Size",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        } else {
+            OutlinedButton(
+                onClick = onRequestOverlay,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.65f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = palette.primary
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("setup_di_overlay_required_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Layers,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Allow Overlay to Customize",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+
+    Text(
+        text = "You can adjust every island and slider anytime in Settings → Dynamic Island.",
+        fontSize = 11.5.sp,
+        color = palette.textSecondary.copy(alpha = 0.85f),
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 12.dp)
+    )
 }

@@ -85,6 +85,8 @@ import com.example.data.LockAppLayout
 import com.example.data.NotificationBlockerRepository
 import com.example.data.QuizDifficulty
 import com.example.data.ScheduledLockLayoutConfig
+import com.example.service.DynamicIslandManager
+import com.example.service.FocusCatEngine
 import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
@@ -152,11 +154,22 @@ fun ScheduledLockScreen(
         )
     }
 
+    LaunchedEffect(showEmergencyQuiz, isPreview) {
+        if (!isPreview) {
+            DynamicIslandManager.onUnlockQuizVisibilityChanged(
+                context = context,
+                inQuiz = showEmergencyQuiz
+            )
+        }
+    }
+
     LaunchedEffect(endTimeMs, isPreview) {
         if (!isPreview) {
             while (true) {
                 val current = System.currentTimeMillis()
                 nowMs = current
+                val liveElapsed = (current - startTimeMs).coerceAtLeast(0L)
+                FocusCatEngine.onFocusProgressTick(liveElapsed, dailyGoalPercent)
                 if (endTimeMs > 0L && current >= endTimeMs) {
                     onTimerFinished?.invoke()
                     break
@@ -184,7 +197,7 @@ fun ScheduledLockScreen(
     val liveDateText = remember(nowMs / 3_600_000L) {
         SimpleDateFormat("EEE, MMM d", Locale.US).format(Date(nowMs)).uppercase(Locale.US)
     }
-    val silencedCount = if (isPreview) 3 else blockerState.activeSessionBlocked.size
+    val silencedCount = if (isPreview) 3 else blockerState.displayedActiveBlockedCount
     val scale = if (isPreview) 0.68f else 1f
 
     val totalSec = remainingMs / 1000L
@@ -200,6 +213,11 @@ fun ScheduledLockScreen(
 
     val scrollState = rememberScrollState()
     val quizScrollState = rememberScrollState()
+    LaunchedEffect(scrollState.value, isPreview) {
+        if (!isPreview && scrollState.value > 0) {
+            FocusCatEngine.onSuddenScreenActivity()
+        }
+    }
     val scrollOffsetProvider = remember(scrollState, quizScrollState) {
         {
             if (isPreview) 0f

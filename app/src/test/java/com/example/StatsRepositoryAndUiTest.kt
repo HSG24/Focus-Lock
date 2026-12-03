@@ -469,9 +469,8 @@ class StatsRepositoryAndUiTest {
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_section_new").assertIsDisplayed()
         composeRule.onNodeWithText("NEW").assertIsDisplayed()
-        composeRule.onNodeWithText("Upgraded Share Stats Page").assertIsDisplayed()
-        composeRule.onNodeWithText("Visual Enhancements").assertIsDisplayed()
-        composeRule.onNodeWithTag("whats_new_section_fixes").assertDoesNotExist()
+        composeRule.onNodeWithText("Live Focus Cat Companion").assertIsDisplayed()
+        composeRule.onNodeWithTag("whats_new_section_fixes").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_previous_toggle").assertDoesNotExist()
 
         composeRule.onNodeWithTag("whats_new_got_it_button").performClick()
@@ -542,10 +541,10 @@ class StatsRepositoryAndUiTest {
             }
         }
 
-        // Top 4 (Sender 6..3) are visible; Sender 1 & 2 are collapsed under "+2 more notifications"
+        // Top 3 (Sender 6..4) are visible; Sender 1..3 are collapsed under "+3 more"
         composeRule.onNodeWithText("Sender 6").assertIsDisplayed()
         composeRule.onNodeWithText("Sender 1").assertDoesNotExist()
-        composeRule.onNodeWithText("+2 more notifications").assertIsDisplayed()
+        composeRule.onNodeWithText("+3 more").assertIsDisplayed()
 
         // Expand
         composeRule.onNodeWithTag("expand_notifications_toggle_com.whatsapp").performClick()
@@ -557,6 +556,6 @@ class StatsRepositoryAndUiTest {
         composeRule.onNodeWithTag("expand_notifications_toggle_com.whatsapp").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Sender 1").assertDoesNotExist()
-        composeRule.onNodeWithText("+2 more notifications").assertIsDisplayed()
+        composeRule.onNodeWithText("+3 more").assertIsDisplayed()
     }
 }

@@ -114,7 +114,10 @@ import com.example.service.FocusPowerBlockerAccessibilityService
 import com.example.service.ScheduleAlarmScheduler
 import com.example.ui.components.AllowedAppIconBadge
 import com.example.ui.components.CompactThemeStrip
+import com.example.ui.components.DynamicIslandCalibrationScreen
 import com.example.ui.components.DynamicIslandStudioSubPage
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.ElasticMorphingSegmentedPill
 import com.example.ui.components.ElasticPillSegment
 import com.example.ui.components.LockAllowedAppsSection
@@ -177,6 +180,7 @@ fun SettingsScreen(
     var showGoalDialog by remember { mutableStateOf(false) }
     var showLocalWhatsNewSheet by remember { mutableStateOf(false) }
     var showLocalBackupScreen by remember { mutableStateOf(false) }
+    var showDiCalibrationScreen by remember { mutableStateOf(false) }
     var goalInputText by remember(settingsState.dailyGoalMinutes) {
         mutableStateOf(settingsState.dailyGoalMinutes.toString())
     }
@@ -428,25 +432,7 @@ fun SettingsScreen(
         }
     }
 
-    val scrollOffsetProvider = remember(
-        hubScrollState,
-        widgetScrollState,
-        dynamicIslandScrollState,
-        appsScrollState,
-        lockBehaviorScrollState,
-        permissionsScrollState
-    ) {
-        {
-            when (activeSubPage) {
-                SettingsSubPage.HUB -> hubScrollState.value.toFloat()
-                SettingsSubPage.WIDGET_STUDIO -> widgetScrollState.value.toFloat()
-                SettingsSubPage.DYNAMIC_ISLAND -> dynamicIslandScrollState.value.toFloat()
-                SettingsSubPage.APPS_AND_LAYOUT -> appsScrollState.value.toFloat()
-                SettingsSubPage.LOCK_BEHAVIOR -> lockBehaviorScrollState.value.toFloat()
-                SettingsSubPage.PERMISSIONS -> permissionsScrollState.value.toFloat()
-            }
-        }
-    }
+    val staticBackdropOffset = remember { { 0f } }
 
     Box(
         modifier = modifier
@@ -457,12 +443,12 @@ fun SettingsScreen(
         ThemeBackdropLayer(
             palette = palette,
             showBottomDecorations = false,
-            scrollOffsetProvider = scrollOffsetProvider
+            scrollOffsetProvider = staticBackdropOffset
         )
         ThemeScenicBackdropOverlay(
             variant = ScenicPageVariant.SETTINGS,
             palette = palette,
-            scrollOffsetProvider = scrollOffsetProvider
+            scrollOffsetProvider = staticBackdropOffset
         )
 
         AnimatedContent(
@@ -539,6 +525,7 @@ fun SettingsScreen(
                                     modifier = Modifier.padding(horizontal = 16.dp)
                                 )
                                 val enabledIslandCount = listOf(
+                                    settingsState.dynamicIslandCatEnabled,
                                     settingsState.dynamicIslandEssentialAppEnabled,
                                     settingsState.dynamicIslandScheduleWarningEnabled,
                                     settingsState.dynamicIslandCelebrationEnabled,
@@ -548,11 +535,11 @@ fun SettingsScreen(
                                     icon = Icons.Outlined.CenterFocusWeak,
                                     title = "Dynamic Island",
                                     subtitle = if (settingsState.dynamicIslandEnabled) {
-                                        "${settingsState.dynamicIslandTheme.displayName} theme · Camera cutout"
+                                        "${settingsState.dynamicIslandTheme.displayName} style · Focus Cat & alerts"
                                     } else {
                                         "Turned off"
                                     },
-                                    badgeText = if (settingsState.dynamicIslandEnabled) "$enabledIslandCount/4" else "Off",
+                                    badgeText = if (settingsState.dynamicIslandEnabled) "$enabledIslandCount/5" else "Off",
                                     onClick = { activeSubPage = SettingsSubPage.DYNAMIC_ISLAND },
                                     testTag = "settings_nav_dynamic_island"
                                 )
@@ -738,7 +725,8 @@ fun SettingsScreen(
                             DynamicIslandStudioSubPage(
                                 settingsState = settingsState,
                                 hasOverlayPermission = hasOverlayPermission,
-                                onOpenOverlaySettings = onOpenOverlaySettings
+                                onOpenOverlaySettings = onOpenOverlaySettings,
+                                onOpenCustomizeScreen = { showDiCalibrationScreen = true }
                             )
                         }
                     }
@@ -889,6 +877,21 @@ fun SettingsScreen(
         BackupRestoreScreen(
             onBack = { showLocalBackupScreen = false }
         )
+    }
+
+    if (showDiCalibrationScreen) {
+        Dialog(
+            onDismissRequest = { showDiCalibrationScreen = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            DynamicIslandCalibrationScreen(
+                settingsState = settingsState,
+                onDone = { showDiCalibrationScreen = false }
+            )
+        }
     }
 }
 

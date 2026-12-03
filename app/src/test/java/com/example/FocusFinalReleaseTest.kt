@@ -148,15 +148,16 @@ class FocusFinalReleaseTest {
     }
 
     @Test
-    fun whatsNew_containsLatestHighlightsInRelease25() {
-        assertEquals(25, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
+    fun whatsNew_containsLatestHighlightsInRelease26() {
+        assertEquals(26, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
         assertEquals(1, FocusWhatsNewCatalog.releases.size)
         val items = FocusWhatsNewCatalog.releases.first().items
-        assertEquals(4, items.size)
-        assertEquals("Custom Dynamic Island Near Your Camera", items[0].title)
-        assertEquals("One-Tap Return & Upcoming Schedule Warnings", items[1].title)
-        assertEquals("Milestone Celebrations & Waiting Notification Summary", items[2].title)
-        assertEquals("Crisper Tab Swipe Feel", items[3].title)
+        assertEquals(5, items.size)
+        assertEquals("Live Focus Cat Companion", items[0].title)
+        assertEquals("Sharper Dot & Material You Islands + Swipe Gestures", items[1].title)
+        assertEquals("Quick Return & One-Time 10-Min Delay", items[2].title)
+        assertEquals("White Calibration Screen, Simpler Names & Welcome Setup", items[3].title)
+        assertEquals("Smoother Settings Scrolling & Missed Alerts OK Fix", items[4].title)
     }
 
     @Test
@@ -166,10 +167,16 @@ class FocusFinalReleaseTest {
         assertTrue(initial.dynamicIslandEnabled)
         assertEquals(DynamicIslandTheme.DOT, initial.dynamicIslandTheme)
         assertEquals(FocusSettingsRepository.DEFAULT_DI_SCALE, initial.dynamicIslandScale, 0.001f)
+        assertTrue(initial.dynamicIslandCatEnabled)
         assertTrue(initial.dynamicIslandEssentialAppEnabled)
         assertTrue(initial.dynamicIslandScheduleWarningEnabled)
         assertTrue(initial.dynamicIslandCelebrationEnabled)
         assertTrue(initial.dynamicIslandNotificationSummaryEnabled)
+
+        FocusSettingsRepository.setDynamicIslandCatEnabled(context, false)
+        assertFalse(FocusSettingsRepository.getCurrent(context).dynamicIslandCatEnabled)
+        FocusSettingsRepository.setDynamicIslandCatEnabled(context, true)
+        assertTrue(FocusSettingsRepository.getCurrent(context).dynamicIslandCatEnabled)
 
         FocusSettingsRepository.setDynamicIslandEnabled(context, false)
         assertFalse(FocusSettingsRepository.getCurrent(context).dynamicIslandEnabled)

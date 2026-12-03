@@ -4,13 +4,10 @@ import android.content.Context
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -18,11 +15,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -40,22 +37,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.EmojiEvents
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.runtime.Composable
@@ -63,6 +49,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,8 +67,11 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -97,16 +87,16 @@ import com.example.service.DynamicIslandCelebrationType
 import com.example.service.DynamicIslandEssentialApp
 import com.example.service.DynamicIslandScheduleWarning
 import com.example.service.DynamicIslandUiState
+import com.example.service.FocusCatState
+import com.example.service.SmallPillAnchorGeometry
 import com.example.ui.theme.AppVisualTheme
+import com.example.ui.theme.DotGothic16
 import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
 import com.example.ui.theme.PlusJakartaSans
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 @Immutable
 data class DynamicIslandVisualSpec(
@@ -136,11 +126,17 @@ fun buildDynamicIslandVisualSpec(
 ): DynamicIslandVisualSpec {
     if (theme == DynamicIslandTheme.DOT) {
         val dotPalette = FocusThemePalette.NothingDot.copy(
-            surface = Color(0xF508080A),
-            surfaceElevated = Color(0xE614141A),
-            pillGlassFill = Color(0xFA000000),
-            border = Color(0xFF2B2B36),
-            borderHighlight = Color(0xFF454556)
+            surface = Color(0xFA050507),
+            surfaceElevated = Color(0xEB111116),
+            pillGlassFill = Color(0xFF000000),
+            border = Color(0xFF282832),
+            borderHighlight = Color(0xFF4A4A5B),
+            primary = Color(0xFFFF3342),
+            primarySecondary = Color(0xFFFF5C67),
+            warning = Color(0xFFFFBE3B),
+            success = Color(0xFF2EE6A0),
+            displayFont = DotGothic16,
+            numeralFont = DotGothic16
         )
         return DynamicIslandVisualSpec(
             theme = DynamicIslandTheme.DOT,
@@ -148,29 +144,29 @@ fun buildDynamicIslandVisualSpec(
             smallPillFill = Color(0xFF000000),
             smallPillGlowBrush = Brush.horizontalGradient(
                 colors = listOf(
-                    Color(0x28D71921),
+                    Color(0x26FF3342),
                     Color(0x00000000),
-                    Color(0x1CD71921)
+                    Color(0x18FFFFFF)
                 )
             ),
             smallPillBorder = Brush.verticalGradient(
                 colors = listOf(
-                    Color(0x4CFFFFFF),
+                    Color(0x5EFFFFFF),
                     Color(0x1EFFFFFF),
-                    Color(0x3CD71921)
+                    Color(0x42FF3342)
                 )
             ),
-            largeCardFill = Color(0xF408080B),
-            largeCardSubFill = Color(0xD814141B),
+            largeCardFill = Color(0xF7040406),
+            largeCardSubFill = Color(0xE6111117),
             largeCardBorder = Brush.verticalGradient(
                 colors = listOf(
-                    Color(0x46FFFFFF),
-                    Color(0x18FFFFFF),
-                    Color(0x3AD71921)
+                    Color(0x52FFFFFF),
+                    Color(0x1AFFFFFF),
+                    Color(0x40FF3342)
                 )
             ),
-            scrimColor = Color.Black.copy(alpha = 0.50f),
-            dotLedColor = Color(0xFFFF3B45)
+            scrimColor = Color.Black.copy(alpha = 0.48f),
+            dotLedColor = Color(0xFFFF3342)
         )
     }
 
@@ -180,37 +176,37 @@ fun buildDynamicIslandVisualSpec(
         null
     }
 
-    val primary = dynColors?.primary ?: Color(0xFFA8C7FA)
-    val onPrimary = dynColors?.onPrimary ?: Color(0xFF062E6F)
-    val primaryContainer = dynColors?.primaryContainer ?: Color(0xFF1F3A60)
-    val secondary = dynColors?.secondary ?: Color(0xFFBEC6DC)
-    val tertiary = dynColors?.tertiary ?: Color(0xFFDDBCE0)
-    val surface = (dynColors?.surfaceContainerHigh ?: dynColors?.surface ?: Color(0xFF121620)).copy(alpha = 0.95f)
-    val surfaceElevated = (dynColors?.surfaceContainerHighest ?: dynColors?.surfaceVariant ?: Color(0xFF1C2230)).copy(alpha = 0.92f)
-    val textPrimary = dynColors?.onSurface ?: Color(0xFFF4F6FC)
-    val textSecondary = dynColors?.onSurfaceVariant ?: Color(0xFFB5BECE)
-    val outline = dynColors?.outlineVariant ?: Color(0xFF3E4659)
+    val primary = dynColors?.primary ?: Color(0xFFB3CEFF)
+    val onPrimary = dynColors?.onPrimary ?: Color(0xFF04275F)
+    val primaryContainer = dynColors?.primaryContainer ?: Color(0xFF1A355C)
+    val secondary = dynColors?.secondary ?: Color(0xFFC5CEE4)
+    val tertiary = dynColors?.tertiary ?: Color(0xFFE7C2EC)
+    val surface = (dynColors?.surfaceContainerHigh ?: dynColors?.surface ?: Color(0xFF0E131D)).copy(alpha = 0.96f)
+    val surfaceElevated = (dynColors?.surfaceContainerHighest ?: dynColors?.surfaceVariant ?: Color(0xFF182030)).copy(alpha = 0.94f)
+    val textPrimary = dynColors?.onSurface ?: Color(0xFFF6F8FF)
+    val textSecondary = dynColors?.onSurfaceVariant ?: Color(0xFFB7C2D6)
+    val outline = dynColors?.outlineVariant ?: Color(0xFF3F4A60)
 
     val matPalette = FocusThemePalette(
         theme = AppVisualTheme.LIQUID_GLASS,
-        background = Color(0xFF0B0E14),
+        background = Color(0xFF070A10),
         surface = surface,
         surfaceElevated = surfaceElevated,
-        pillGlassFill = surface.copy(alpha = 0.96f),
+        pillGlassFill = Color(0xFF05070B),
         border = outline.copy(alpha = 0.48f),
-        borderHighlight = primary.copy(alpha = 0.34f),
+        borderHighlight = primary.copy(alpha = 0.42f),
         primary = primary,
         primarySecondary = secondary,
         primaryDeep = primaryContainer,
-        primaryGlow = primaryContainer.copy(alpha = 0.45f),
-        primaryContainer = primaryContainer.copy(alpha = 0.70f),
-        primaryBorderTint = primary.copy(alpha = 0.38f),
+        primaryGlow = primaryContainer.copy(alpha = 0.48f),
+        primaryContainer = primaryContainer.copy(alpha = 0.72f),
+        primaryBorderTint = primary.copy(alpha = 0.42f),
         onPrimary = onPrimary,
         textPrimary = textPrimary,
         textSecondary = textSecondary,
-        success = tertiary,
-        warning = Color(0xFFFFC857),
-        error = Color(0xFFFF6E75),
+        success = Color(0xFF5EE8B0),
+        warning = Color(0xFFFFC95C),
+        error = Color(0xFFFF6E77),
         displayFont = PlusJakartaSans,
         numeralFont = JetBrainsMono,
         bodyFont = PlusJakartaSans,
@@ -220,31 +216,31 @@ fun buildDynamicIslandVisualSpec(
     return DynamicIslandVisualSpec(
         theme = DynamicIslandTheme.MATERIAL_YOU,
         palette = matPalette,
-        smallPillFill = (dynColors?.surfaceContainerLowest ?: Color(0xFF0A0D14)).copy(alpha = 0.98f),
+        smallPillFill = Color(0xFF04060A),
         smallPillGlowBrush = Brush.horizontalGradient(
             colors = listOf(
-                primaryContainer.copy(alpha = 0.38f),
+                primary.copy(alpha = 0.24f),
                 Color.Transparent,
-                tertiary.copy(alpha = 0.22f)
+                tertiary.copy(alpha = 0.18f)
             )
         ),
         smallPillBorder = Brush.verticalGradient(
             colors = listOf(
-                primary.copy(alpha = 0.44f),
-                outline.copy(alpha = 0.34f),
-                primaryContainer.copy(alpha = 0.46f)
+                Color.White.copy(alpha = 0.34f),
+                primary.copy(alpha = 0.36f),
+                primaryContainer.copy(alpha = 0.48f)
             )
         ),
         largeCardFill = surface,
         largeCardSubFill = surfaceElevated,
         largeCardBorder = Brush.verticalGradient(
             colors = listOf(
-                primary.copy(alpha = 0.44f),
-                outline.copy(alpha = 0.28f),
+                Color.White.copy(alpha = 0.28f),
+                primary.copy(alpha = 0.32f),
                 primaryContainer.copy(alpha = 0.46f)
             )
         ),
-        scrimColor = Color.Black.copy(alpha = 0.44f),
+        scrimColor = Color.Black.copy(alpha = 0.42f),
         dotLedColor = primary
     )
 }
@@ -252,9 +248,6 @@ fun buildDynamicIslandVisualSpec(
 /**
  * Shared sizing geometry between [com.example.service.DynamicIslandService] and
  * [SmallDynamicIslandPill] so WindowManager alignment and visual pill stay pixel-locked.
- *
- * Width scale 0.50..1.00 -> 122dp..192dp (default 0.75 = 157dp)
- * Height dp 28..46dp -> default 34dp (wraps standard punch-hole cameras with clean proportions)
  */
 object DynamicIslandDimensions {
     const val MIN_SCALE = FocusSettingsRepository.MIN_DI_SCALE
@@ -289,16 +282,12 @@ object DynamicIslandDimensions {
 }
 
 @Composable
-fun DynamicIslandOverlayRoot(
+fun DynamicIslandSmallOnlyRoot(
     uiState: DynamicIslandUiState,
     settings: FocusSettingsState,
     blockerState: NotificationBlockerState,
-    expandedTopAnchorDp: Float = 52f,
+    catState: FocusCatState = FocusCatState(),
     onIslandClick: () -> Unit,
-    onOutsideClick: () -> Unit,
-    onStartScheduleNow: () -> Unit,
-    onDismissNotificationSummary: () -> Unit,
-    onDismissCelebration: () -> Unit,
     onReturnToLock: () -> Unit
 ) {
     val spec = rememberDynamicIslandVisualSpec(settings.dynamicIslandTheme)
@@ -325,49 +314,138 @@ fun DynamicIslandOverlayRoot(
     }
 
     CompositionLocalProvider(LocalFocusTheme provides spec.palette) {
-        if (uiState.isExpanded && uiState.canExpandOnTap) {
-            ExpandedLargeIslandOverlay(
-                uiState = uiState,
-                spec = spec,
-                blockerState = blockerState,
-                nowMs = nowMs,
-                expandedTopAnchorDp = expandedTopAnchorDp,
-                onIslandClick = onIslandClick,
-                onOutsideClick = onOutsideClick,
-                onStartScheduleNow = onStartScheduleNow,
-                onDismissNotificationSummary = onDismissNotificationSummary,
-                onDismissCelebration = onDismissCelebration
-            )
-        } else {
-            SmallDynamicIslandPill(
-                uiState = uiState,
-                spec = spec,
-                blockerState = blockerState,
-                nowMs = nowMs,
-                scale = scale,
-                heightDp = heightDp,
-                onClick = {
-                    if (uiState.activeKind == ActiveIslandKind.ESSENTIAL_APP) {
-                        onReturnToLock()
-                    } else {
-                        onIslandClick()
-                    }
-                }
-            )
+        SmallDynamicIslandPill(
+            uiState = uiState,
+            settings = settings,
+            spec = spec,
+            blockerState = blockerState,
+            catState = catState,
+            nowMs = nowMs,
+            scale = scale,
+            heightDp = heightDp,
+            onClick = onIslandClick
+        )
+    }
+}
+
+@Composable
+fun DynamicIslandExpandedOnlyRoot(
+    uiState: DynamicIslandUiState,
+    settings: FocusSettingsState,
+    blockerState: NotificationBlockerState,
+    catState: FocusCatState = FocusCatState(),
+    anchorGeometry: SmallPillAnchorGeometry = SmallPillAnchorGeometry(),
+    isPassThroughTopWindow: Boolean = false,
+    onSwipeCollapse: () -> Unit,
+    onOutsideClick: () -> Unit,
+    onStartScheduleNow: () -> Unit,
+    onDelayScheduleTenMin: () -> Unit = {},
+    onDismissNotificationSummary: () -> Unit,
+    onDismissCelebration: () -> Unit,
+    onReturnToLock: () -> Unit = {},
+    onPetCat: (Float) -> Unit = {},
+    onFeedCat: () -> Unit = {}
+) {
+    val spec = rememberDynamicIslandVisualSpec(settings.dynamicIslandTheme)
+    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+
+    val needsSecondTicker = uiState.activeKind == ActiveIslandKind.SCHEDULE_WARNING ||
+        uiState.activeKind == ActiveIslandKind.SETTINGS_PREVIEW ||
+        uiState.activeKind == ActiveIslandKind.ESSENTIAL_APP
+
+    LaunchedEffect(needsSecondTicker) {
+        if (!needsSecondTicker) return@LaunchedEffect
+        while (true) {
+            nowMs = System.currentTimeMillis()
+            delay(1_000L)
         }
+    }
+
+    CompositionLocalProvider(LocalFocusTheme provides spec.palette) {
+        ExpandedLargeIslandOverlay(
+            uiState = uiState,
+            spec = spec,
+            blockerState = blockerState,
+            catState = catState,
+            nowMs = nowMs,
+            anchorGeometry = anchorGeometry,
+            isPassThroughTopWindow = isPassThroughTopWindow,
+            onCollapse = onSwipeCollapse,
+            onOutsideClick = onOutsideClick,
+            onStartScheduleNow = onStartScheduleNow,
+            onDelayScheduleTenMin = onDelayScheduleTenMin,
+            onDismissNotificationSummary = onDismissNotificationSummary,
+            onDismissCelebration = onDismissCelebration,
+            onReturnToLock = onReturnToLock,
+            onPetCat = onPetCat,
+            onFeedCat = onFeedCat
+        )
+    }
+}
+
+@Composable
+fun DynamicIslandOverlayRoot(
+    uiState: DynamicIslandUiState,
+    settings: FocusSettingsState,
+    blockerState: NotificationBlockerState,
+    catState: FocusCatState = FocusCatState(),
+    anchorGeometry: SmallPillAnchorGeometry = SmallPillAnchorGeometry(),
+    isPassThroughTopWindow: Boolean = false,
+    onIslandClick: () -> Unit,
+    onSwipeCollapse: () -> Unit = onIslandClick,
+    onOutsideClick: () -> Unit,
+    onStartScheduleNow: () -> Unit,
+    onDelayScheduleTenMin: () -> Unit = {},
+    onDismissNotificationSummary: () -> Unit,
+    onDismissCelebration: () -> Unit,
+    onReturnToLock: () -> Unit,
+    onPetCat: (Float) -> Unit = {},
+    onFeedCat: () -> Unit = {}
+) {
+    if (uiState.isEffectivelyExpanded) {
+        DynamicIslandExpandedOnlyRoot(
+            uiState = uiState,
+            settings = settings,
+            blockerState = blockerState,
+            catState = catState,
+            anchorGeometry = anchorGeometry,
+            isPassThroughTopWindow = isPassThroughTopWindow,
+            onSwipeCollapse = onSwipeCollapse,
+            onOutsideClick = onOutsideClick,
+            onStartScheduleNow = onStartScheduleNow,
+            onDelayScheduleTenMin = onDelayScheduleTenMin,
+            onDismissNotificationSummary = onDismissNotificationSummary,
+            onDismissCelebration = onDismissCelebration,
+            onReturnToLock = onReturnToLock,
+            onPetCat = onPetCat,
+            onFeedCat = onFeedCat
+        )
+    } else {
+        DynamicIslandSmallOnlyRoot(
+            uiState = uiState,
+            settings = settings,
+            blockerState = blockerState,
+            catState = catState,
+            onIslandClick = onIslandClick,
+            onReturnToLock = onReturnToLock
+        )
     }
 }
 
 /**
- * Sleek Dynamic Island capsule aligned to the front camera punch hole.
- * Uses a symmetric 3-zone wing layout (Left Wing | Camera Cutout Gap | Right Wing) with sharp,
- * legible iconography and high-contrast tabular typography scaled cleanly to height & width.
+ * Crisp high-DPI Dynamic Island capsule aligned to the front camera punch hole.
+ * - Pure black Alignment Guide with crisp white viewfinder brackets & red lens bullseye (for white calibration studio)
+ * - Genuine Dot-Matrix LED icons + DotGothic16 typography in Dot theme
+ * - Real 3D Ginger Tabby face + live mood/purr wave in Focus Cat mode & suspicious eyes in Quick Return
+ * - Zero downward arrows!
  */
 @Composable
 fun SmallDynamicIslandPill(
     uiState: DynamicIslandUiState,
+    settings: FocusSettingsState = FocusSettingsState(),
     spec: DynamicIslandVisualSpec,
     blockerState: NotificationBlockerState,
+    catState: FocusCatState = FocusCatState(),
     nowMs: Long,
     scale: Float,
     heightDp: Int = FocusSettingsRepository.DEFAULT_DI_HEIGHT_DP,
@@ -378,20 +456,9 @@ fun SmallDynamicIslandPill(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.93f else 1f,
+        targetValue = if (isPressed) 0.94f else 1f,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
         label = "small_island_press"
-    )
-
-    val inf = rememberInfiniteTransition(label = "island_led")
-    val ledPulse by inf.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1350, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "led_pulse"
     )
 
     val screenWidthDp = LocalConfiguration.current.screenWidthDp.coerceAtLeast(300).toFloat()
@@ -403,42 +470,42 @@ fun SmallDynamicIslandPill(
     val hPad = (8f + 4.5f * wProgress).dp
 
     if (uiState.activeKind == ActiveIslandKind.ALIGNMENT_GUIDE) {
-        // Precision Camera-Aim Alignment Guide:
-        // Pure crisp white pill + bold black outline + crimson viewfinder bullseye + corner
-        // focus brackets + X/Y center crosshairs so centering on any camera cutout is effortless.
+        // Pure OLED BLACK calibration pill so it stands out with razor-sharp clarity
+        // on the pure WHITE (#FFFFFF) calibration screen!
+        // High-contrast bright white focus corner brackets + crisp crimson camera bullseye.
         Box(
             modifier = modifier
+                .testTag("dynamic_island_black_calibration_pill")
                 .height(pillHeightDp.dp)
                 .width(pillWidthDp.dp)
                 .clip(pillShape)
-                .background(Color.White)
-                .border(width = 2.dp, color = Color.Black, shape = pillShape),
+                .background(Color.Black)
+                .border(width = 1.5.dp, color = Color(0xFF222228), shape = pillShape),
             contentAlignment = Alignment.Center
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val cx = size.width * 0.5f
                 val cy = size.height * 0.5f
-                val aimRed = Color(0xFFD71921)
-                val axisGray = Color(0x66000000)
-                val bracketBlack = Color(0xEE000000)
+                val aimRed = Color(0xFFFF3342)
+                val axisLight = Color.White.copy(alpha = 0.32f)
+                val bracketWhite = Color.White.copy(alpha = 0.94f)
 
-                val ringRadius = (size.height * 0.29f).coerceIn(6.dp.toPx(), 11.5.dp.toPx())
+                val ringRadius = (size.height * 0.28f).coerceIn(5.5.dp.toPx(), 11.dp.toPx())
                 val boxHalf = ringRadius + 3.5.dp.toPx()
                 val bracketLen = (boxHalf * 0.45f).coerceIn(3.5.dp.toPx(), 6.5.dp.toPx())
 
-                // Subtle horizontal alignment axis across both wings (stops cleanly before viewfinder)
                 val edgePad = 10.dp.toPx()
                 val axisStroke = 1.dp.toPx()
                 if (cx - boxHalf - 4.dp.toPx() > edgePad) {
                     drawLine(
-                        color = axisGray,
+                        color = axisLight,
                         start = Offset(edgePad, cy),
                         end = Offset(cx - boxHalf - 3.dp.toPx(), cy),
                         strokeWidth = axisStroke,
                         cap = StrokeCap.Round
                     )
                     drawLine(
-                        color = axisGray,
+                        color = axisLight,
                         start = Offset(cx + boxHalf + 3.dp.toPx(), cy),
                         end = Offset(size.width - edgePad, cy),
                         strokeWidth = axisStroke,
@@ -446,53 +513,45 @@ fun SmallDynamicIslandPill(
                     )
                 }
 
-                // Top & bottom 12-o'clock / 6-o'clock center border ticks
-                val vTickLen = (size.height * 0.14f).coerceIn(3.dp.toPx(), 5.5.dp.toPx())
-                drawLine(
-                    color = aimRed,
-                    start = Offset(cx, 1.5.dp.toPx()),
-                    end = Offset(cx, 1.5.dp.toPx() + vTickLen),
-                    strokeWidth = 1.6.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
-                drawLine(
-                    color = aimRed,
-                    start = Offset(cx, size.height - 1.5.dp.toPx()),
-                    end = Offset(cx, size.height - 1.5.dp.toPx() - vTickLen),
-                    strokeWidth = 1.6.dp.toPx(),
-                    cap = StrokeCap.Round
-                )
+                // Crisp left/right wing symmetry ticks
+                val wingTickX = edgePad + 4.dp.toPx()
+                if (wingTickX < cx - boxHalf - 8.dp.toPx()) {
+                    val tH = 3.dp.toPx()
+                    drawLine(bracketWhite.copy(alpha = 0.65f), Offset(wingTickX, cy - tH), Offset(wingTickX, cy + tH), 1.2.dp.toPx(), StrokeCap.Round)
+                    drawLine(bracketWhite.copy(alpha = 0.65f), Offset(size.width - wingTickX, cy - tH), Offset(size.width - wingTickX, cy + tH), 1.2.dp.toPx(), StrokeCap.Round)
+                }
 
-                // 4 Camera viewfinder focus corner brackets around the punch-hole center
-                val bStroke = 1.6.dp.toPx()
+                // Top & bottom 12/6 o'clock crimson alignment ticks
+                val vTickLen = (size.height * 0.14f).coerceIn(3.dp.toPx(), 5.5.dp.toPx())
+                drawLine(aimRed, Offset(cx, 1.5.dp.toPx()), Offset(cx, 1.5.dp.toPx() + vTickLen), 1.6.dp.toPx(), StrokeCap.Round)
+                drawLine(aimRed, Offset(cx, size.height - 1.5.dp.toPx()), Offset(cx, size.height - 1.5.dp.toPx() - vTickLen), 1.6.dp.toPx(), StrokeCap.Round)
+
+                // 4 Crisp bright white camera viewfinder corner brackets
+                val bStroke = 1.5.dp.toPx()
                 val left = cx - boxHalf
                 val right = cx + boxHalf
                 val top = (cy - boxHalf).coerceAtLeast(3.dp.toPx())
                 val bottom = (cy + boxHalf).coerceAtMost(size.height - 3.dp.toPx())
 
-                // Top-left ⌜
-                drawLine(bracketBlack, Offset(left, top), Offset(left + bracketLen, top), bStroke, StrokeCap.Round)
-                drawLine(bracketBlack, Offset(left, top), Offset(left, top + bracketLen), bStroke, StrokeCap.Round)
-                // Top-right ⌝
-                drawLine(bracketBlack, Offset(right, top), Offset(right - bracketLen, top), bStroke, StrokeCap.Round)
-                drawLine(bracketBlack, Offset(right, top), Offset(right, top + bracketLen), bStroke, StrokeCap.Round)
-                // Bottom-left ⌞
-                drawLine(bracketBlack, Offset(left, bottom), Offset(left + bracketLen, bottom), bStroke, StrokeCap.Round)
-                drawLine(bracketBlack, Offset(left, bottom), Offset(left, bottom - bracketLen), bStroke, StrokeCap.Round)
-                // Bottom-right ⌟
-                drawLine(bracketBlack, Offset(right, bottom), Offset(right - bracketLen, bottom), bStroke, StrokeCap.Round)
-                drawLine(bracketBlack, Offset(right, bottom), Offset(right, bottom - bracketLen), bStroke, StrokeCap.Round)
+                drawLine(bracketWhite, Offset(left, top), Offset(left + bracketLen, top), bStroke, StrokeCap.Round)
+                drawLine(bracketWhite, Offset(left, top), Offset(left, top + bracketLen), bStroke, StrokeCap.Round)
+                drawLine(bracketWhite, Offset(right, top), Offset(right - bracketLen, top), bStroke, StrokeCap.Round)
+                drawLine(bracketWhite, Offset(right, top), Offset(right, top + bracketLen), bStroke, StrokeCap.Round)
+                drawLine(bracketWhite, Offset(left, bottom), Offset(left + bracketLen, bottom), bStroke, StrokeCap.Round)
+                drawLine(bracketWhite, Offset(left, bottom), Offset(left, bottom - bracketLen), bStroke, StrokeCap.Round)
+                drawLine(bracketWhite, Offset(right, bottom), Offset(right - bracketLen, bottom), bStroke, StrokeCap.Round)
+                drawLine(bracketWhite, Offset(right, bottom), Offset(right, bottom - bracketLen), bStroke, StrokeCap.Round)
 
-                // High-contrast crimson camera lens target ring + center dot
+                // Luminous crimson camera target ring & center reticle dot
                 drawCircle(
                     color = aimRed,
                     radius = ringRadius,
                     center = Offset(cx, cy),
-                    style = Stroke(width = 1.7.dp.toPx())
+                    style = Stroke(width = 1.6.dp.toPx())
                 )
                 drawCircle(
-                    color = aimRed,
-                    radius = 2.dp.toPx(),
+                    color = Color.White,
+                    radius = 1.9.dp.toPx(),
                     center = Offset(cx, cy)
                 )
             }
@@ -500,10 +559,9 @@ fun SmallDynamicIslandPill(
         return
     }
 
-    // Transparent touch apron expands the vertical tap target while keeping the visible capsule
-    // sleek and anchored to exact y = windowY.
     Box(
         modifier = modifier
+            .testTag("small_dynamic_island_pill")
             .clickable(
                 interactionSource = interactionSource,
                 indication = null
@@ -531,13 +589,13 @@ fun SmallDynamicIslandPill(
                 .background(spec.smallPillGlowBrush)
                 .drawBehind {
                     if (spec.theme == DynamicIslandTheme.DOT) {
-                        val step = (5.8f + 1.2f * wProgress).dp.toPx()
-                        var x = step * 0.8f
-                        while (x < size.width - step * 0.5f) {
-                            var y = step * 0.7f
-                            while (y < size.height - step * 0.4f) {
+                        val step = (5.2f + 1.1f * wProgress).dp.toPx()
+                        var x = step * 0.75f
+                        while (x < size.width - step * 0.45f) {
+                            var y = step * 0.65f
+                            while (y < size.height - step * 0.35f) {
                                 drawCircle(
-                                    color = Color.White.copy(alpha = 0.045f),
+                                    color = Color.White.copy(alpha = 0.055f),
                                     radius = 0.65.dp.toPx(),
                                     center = Offset(x, y)
                                 )
@@ -547,31 +605,40 @@ fun SmallDynamicIslandPill(
                         }
                     }
                 }
-                .border(width = 1.dp, brush = spec.smallPillBorder, shape = pillShape)
+                .border(width = 0.9.dp, brush = spec.smallPillBorder, shape = pillShape)
                 .padding(horizontal = hPad),
             contentAlignment = Alignment.Center
         ) {
             AnimatedContent(
                 targetState = uiState.activeKind,
                 transitionSpec = {
-                    (fadeIn(tween(200)) + scaleIn(initialScale = 0.88f, animationSpec = tween(220)))
-                        .togetherWith(fadeOut(tween(150)) + scaleOut(targetScale = 0.92f, animationSpec = tween(150)))
+                    (fadeIn(tween(180)) + scaleIn(initialScale = 0.90f, animationSpec = tween(200)))
+                        .togetherWith(fadeOut(tween(130)) + scaleOut(targetScale = 0.94f, animationSpec = tween(130)))
                 },
                 label = "small_island_mode"
             ) { kind ->
                 when (kind) {
+                    ActiveIslandKind.FOCUS_CAT -> {
+                        SmallFocusCatContent(
+                            catState = catState,
+                            spec = spec,
+                            widthProgress = wProgress,
+                            pillHeightDp = pillHeightDp
+                        )
+                    }
                     ActiveIslandKind.ESSENTIAL_APP -> {
                         val info = uiState.essentialApp
                         if (info != null) {
                             SmallEssentialAppContent(
                                 info = info,
+                                catState = catState,
+                                showSuspiciousCat = settings.dynamicIslandCatEnabled,
                                 spec = spec,
                                 nowMs = nowMs,
                                 widthProgress = wProgress,
                                 heightProgress = hProgress,
                                 pillWidthDp = pillWidthDp,
-                                pillHeightDp = pillHeightDp,
-                                ledPulse = ledPulse
+                                pillHeightDp = pillHeightDp
                             )
                         }
                     }
@@ -584,8 +651,7 @@ fun SmallDynamicIslandPill(
                                 nowMs = nowMs,
                                 widthProgress = wProgress,
                                 heightProgress = hProgress,
-                                pillHeightDp = pillHeightDp,
-                                ledPulse = ledPulse
+                                pillHeightDp = pillHeightDp
                             )
                         }
                     }
@@ -598,8 +664,7 @@ fun SmallDynamicIslandPill(
                                 widthProgress = wProgress,
                                 heightProgress = hProgress,
                                 pillWidthDp = pillWidthDp,
-                                pillHeightDp = pillHeightDp,
-                                ledPulse = ledPulse
+                                pillHeightDp = pillHeightDp
                             )
                         }
                     }
@@ -610,8 +675,7 @@ fun SmallDynamicIslandPill(
                             widthProgress = wProgress,
                             heightProgress = hProgress,
                             pillWidthDp = pillWidthDp,
-                            pillHeightDp = pillHeightDp,
-                            ledPulse = ledPulse
+                            pillHeightDp = pillHeightDp
                         )
                     }
                     ActiveIslandKind.SETTINGS_PREVIEW -> {
@@ -619,10 +683,10 @@ fun SmallDynamicIslandPill(
                             spec = spec,
                             widthProgress = wProgress,
                             heightProgress = hProgress,
-                            pillHeightDp = pillHeightDp,
-                            ledPulse = ledPulse
+                            pillHeightDp = pillHeightDp
                         )
                     }
+                    ActiveIslandKind.QUIZ_CAT,
                     ActiveIslandKind.ALIGNMENT_GUIDE,
                     ActiveIslandKind.NONE -> Unit
                 }
@@ -631,10 +695,6 @@ fun SmallDynamicIslandPill(
     }
 }
 
-/**
- * Symmetric 3-zone layout keeping a clean center gap for the front camera punch hole so neither
- * wing can ever collide with the camera cutout at any width (122dp..192dp).
- */
 @Composable
 private fun CompactCameraWingRow(
     widthProgress: Float,
@@ -664,49 +724,98 @@ private fun CompactCameraWingRow(
 
 @Composable
 private fun SmallIslandIconBadge(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    isDotTheme: Boolean,
+    dotGlyph: DotMatrixGlyph,
+    materialIcon: androidx.compose.ui.graphics.vector.ImageVector,
     contentDescription: String?,
     tint: Color,
     pillHeightDp: Float
 ) {
-    val badgeDp = (pillHeightDp * 0.62f).coerceIn(19f, 28f).dp
-    val iconDp = (pillHeightDp * 0.37f).coerceIn(11.5f, 17f).dp
+    val badgeDp = (pillHeightDp * 0.64f).coerceIn(20f, 29f).dp
+    val iconDp = (pillHeightDp * 0.40f).coerceIn(12f, 18f).dp
     Box(
         modifier = Modifier
             .size(badgeDp)
             .clip(CircleShape)
-            .background(tint.copy(alpha = 0.22f))
-            .border(0.75.dp, tint.copy(alpha = 0.42f), CircleShape),
+            .background(tint.copy(alpha = if (isDotTheme) 0.14f else 0.22f))
+            .border(0.8.dp, tint.copy(alpha = 0.44f), CircleShape),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(iconDp)
-        )
+        if (isDotTheme) {
+            DotMatrixGlyphIcon(
+                glyph = dotGlyph,
+                tint = tint,
+                contentDescription = contentDescription,
+                unlitAlpha = 0.06f,
+                modifier = Modifier.size(iconDp)
+            )
+        } else {
+            Icon(
+                imageVector = materialIcon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(iconDp)
+            )
+        }
     }
+}
+
+@Composable
+private fun SmallFocusCatContent(
+    catState: FocusCatState,
+    spec: DynamicIslandVisualSpec,
+    widthProgress: Float,
+    pillHeightDp: Float
+) {
+    val isDot = spec.theme == DynamicIslandTheme.DOT
+    val headSizeDp = (pillHeightDp * 0.80f).coerceIn(23f, 36f).dp
+    val waveWidthDp = (34f + 12f * widthProgress).dp
+    val waveHeightDp = (pillHeightDp * 0.56f).coerceIn(16f, 24f).dp
+
+    CompactCameraWingRow(
+        widthProgress = widthProgress,
+        leftContent = {
+            GingerTabbyFaceCanvas(
+                catState = catState,
+                isSuspiciousMode = false,
+                modifier = Modifier.size(headSizeDp)
+            )
+        },
+        rightContent = {
+            CatMoodAndPurrWaveBadge(
+                catState = catState,
+                isDotTheme = isDot,
+                accentColor = if (isDot) Color(0xFFFFB86B) else spec.palette.primary,
+                modifier = Modifier
+                    .width(waveWidthDp)
+                    .height(waveHeightDp)
+            )
+        }
+    )
 }
 
 @Composable
 private fun SmallEssentialAppContent(
     info: DynamicIslandEssentialApp,
+    catState: FocusCatState,
+    showSuspiciousCat: Boolean,
     spec: DynamicIslandVisualSpec,
     nowMs: Long,
     widthProgress: Float,
     heightProgress: Float,
     pillWidthDp: Float,
-    pillHeightDp: Float,
-    ledPulse: Float
+    pillHeightDp: Float
 ) {
     val palette = spec.palette
+    val isDot = spec.theme == DynamicIslandTheme.DOT
     val timerText = if (info.isScheduled && info.scheduledEndMs != null && info.scheduledEndMs > 0L) {
         formatCompactCountdown(info.scheduledEndMs - nowMs)
     } else {
         formatCompactElapsed(nowMs - info.sessionStartMs)
     }
-    val textSp = (11f + 1.4f * widthProgress + 1.1f * heightProgress).coerceIn(11f, 13.8f).sp
-    val iconTint = if (spec.theme == DynamicIslandTheme.DOT) Color(0xFFFF4D57) else palette.primary
+    val textSp = (11.5f + 1.4f * widthProgress + 1.1f * heightProgress).coerceIn(11.5f, 14.5f).sp
+    val iconTint = if (isDot) Color(0xFFFF3B48) else palette.primary
+    val headSizeDp = (pillHeightDp * 0.80f).coerceIn(23f, 36f).dp
 
     CompactCameraWingRow(
         widthProgress = widthProgress,
@@ -715,17 +824,28 @@ private fun SmallEssentialAppContent(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                SmallIslandIconBadge(
-                    icon = Icons.Filled.Lock,
-                    contentDescription = "Return to Focus Lock",
-                    tint = iconTint,
-                    pillHeightDp = pillHeightDp
-                )
-                if (pillWidthDp >= 174f) {
+                if (showSuspiciousCat) {
+                    // Cat's head replaces the lock icon with suspicious eyes watching the user!
+                    GingerTabbyFaceCanvas(
+                        catState = catState,
+                        isSuspiciousMode = true,
+                        modifier = Modifier.size(headSizeDp)
+                    )
+                } else {
+                    SmallIslandIconBadge(
+                        isDotTheme = isDot,
+                        dotGlyph = DotMatrixGlyph.LOCK,
+                        materialIcon = Icons.Filled.Lock,
+                        contentDescription = "Return to Focus Lock",
+                        tint = iconTint,
+                        pillHeightDp = pillHeightDp
+                    )
+                }
+                if (pillWidthDp >= 176f) {
                     Text(
                         text = info.appLabel,
-                        fontFamily = palette.displayFont,
-                        fontSize = (10.5f + 0.8f * heightProgress).sp,
+                        fontFamily = if (isDot) DotGothic16 else palette.displayFont,
+                        fontSize = (10.5f + 0.7f * heightProgress).sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Color.White.copy(alpha = 0.92f),
                         maxLines = 1,
@@ -738,10 +858,10 @@ private fun SmallEssentialAppContent(
         rightContent = {
             Text(
                 text = timerText,
-                fontFamily = palette.numeralFont,
+                fontFamily = if (isDot) DotGothic16 else palette.numeralFont,
                 fontSize = textSp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.25).sp,
+                letterSpacing = if (isDot) 0.2.sp else (-0.25).sp,
                 color = Color.White,
                 maxLines = 1,
                 softWrap = false,
@@ -758,38 +878,34 @@ private fun SmallScheduleWarningContent(
     nowMs: Long,
     widthProgress: Float,
     heightProgress: Float,
-    pillHeightDp: Float,
-    ledPulse: Float
+    pillHeightDp: Float
 ) {
     val palette = spec.palette
+    val isDot = spec.theme == DynamicIslandTheme.DOT
     val remainingMs = (warning.startTimeMs - nowMs).coerceAtLeast(0L)
     val countdownText = formatCompactCountdown(remainingMs)
-    val textSp = (11.2f + 1.4f * widthProgress + 1.1f * heightProgress).coerceIn(11.2f, 14f).sp
-    val amberGlow = Color(0xFFFFBF47)
+    val textSp = (11.5f + 1.4f * widthProgress + 1.1f * heightProgress).coerceIn(11.5f, 14.5f).sp
+    val amberGlow = Color(0xFFFFC145)
 
-    // Clean timer-only countdown pill: glowing amber clock + pulse on left, crisp countdown timer on right.
     CompactCameraWingRow(
         widthProgress = widthProgress,
         leftContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                SmallIslandIconBadge(
-                    icon = Icons.Outlined.Schedule,
-                    contentDescription = "Upcoming Schedule",
-                    tint = amberGlow,
-                    pillHeightDp = pillHeightDp
-                )
-            }
+            SmallIslandIconBadge(
+                isDotTheme = isDot,
+                dotGlyph = DotMatrixGlyph.CLOCK,
+                materialIcon = Icons.Outlined.Schedule,
+                contentDescription = "Session Heads-Up",
+                tint = amberGlow,
+                pillHeightDp = pillHeightDp
+            )
         },
         rightContent = {
             Text(
                 text = countdownText,
-                fontFamily = palette.numeralFont,
+                fontFamily = if (isDot) DotGothic16 else palette.numeralFont,
                 fontSize = textSp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.25).sp,
+                letterSpacing = if (isDot) 0.2.sp else (-0.25).sp,
                 color = amberGlow,
                 maxLines = 1,
                 softWrap = false,
@@ -806,13 +922,12 @@ private fun SmallCelebrationContent(
     widthProgress: Float,
     heightProgress: Float,
     pillWidthDp: Float,
-    pillHeightDp: Float,
-    ledPulse: Float
+    pillHeightDp: Float
 ) {
     val palette = spec.palette
+    val isDot = spec.theme == DynamicIslandTheme.DOT
     val accent = celebrationAccentColor(celebration.type, palette)
-    val icon = celebrationIcon(celebration.type)
-    val textSp = (10.5f + 1.2f * widthProgress + 1f * heightProgress).coerceIn(10.5f, 13f).sp
+    val textSp = (11f + 1.2f * widthProgress + 1f * heightProgress).coerceIn(11f, 13.8f).sp
     val compactLabel = if (pillWidthDp < 164f) {
         when (celebration.type) {
             DynamicIslandCelebrationType.STREAK -> "${celebration.streakDays}D"
@@ -826,25 +941,22 @@ private fun SmallCelebrationContent(
     CompactCameraWingRow(
         widthProgress = widthProgress,
         leftContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                SmallIslandIconBadge(
-                    icon = icon,
-                    contentDescription = celebration.title,
-                    tint = accent,
-                    pillHeightDp = pillHeightDp
-                )
-            }
+            SmallIslandIconBadge(
+                isDotTheme = isDot,
+                dotGlyph = celebrationDotGlyph(celebration.type),
+                materialIcon = celebrationIcon(celebration.type),
+                contentDescription = celebration.title,
+                tint = accent,
+                pillHeightDp = pillHeightDp
+            )
         },
         rightContent = {
             Text(
                 text = compactLabel,
-                fontFamily = JetBrainsMono,
+                fontFamily = if (isDot) DotGothic16 else JetBrainsMono,
                 fontSize = textSp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.15).sp,
+                letterSpacing = if (isDot) 0.25.sp else (-0.15).sp,
                 color = accent,
                 maxLines = 1,
                 softWrap = false,
@@ -861,52 +973,40 @@ private fun SmallNotificationSummaryContent(
     widthProgress: Float,
     heightProgress: Float,
     pillWidthDp: Float,
-    pillHeightDp: Float,
-    ledPulse: Float
+    pillHeightDp: Float
 ) {
     val palette = spec.palette
+    val isDot = spec.theme == DynamicIslandTheme.DOT
     val count = blockerState.totalBlockedCount
-    val iconTint = if (spec.theme == DynamicIslandTheme.DOT) Color(0xFFFF4D57) else palette.primary
-    val textSp = (11f + 1.2f * widthProgress + 1.1f * heightProgress).coerceIn(11f, 13.5f).sp
+    val iconTint = if (isDot) Color(0xFFFF3B48) else palette.primary
+    val textSp = (11.5f + 1.2f * widthProgress + 1.1f * heightProgress).coerceIn(11.5f, 14f).sp
     val countLabel = if (pillWidthDp >= 166f) "$count NEW" else "$count"
 
+    // Clean, minimal Missed Alerts pill — NO down arrow!
     CompactCameraWingRow(
         widthProgress = widthProgress,
         leftContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                SmallIslandIconBadge(
-                    icon = Icons.Outlined.NotificationsOff,
-                    contentDescription = "Blocked notifications",
-                    tint = iconTint,
-                    pillHeightDp = pillHeightDp
-                )
-            }
+            SmallIslandIconBadge(
+                isDotTheme = isDot,
+                dotGlyph = DotMatrixGlyph.BELL_OFF,
+                materialIcon = Icons.Outlined.NotificationsOff,
+                contentDescription = "Missed Alerts",
+                tint = iconTint,
+                pillHeightDp = pillHeightDp
+            )
         },
         rightContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                Text(
-                    text = countLabel,
-                    fontFamily = JetBrainsMono,
-                    fontSize = textSp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                    softWrap = false,
-                    style = TextStyle(fontFeatureSettings = "tnum")
-                )
-                Icon(
-                    imageVector = Icons.Outlined.KeyboardArrowDown,
-                    contentDescription = "Expand summary",
-                    tint = iconTint,
-                    modifier = Modifier.size((13f + 2f * heightProgress).dp)
-                )
-            }
+            Text(
+                text = countLabel,
+                fontFamily = if (isDot) DotGothic16 else JetBrainsMono,
+                fontSize = textSp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = if (isDot) 0.25.sp else 0.sp,
+                color = Color.White,
+                maxLines = 1,
+                softWrap = false,
+                style = TextStyle(fontFeatureSettings = "tnum")
+            )
         }
     )
 }
@@ -916,35 +1016,32 @@ private fun SmallSettingsPreviewContent(
     spec: DynamicIslandVisualSpec,
     widthProgress: Float,
     heightProgress: Float,
-    pillHeightDp: Float,
-    ledPulse: Float
+    pillHeightDp: Float
 ) {
     val palette = spec.palette
-    val iconTint = if (spec.theme == DynamicIslandTheme.DOT) Color(0xFFFF4D57) else palette.primary
-    val textSp = (11f + 1.4f * widthProgress + 1.1f * heightProgress).coerceIn(11f, 13.8f).sp
+    val isDot = spec.theme == DynamicIslandTheme.DOT
+    val iconTint = if (isDot) Color(0xFFFF3B48) else palette.primary
+    val textSp = (11.5f + 1.4f * widthProgress + 1.1f * heightProgress).coerceIn(11.5f, 14.5f).sp
 
     CompactCameraWingRow(
         widthProgress = widthProgress,
         leftContent = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                SmallIslandIconBadge(
-                    icon = Icons.Filled.Lock,
-                    contentDescription = "Live preview",
-                    tint = iconTint,
-                    pillHeightDp = pillHeightDp
-                )
-            }
+            SmallIslandIconBadge(
+                isDotTheme = isDot,
+                dotGlyph = DotMatrixGlyph.LOCK,
+                materialIcon = Icons.Filled.Lock,
+                contentDescription = "Live preview",
+                tint = iconTint,
+                pillHeightDp = pillHeightDp
+            )
         },
         rightContent = {
             Text(
                 text = "05:00",
-                fontFamily = palette.numeralFont,
+                fontFamily = if (isDot) DotGothic16 else palette.numeralFont,
                 fontSize = textSp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.25).sp,
+                letterSpacing = if (isDot) 0.2.sp else (-0.25).sp,
                 color = Color.White,
                 maxLines = 1,
                 softWrap = false,
@@ -955,116 +1052,249 @@ private fun SmallSettingsPreviewContent(
 }
 
 /**
- * Industrial-grade detached expanded Dynamic Island card anchored cleanly underneath the small
- * island / camera cutout with generous left & right breathing room (22dp+) and deeply curved
- * 36dp corners. Springs organically downward from the cutout on open and smoothly collapses
- * back upward into the cutout on close/dismiss.
+ * Modern fluid-elastic Expanded Dynamic Island overlay:
+ * - Zero black leftover pill in the cutout: ONLY the expanded island card itself is rendered!
+ * - Zero top-left flash: runs in its own dedicated WindowManager window while blooming smoothly
+ *   out of the exact small-pill anchor width, Y position, and capsule corner radius using lively
+ *   spring physics + staggered content reveal + rubber-band swipe-up collapse.
+ * - For Unlock Quiz (`QUIZ_CAT`), collapses its dimensions tightly around the Ginger Tabby cat ONLY
+ *   with zero extra chrome or text.
  */
 @Composable
 private fun ExpandedLargeIslandOverlay(
     uiState: DynamicIslandUiState,
     spec: DynamicIslandVisualSpec,
     blockerState: NotificationBlockerState,
+    catState: FocusCatState,
     nowMs: Long,
-    expandedTopAnchorDp: Float,
-    onIslandClick: () -> Unit,
+    anchorGeometry: SmallPillAnchorGeometry,
+    isPassThroughTopWindow: Boolean,
+    onCollapse: () -> Unit,
     onOutsideClick: () -> Unit,
     onStartScheduleNow: () -> Unit,
+    onDelayScheduleTenMin: () -> Unit,
     onDismissNotificationSummary: () -> Unit,
-    onDismissCelebration: () -> Unit
+    onDismissCelebration: () -> Unit,
+    onReturnToLock: () -> Unit,
+    onPetCat: (Float) -> Unit,
+    onFeedCat: () -> Unit
 ) {
     val palette = spec.palette
     val haptics = rememberFocusHaptics()
     val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
     val outsideInteraction = remember { MutableInteractionSource() }
     val cardInteraction = remember { MutableInteractionSource() }
-    val cardShape = remember { RoundedCornerShape(36.dp) }
-    val topMargin = expandedTopAnchorDp.coerceIn(36f, 150f).dp
+    val isQuizJudge = uiState.activeKind == ActiveIslandKind.QUIZ_CAT
+    val canCollapse = uiState.canCollapse
 
-    val expandProgress = remember { Animatable(0f) }
+    // Positioned cleanly right below the camera cutout
+    val topMargin = if (isQuizJudge) {
+        (anchorGeometry.topDp + anchorGeometry.heightDp + 4f).coerceIn(32f, 84f).dp
+    } else {
+        anchorGeometry.expandedTopDp.coerceIn(36f, 134f).dp
+    }
+
+    val targetCardWidthDp = if (isQuizJudge) {
+        174f
+    } else {
+        (anchorGeometry.screenWidthDp - 40f).coerceIn(260f, 384f)
+    }
+    val startScaleX = (anchorGeometry.widthDp / targetCardWidthDp).coerceIn(0.32f, 0.92f)
+    val anchorCenterXFrac = if (isQuizJudge) {
+        0.5f
+    } else {
+        ((anchorGeometry.leftDp + anchorGeometry.widthDp * 0.5f) /
+            anchorGeometry.screenWidthDp.coerceAtLeast(300f)).coerceIn(0.18f, 0.82f)
+    }
+
+    val shellProgress = remember { Animatable(0f) }
+    val contentProgress = remember { Animatable(0f) }
     val scrimProgress = remember { Animatable(0f) }
+    val dragOffsetAnim = remember { Animatable(0f) }
     var isClosing by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(uiState.activeKind) {
+        isClosing = false
+        dragOffsetAnim.snapTo(0f)
+        shellProgress.snapTo(0f)
+        contentProgress.snapTo(0f)
+        scrimProgress.snapTo(0f)
+
         launch {
             scrimProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
             )
         }
-        expandProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = 0.74f,
-                stiffness = 380f
+        launch {
+            shellProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = 0.70f,
+                    stiffness = 340f
+                )
             )
-        )
+        }
+        launch {
+            contentProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = 240,
+                    delayMillis = 55,
+                    easing = CubicBezierEasing(0.18f, 0.9f, 0.24f, 1f)
+                )
+            )
+        }
     }
 
     fun animateCloseAndRun(onFinished: () -> Unit) {
-        if (isClosing) return
+        if (isClosing || !canCollapse) return
         isClosing = true
         scope.launch {
             launch {
-                scrimProgress.animateTo(
+                contentProgress.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 105, easing = FastOutSlowInEasing)
                 )
             }
-            expandProgress.animateTo(
+            launch {
+                scrimProgress.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing)
+                )
+            }
+            shellProgress.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(durationMillis = 185, easing = FastOutSlowInEasing)
+                animationSpec = spring(
+                    dampingRatio = 0.86f,
+                    stiffness = 500f
+                )
             )
             onFinished()
         }
     }
 
-    val p = expandProgress.value.coerceIn(0f, 1.08f)
+    val p = shellProgress.value
+    val clampedP = p.coerceIn(0f, 1.08f)
+    val c = contentProgress.value.coerceIn(0f, 1f)
     val s = scrimProgress.value.coerceIn(0f, 1f)
+    val dragUpPx = dragOffsetAnim.value
+    val dragCollapseFrac = ((-dragUpPx) / with(density) { 130.dp.toPx() }).coerceIn(0f, 0.55f)
+    val effectiveP = (clampedP - dragCollapseFrac * 0.58f).coerceIn(0.02f, 1.08f)
 
-    Box(
-        modifier = Modifier
+    // Dynamic capsule-to-card corner radius morph
+    val targetCornerDp = if (isQuizJudge) 28f else 34f
+    val dynamicCornerDp = (targetCornerDp + (50f - targetCornerDp) * (1f - effectiveP.coerceIn(0f, 1f))).dp
+    val cardShape = RoundedCornerShape(dynamicCornerDp)
+
+    val rootModifier = when {
+        isQuizJudge -> Modifier.padding(bottom = 8.dp)
+        isPassThroughTopWindow -> Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+        else -> Modifier
             .fillMaxSize()
             .background(spec.scrimColor.copy(alpha = spec.scrimColor.alpha * s))
             .clickable(
                 interactionSource = outsideInteraction,
                 indication = null
             ) {
-                haptics.tick()
-                animateCloseAndRun(onOutsideClick)
+                if (canCollapse) {
+                    haptics.tick()
+                    animateCloseAndRun(onOutsideClick)
+                }
             }
-    ) {
-        Box(
-            modifier = Modifier
+    }
+
+    Box(modifier = rootModifier) {
+        val swipeUpModifier = if (canCollapse) {
+            Modifier.pointerInput(canCollapse) {
+                val collapseTriggerPx = with(density) { 38.dp.toPx() }
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (-dragOffsetAnim.value >= collapseTriggerPx) {
+                            haptics.tick()
+                            animateCloseAndRun(onCollapse)
+                        } else {
+                            // Playful elastic snap-back if user didn't swipe far enough
+                            scope.launch {
+                                dragOffsetAnim.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = spring(
+                                        dampingRatio = 0.62f,
+                                        stiffness = 460f
+                                    )
+                                )
+                            }
+                        }
+                    },
+                    onDragCancel = {
+                        scope.launch {
+                            dragOffsetAnim.animateTo(0f, spring(dampingRatio = 0.68f, stiffness = 460f))
+                        }
+                    },
+                    onVerticalDrag = { _, dragAmount ->
+                        if (dragAmount < 0f || dragOffsetAnim.value < 0f) {
+                            val next = (dragOffsetAnim.value + dragAmount).coerceIn(-210f, 0f)
+                            scope.launch { dragOffsetAnim.snapTo(next) }
+                        }
+                    }
+                )
+            }
+        } else {
+            Modifier
+        }
+
+        val cardSizeModifier = if (isQuizJudge) {
+            Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = topMargin, start = 10.dp, end = 10.dp)
+                .width(174.dp)
+        } else {
+            Modifier
                 .align(Alignment.TopCenter)
                 .fillMaxWidth()
                 .widthIn(max = 384.dp)
-                .padding(top = topMargin, start = 22.dp, end = 22.dp)
+                .padding(top = topMargin, start = 20.dp, end = 20.dp)
+        }
+
+        Box(
+            modifier = cardSizeModifier
                 .graphicsLayer {
-                    transformOrigin = TransformOrigin(0.5f, 0f)
-                    scaleX = 0.54f + 0.46f * p
-                    scaleY = 0.36f + 0.64f * p
-                    translationY = (-24f * (1f - p.coerceAtMost(1f))) * density
-                    alpha = (p * 1.85f).coerceIn(0f, 1f)
+                    transformOrigin = TransformOrigin(anchorCenterXFrac, 0f)
+                    scaleX = startScaleX + (1f - startScaleX) * effectiveP
+                    scaleY = 0.24f + 0.76f * effectiveP
+                    val pullUpDp = (anchorGeometry.topDp - topMargin.value) * (1f - effectiveP.coerceAtMost(1f))
+                    translationY = (pullUpDp * density.density) + (dragUpPx * 0.42f)
+                    alpha = (effectiveP * 3.4f).coerceIn(0f, 1f)
                 }
                 .shadow(
-                    elevation = 22.dp,
+                    elevation = if (isQuizJudge) 16.dp else 22.dp,
                     shape = cardShape,
-                    ambientColor = Color.Black.copy(alpha = 0.7f),
-                    spotColor = Color.Black.copy(alpha = 0.8f)
+                    ambientColor = Color.Black.copy(alpha = 0.72f),
+                    spotColor = Color.Black.copy(alpha = 0.85f)
                 )
                 .clip(cardShape)
-                .background(spec.largeCardFill)
+                .background(if (isQuizJudge) Color(0xFA030305) else spec.largeCardFill)
                 .drawBehind {
-                    if (spec.theme == DynamicIslandTheme.DOT) {
-                        val step = 12.dp.toPx()
-                        var x = step * 0.8f
-                        while (x < size.width - step * 0.5f) {
-                            var y = step * 0.8f
-                            while (y < size.height - step * 0.5f) {
+                    if (isQuizJudge) {
+                        // Ultra-clean obsidian stage for cat-only Quiz Judge
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0f to Color.White.copy(alpha = 0.05f),
+                                0.30f to Color.Transparent
+                            )
+                        )
+                    } else if (spec.theme == DynamicIslandTheme.DOT) {
+                        val step = 11.dp.toPx()
+                        var x = step * 0.75f
+                        while (x < size.width - step * 0.45f) {
+                            var y = step * 0.75f
+                            while (y < size.height - step * 0.45f) {
                                 drawCircle(
-                                    color = Color.White.copy(alpha = 0.032f),
-                                    radius = 0.8.dp.toPx(),
+                                    color = Color.White.copy(alpha = 0.036f),
+                                    radius = 0.75.dp.toPx(),
                                     center = Offset(x, y)
                                 )
                                 y += step
@@ -1073,8 +1303,8 @@ private fun ExpandedLargeIslandOverlay(
                         }
                         drawRect(
                             brush = Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = 0.055f),
-                                0.24f to Color.Transparent
+                                0f to Color.White.copy(alpha = 0.06f),
+                                0.22f to Color.Transparent
                             )
                         )
                     } else {
@@ -1087,19 +1317,58 @@ private fun ExpandedLargeIslandOverlay(
                     }
                 }
                 .border(width = 1.dp, brush = spec.largeCardBorder, shape = cardShape)
+                .then(swipeUpModifier)
                 .clickable(
                     interactionSource = cardInteraction,
                     indication = null
                 ) {
-                    // Consume card background taps so they don't bubble to outside scrim
+                    // Consume background taps
                 }
-                .padding(horizontal = 18.dp, vertical = 18.dp)
+                .padding(
+                    horizontal = if (isQuizJudge) 10.dp else 18.dp,
+                    vertical = if (isQuizJudge) 10.dp else 16.dp
+                )
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val contentReveal = (c * (1f - dragCollapseFrac * 0.45f)).coerceIn(0f, 1f)
+                        alpha = contentReveal
+                        scaleX = 0.94f + 0.06f * contentReveal
+                        scaleY = 0.94f + 0.06f * contentReveal
+                        translationY = (1f - contentReveal) * 8f * density.density
+                    },
+                verticalArrangement = Arrangement.spacedBy(if (isQuizJudge) 0.dp else 12.dp)
             ) {
                 when (uiState.activeKind) {
+                    ActiveIslandKind.FOCUS_CAT -> {
+                        LargeFocusCatHabitatContent(
+                            catState = catState,
+                            spec = spec,
+                            onPet = onPetCat,
+                            onFeed = onFeedCat
+                        )
+                    }
+                    ActiveIslandKind.QUIZ_CAT -> {
+                        LargeQuizJudgeCatContent(
+                            catState = catState,
+                            onPet = onPetCat
+                        )
+                    }
+                    ActiveIslandKind.ESSENTIAL_APP -> {
+                        val essential = uiState.essentialApp
+                        if (essential != null) {
+                            LargeEssentialAppCatReturnContent(
+                                essentialApp = essential,
+                                catState = catState,
+                                spec = spec,
+                                nowMs = nowMs,
+                                onPet = onPetCat,
+                                onReturnToLock = { animateCloseAndRun(onReturnToLock) }
+                            )
+                        }
+                    }
                     ActiveIslandKind.SCHEDULE_WARNING -> {
                         val warning = uiState.scheduleWarning
                         if (warning != null) {
@@ -1107,8 +1376,8 @@ private fun ExpandedLargeIslandOverlay(
                                 warning = warning,
                                 spec = spec,
                                 nowMs = nowMs,
-                                onCollapse = { animateCloseAndRun(onIslandClick) },
-                                onStartNow = { animateCloseAndRun(onStartScheduleNow) }
+                                onStartNow = { animateCloseAndRun(onStartScheduleNow) },
+                                onDelayTenMin = { animateCloseAndRun(onDelayScheduleTenMin) }
                             )
                         }
                     }
@@ -1116,7 +1385,6 @@ private fun ExpandedLargeIslandOverlay(
                         LargeNotificationSummaryCardContent(
                             blockerState = blockerState,
                             spec = spec,
-                            onCollapse = { animateCloseAndRun(onIslandClick) },
                             onOkDismiss = { animateCloseAndRun(onDismissNotificationSummary) }
                         )
                     }
@@ -1133,573 +1401,31 @@ private fun ExpandedLargeIslandOverlay(
                     ActiveIslandKind.SETTINGS_PREVIEW -> {
                         LargeSettingsPreviewCardContent(
                             spec = spec,
-                            onCollapse = { animateCloseAndRun(onIslandClick) }
+                            onCollapse = { animateCloseAndRun(onCollapse) }
                         )
                     }
-                    ActiveIslandKind.ESSENTIAL_APP,
                     ActiveIslandKind.ALIGNMENT_GUIDE,
                     ActiveIslandKind.NONE -> Unit
                 }
-            }
-        }
-    }
-}
 
-@Composable
-private fun LargeScheduleWarningCardContent(
-    warning: DynamicIslandScheduleWarning,
-    spec: DynamicIslandVisualSpec,
-    nowMs: Long,
-    onCollapse: () -> Unit,
-    onStartNow: () -> Unit
-) {
-    val palette = spec.palette
-    val haptics = rememberFocusHaptics()
-    val totalLeadMs = (warning.warningMinutesBefore.coerceAtLeast(1) * 60_000L).toFloat()
-    val remainingMs = (warning.startTimeMs - nowMs).coerceAtLeast(0L)
-    val progress = (1f - (remainingMs.toFloat() / totalLeadMs)).coerceIn(0f, 1f)
-    val timeFmt = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(palette.warning.copy(alpha = 0.16f))
-                    .border(0.8.dp, palette.warning.copy(alpha = 0.35f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Schedule,
-                    contentDescription = null,
-                    tint = palette.warning,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
-            Column {
-                Text(
-                    text = if (spec.theme == DynamicIslandTheme.DOT) "SCHEDULE COUNTDOWN" else "Upcoming Focus Block",
-                    fontFamily = if (spec.theme == DynamicIslandTheme.DOT) JetBrainsMono else palette.bodyFont,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = if (spec.theme == DynamicIslandTheme.DOT) 0.9.sp else 0.sp,
-                    color = palette.warning
-                )
-                Text(
-                    text = warning.scheduleName,
-                    fontFamily = palette.displayFont,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Surface(
-            onClick = {
-                haptics.tick()
-                onCollapse()
-            },
-            shape = CircleShape,
-            color = spec.largeCardSubFill,
-            border = BorderStroke(0.75.dp, palette.border.copy(alpha = 0.65f))
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.KeyboardArrowUp,
-                contentDescription = "Collapse to small island",
-                tint = palette.textSecondary,
-                modifier = Modifier.padding(8.dp).size(18.dp)
-            )
-        }
-    }
-
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = spec.largeCardSubFill,
-        border = BorderStroke(0.85.dp, palette.border.copy(alpha = 0.6f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Column {
-                    Text(
-                        text = "Starts in",
-                        fontFamily = palette.bodyFont,
-                        fontSize = 11.5.sp,
-                        color = palette.textSecondary
-                    )
-                    Text(
-                        text = formatShortCountdown(remainingMs),
-                        fontFamily = palette.numeralFont,
-                        fontSize = 28.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary,
-                        style = TextStyle(fontFeatureSettings = "tnum")
-                    )
-                }
-
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = "Window",
-                        fontFamily = palette.bodyFont,
-                        fontSize = 11.sp,
-                        color = palette.textSecondary
-                    )
-                    Text(
-                        text = "${timeFmt.format(Date(warning.startTimeMs))} → ${timeFmt.format(Date(warning.endTimeMs))}",
-                        fontFamily = JetBrainsMono,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.textPrimary
-                    )
-                }
-            }
-
-            if (spec.theme == DynamicIslandTheme.DOT) {
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                ) {
-                    val dotCount = 26
-                    val radius = 2.dp.toPx()
-                    val step = (size.width - radius * 2f) / (dotCount - 1).coerceAtLeast(1)
-                    val litCount = (progress * dotCount).toInt().coerceIn(1, dotCount)
-                    val cy = size.height * 0.5f
-                    for (i in 0 until dotCount) {
-                        val cx = radius + i * step
-                        val isLit = i < litCount
-                        drawCircle(
-                            color = if (isLit) palette.warning else palette.borderHighlight.copy(alpha = 0.45f),
-                            radius = if (isLit) radius else radius * 0.72f,
-                            center = Offset(cx, cy)
+                // Subtle swipe-up pill handle indicator for collapsible islands (NOT an arrow!)
+                if (canCollapse) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(34.dp)
+                                .height(3.5.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.22f))
                         )
                     }
                 }
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(palette.border.copy(alpha = 0.6f))
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progress.coerceAtLeast(0.04f))
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(palette.warning)
-                    )
-                }
             }
         }
-    }
-
-    Button(
-        onClick = {
-            haptics.confirm()
-            onStartNow()
-        },
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = palette.primary,
-            contentColor = palette.onPrimary
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Filled.Lock,
-            contentDescription = null,
-            modifier = Modifier.size(17.dp)
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-            text = "Start Now",
-            fontFamily = palette.bodyFont,
-            fontSize = 14.5.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-            contentDescription = null,
-            modifier = Modifier.size(15.dp)
-        )
-    }
-}
-
-@Composable
-private fun LargeNotificationSummaryCardContent(
-    blockerState: NotificationBlockerState,
-    spec: DynamicIslandVisualSpec,
-    onCollapse: () -> Unit,
-    onOkDismiss: () -> Unit
-) {
-    val palette = spec.palette
-    val haptics = rememberFocusHaptics()
-    val screenHeightDp = LocalConfiguration.current.screenHeightDp
-    val listMaxHeight = (screenHeightDp * 0.42f).coerceIn(210f, 360f).dp
-
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        BlockedNotificationSummaryContent(
-            blockerState = blockerState,
-            palette = palette,
-            maxListHeight = listMaxHeight,
-            headerIconSize = 36.dp,
-            trailingHeaderAction = {
-                Surface(
-                    onClick = {
-                        haptics.tick()
-                        onCollapse()
-                    },
-                    shape = CircleShape,
-                    color = spec.largeCardSubFill,
-                    border = BorderStroke(0.75.dp, palette.border.copy(alpha = 0.65f))
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.KeyboardArrowUp,
-                        contentDescription = "Minimize to small island",
-                        tint = palette.textSecondary,
-                        modifier = Modifier.padding(7.dp).size(18.dp)
-                    )
-                }
-            }
-        )
-    }
-
-    Button(
-        onClick = {
-            haptics.confirm()
-            onOkDismiss()
-        },
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = palette.primary,
-            contentColor = palette.onPrimary
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.Check,
-            contentDescription = null,
-            modifier = Modifier.size(17.dp)
-        )
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = "OK",
-            fontFamily = palette.bodyFont,
-            fontWeight = FontWeight.Bold,
-            fontSize = 14.5.sp
-        )
-    }
-}
-
-@Composable
-private fun LargeCelebrationCardContent(
-    celebration: DynamicIslandCelebration,
-    spec: DynamicIslandVisualSpec,
-    onDismiss: () -> Unit
-) {
-    val palette = spec.palette
-    val haptics = rememberFocusHaptics()
-    val accent = celebrationAccentColor(celebration.type, palette)
-    val icon = celebrationIcon(celebration.type)
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(accent.copy(alpha = 0.18f))
-                .border(0.8.dp, accent.copy(alpha = 0.35f), CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = celebration.badgeText,
-                fontFamily = JetBrainsMono,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp,
-                color = accent
-            )
-            Text(
-                text = celebration.title,
-                fontFamily = palette.displayFont,
-                fontSize = 18.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
-            )
-            Text(
-                text = celebration.subtitle,
-                fontFamily = palette.bodyFont,
-                fontSize = 12.sp,
-                color = palette.textSecondary
-            )
-        }
-
-        Surface(
-            onClick = {
-                haptics.tap()
-                onDismiss()
-            },
-            shape = CircleShape,
-            color = spec.largeCardSubFill,
-            border = BorderStroke(0.75.dp, palette.border.copy(alpha = 0.65f))
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Close,
-                contentDescription = "Dismiss celebration",
-                tint = palette.textSecondary,
-                modifier = Modifier.padding(8.dp).size(17.dp)
-            )
-        }
-    }
-
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = spec.largeCardSubFill,
-        border = BorderStroke(0.85.dp, accent.copy(alpha = 0.32f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            StatChip(label = "RANK", value = celebration.rankTitle.ifBlank { "Initiate" }, color = palette.primary)
-            StatChip(label = "STREAK", value = "${celebration.streakDays}d", color = palette.warning)
-            StatChip(label = "TODAY", value = "${celebration.goalPercent}%", color = palette.success)
-            if (celebration.xpDeltaText.isNotBlank()) {
-                StatChip(label = "XP", value = celebration.xpDeltaText, color = accent)
-            }
-        }
-    }
-
-    Button(
-        onClick = {
-            haptics.confirm()
-            onDismiss()
-        },
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = accent,
-            contentColor = Color.Black
-        ),
-        modifier = Modifier.fillMaxWidth().height(44.dp)
-    ) {
-        Text(
-            text = "Keep Going",
-            fontFamily = palette.bodyFont,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-@Composable
-private fun LargeSettingsPreviewCardContent(
-    spec: DynamicIslandVisualSpec,
-    onCollapse: () -> Unit
-) {
-    val palette = spec.palette
-    val haptics = rememberFocusHaptics()
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = if (spec.theme == DynamicIslandTheme.DOT) "DOT EXPANDED ISLAND" else "MATERIAL YOU EXPANDED",
-                fontFamily = JetBrainsMono,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp,
-                color = palette.primary
-            )
-            Text(
-                text = "Live Expanded Preview",
-                fontFamily = palette.displayFont,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
-            )
-        }
-
-        Surface(
-            onClick = {
-                haptics.tick()
-                onCollapse()
-            },
-            shape = CircleShape,
-            color = spec.largeCardSubFill,
-            border = BorderStroke(0.75.dp, palette.border.copy(alpha = 0.65f))
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.KeyboardArrowUp,
-                contentDescription = "Collapse preview",
-                tint = palette.textSecondary,
-                modifier = Modifier.padding(8.dp).size(18.dp)
-            )
-        }
-    }
-
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = spec.largeCardSubFill,
-        border = BorderStroke(0.85.dp, palette.border.copy(alpha = 0.65f)),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text(
-            text = "Schedule warnings, milestone celebrations, and your silenced notification digest smoothly expand right underneath your camera cutout like this.",
-            fontFamily = palette.bodyFont,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
-            color = palette.textSecondary,
-            modifier = Modifier.padding(14.dp)
-        )
-    }
-
-    Button(
-        onClick = {
-            haptics.tap()
-            onCollapse()
-        },
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = palette.primary,
-            contentColor = palette.onPrimary
-        ),
-        modifier = Modifier.fillMaxWidth().height(44.dp)
-    ) {
-        Text("Collapse Preview", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-    }
-}
-
-@Composable
-private fun StatChip(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = label,
-            fontFamily = JetBrainsMono,
-            fontSize = 9.sp,
-            letterSpacing = 0.7.sp,
-            color = Color(0xFF9494A0)
-        )
-        Text(
-            text = value,
-            fontFamily = JetBrainsMono,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = color
-        )
-    }
-}
-
-@Composable
-private fun PulsingStatusDot(
-    color: Color,
-    pulse: Float,
-    dotDp: Float
-) {
-    Canvas(modifier = Modifier.size(dotDp.dp)) {
-        drawCircle(
-            color = color.copy(alpha = 0.30f * pulse),
-            radius = size.minDimension * 0.5f
-        )
-        drawCircle(
-            color = color.copy(alpha = 0.75f + 0.25f * pulse),
-            radius = size.minDimension * 0.28f
-        )
-    }
-}
-
-private fun celebrationAccentColor(
-    type: DynamicIslandCelebrationType,
-    palette: FocusThemePalette
-): Color = when (type) {
-    DynamicIslandCelebrationType.RANK_UP -> palette.primary
-    DynamicIslandCelebrationType.DAILY_GOAL -> palette.success
-    DynamicIslandCelebrationType.STREAK -> palette.warning
-}
-
-private fun celebrationIcon(type: DynamicIslandCelebrationType) = when (type) {
-    DynamicIslandCelebrationType.RANK_UP -> Icons.Outlined.Bolt
-    DynamicIslandCelebrationType.DAILY_GOAL -> Icons.Outlined.EmojiEvents
-    DynamicIslandCelebrationType.STREAK -> Icons.Outlined.LocalFireDepartment
-}
-
-private fun formatShortCountdown(remainingMs: Long): String {
-    val totalSec = (remainingMs.coerceAtLeast(0L) + 999L) / 1000L
-    val hours = totalSec / 3600L
-    val mins = (totalSec % 3600L) / 60L
-    val secs = totalSec % 60L
-    return when {
-        hours > 0 -> String.format(Locale.US, "%dh %02dm", hours, mins)
-        else -> String.format(Locale.US, "%02d:%02d", mins, secs)
-    }
-}
-
-private fun formatCompactCountdown(remainingMs: Long): String {
-    val totalSec = (remainingMs.coerceAtLeast(0L) + 999L) / 1000L
-    val hours = totalSec / 3600L
-    val mins = (totalSec % 3600L) / 60L
-    val secs = totalSec % 60L
-    return when {
-        hours > 0 -> String.format(Locale.US, "%dh%02d", hours, mins)
-        else -> String.format(Locale.US, "%02d:%02d", mins, secs)
-    }
-}
-
-private fun formatCompactElapsed(elapsedMs: Long): String {
-    val totalSec = elapsedMs.coerceAtLeast(0L) / 1000L
-    val mins = totalSec / 60L
-    val secs = totalSec % 60L
-    return if (mins >= 60L) {
-        val hours = mins / 60L
-        val remMins = mins % 60L
-        String.format(Locale.US, "%dh%02d", hours, remMins)
-    } else {
-        String.format(Locale.US, "%02d:%02d", mins, secs)
     }
 }

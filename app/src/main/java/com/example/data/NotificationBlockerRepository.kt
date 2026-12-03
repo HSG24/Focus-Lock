@@ -34,7 +34,8 @@ data class BlockedAppGroup(
 data class NotificationBlockerState(
     val activeSessionBlocked: List<BlockedNotificationItem> = emptyList(),
     val lastSessionSummary: List<BlockedNotificationItem> = emptyList(),
-    val showSummarySheet: Boolean = false
+    val showSummarySheet: Boolean = false,
+    val pendingSwatCount: Int = 0
 ) {
     private val uniqueLastSummary: List<BlockedNotificationItem>
         get() = NotificationBlockerRepository.deduplicateItems(lastSessionSummary)
@@ -52,6 +53,14 @@ data class NotificationBlockerState(
             .sortedByDescending { it.count }
 
     val totalBlockedCount: Int get() = uniqueLastSummary.size
+
+    /**
+     * Live blocked count shown on the Focus Lock screen: waits for the expanded Focus Cat to
+     * bat away newly arriving notifications, and matches [activeSessionBlocked.size] immediately
+     * when the island is collapsed or disabled.
+     */
+    val displayedActiveBlockedCount: Int
+        get() = (activeSessionBlocked.size - pendingSwatCount).coerceAtLeast(0)
 }
 
 object NotificationBlockerRepository {
@@ -63,6 +72,9 @@ object NotificationBlockerRepository {
 
     @Volatile
     private var _state: MutableStateFlow<NotificationBlockerState>? = null
+
+    @Volatile
+    private var pendingSwatBuffer: Int = 0
 
     fun observe(context: Context): StateFlow<NotificationBlockerState> {
         val appContext = context.applicationContext
@@ -89,11 +101,30 @@ object NotificationBlockerRepository {
 
     @Synchronized
     fun startFreshSession(context: Context) {
+        pendingSwatBuffer = 0
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit()
             .putString(KEY_ACTIVE_ITEMS, "[]")
             .apply()
         _state?.value = readState(prefs)
+    }
+
+    @Synchronized
+    fun releaseOneSwattedNotification() {
+        if (pendingSwatBuffer <= 0) return
+        pendingSwatBuffer = (pendingSwatBuffer - 1).coerceAtLeast(0)
+        _state?.let { flow ->
+            flow.value = flow.value.copy(pendingSwatCount = pendingSwatBuffer)
+        }
+    }
+
+    @Synchronized
+    fun flushPendingSwatCounts() {
+        if (pendingSwatBuffer == 0) return
+        pendingSwatBuffer = 0
+        _state?.let { flow ->
+            flow.value = flow.value.copy(pendingSwatCount = 0)
+        }
     }
 
     internal fun normalizeForDedup(value: String): String {
@@ -163,10 +194,27 @@ object NotificationBlockerRepository {
             active.add(0, item)
         }
 
+        val isNewUnique = existingIndex < 0
+        val holdForCatSwat = isNewUnique &&
+            runCatching { com.example.service.DynamicIslandManager.shouldHoldBlockedCountForCatSwat() }
+                .getOrDefault(false)
+        if (holdForCatSwat) {
+            pendingSwatBuffer = (pendingSwatBuffer + 1).coerceAtMost(active.size)
+        }
+
         prefs.edit()
             .putString(KEY_ACTIVE_ITEMS, serializeItems(active.take(250)))
             .apply()
         _state?.value = readState(prefs)
+
+        if (isNewUnique) {
+            runCatching {
+                com.example.service.DynamicIslandManager.onNotificationBlockedDuringFocus(
+                    context = context.applicationContext,
+                    heldForSwat = holdForCatSwat
+                )
+            }
+        }
     }
 
     /**
@@ -178,6 +226,7 @@ object NotificationBlockerRepository {
         context: Context,
         showInAppSheet: Boolean = true
     ): Boolean {
+        pendingSwatBuffer = 0
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val active = deduplicateItems(parseItems(prefs.getString(KEY_ACTIVE_ITEMS, "[]")))
         if (active.isEmpty()) {
@@ -226,10 +275,13 @@ object NotificationBlockerRepository {
     }
 
     private fun readState(prefs: SharedPreferences): NotificationBlockerState {
+        val active = parseItems(prefs.getString(KEY_ACTIVE_ITEMS, "[]"))
+        val safePending = pendingSwatBuffer.coerceIn(0, active.size)
         return NotificationBlockerState(
-            activeSessionBlocked = parseItems(prefs.getString(KEY_ACTIVE_ITEMS, "[]")),
+            activeSessionBlocked = active,
             lastSessionSummary = parseItems(prefs.getString(KEY_SUMMARY_ITEMS, "[]")),
-            showSummarySheet = prefs.getBoolean(KEY_SHOW_SHEET, false)
+            showSummarySheet = prefs.getBoolean(KEY_SHOW_SHEET, false),
+            pendingSwatCount = safePending
         )
     }
 

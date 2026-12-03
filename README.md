@@ -97,13 +97,14 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
 - **Exact Timing & Recovery:** Powered by Android exact alarms (`AlarmManager`) with automatic recovery after device reboots, app updates, or time-zone changes.
 - **Auto-Unlock & Emergency Exit:** Scheduled sessions unlock automatically when the timer ends, or let you exit early via the 10-question Emergency Unlock quiz (for a `-300 XP` penalty).
 
-### Dynamic Island
-- **4 Modular Live Islands:** Toggle Dynamic Island as a whole or configure each module individually from **Settings → Dynamic Island**:
-  - **Essential App Mode:** Displays a compact live focus timer while you use an allowed app; tap once to jump straight back to the Focus Lock screen.
-  - **Schedule Countdown Warning:** Shows a compact countdown timer ahead of an upcoming schedule (configurable lead time from `1m` to `30m`); tap to expand the Large Island with a **Start Now** button.
-  - **Milestone Celebrations:** Celebrates streaks, daily goal hits, and rank-ups in the island—and automatically waits until both Focus Lock and your phone are unlocked if earned mid-session.
-  - **Notification Summary Island:** Holds your silenced notification digest persistently in the island after a session (instead of popping up in-app). Tap to expand into a scrollable digest and tap **OK** to dismiss, or disable it to keep the classic in-app summary sheet.
-- **Independent Island Themes & Real-Cutout Alignment:** Pick **Dot** or **Material You** independently of your main app theme, dial in compact width/size (`50%–100%`), and align directly at your camera punch hole using a real-location white-and-black outline guide plus a **Show Live Preview** toggle.
+### Dynamic Island & Focus Cat Companion
+- **5 Modular Live Islands:** Toggle Dynamic Island as a whole or configure each everyday module individually from **Settings → Dynamic Island** (or during first-time Welcome Setup):
+  - **Focus Cat:** A live, battery-friendly ginger tabby companion on your Focus Lock screen and Unlock Quiz. Pet it for soft purring vibrations and floating hearts, tap **Feed** to drop a bowl of food and watch it run over and eat every bite, watch it swat sneaking blocked notifications, and see a compact cat-only judge react live to every right or wrong answer during the Unlock Quiz.
+  - **Quick Return:** Keeps a compact live focus timer (and your cat's watchful gaze) while you use an allowed essential app. Tap once to jump straight back to Focus Lock.
+  - **Session Heads-Up:** Shows a compact countdown ahead of an upcoming schedule (`1m`–`30m` lead time). Tap or swipe down to expand with **Start Now** or a one-time **Delay 10 min** button.
+  - **Focus Wins:** Celebrates streaks, daily goal hits, and rank-ups—automatically waiting until both Focus Lock and your phone are unlocked if earned mid-session.
+  - **Missed Alerts:** Holds your silenced notification digest persistently in the island after a session. Swipe down or tap to read and tap **OK** to clear it cleanly, or turn it off to keep the classic in-app summary sheet.
+- **Ultra-Crisp Dot & Material You Styles + Elastic Gestures:** Pick **Dot** (true dot-matrix LED icons and pixel timers) or **Material You** independently of your app theme, expand fluidly via tap or swipe-down, and align precisely over any camera cutout using the pure-white **Customize Position & Size** studio with curvy black cards and an always-on black cutout guide.
 
 ### XP, Ranks, Streaks & Stats
 - **Progress System:**

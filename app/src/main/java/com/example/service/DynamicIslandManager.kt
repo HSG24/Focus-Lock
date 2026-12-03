@@ -9,6 +9,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.runtime.Immutable
 import com.example.LockService
+import com.example.data.AllowedApp
 import com.example.data.FocusSchedule
 import com.example.data.FocusScheduleRepository
 import com.example.data.FocusSettingsRepository
@@ -47,7 +48,9 @@ data class DynamicIslandScheduleWarning(
     val scheduleName: String,
     val startTimeMs: Long,
     val endTimeMs: Long,
-    val warningMinutesBefore: Int
+    val warningMinutesBefore: Int,
+    val occurrenceDateKey: String = "",
+    val alreadyDelayed: Boolean = false
 ) {
     val occurrenceKey: String get() = "${scheduleId}_${startTimeMs}"
 }
@@ -66,6 +69,8 @@ enum class ActiveIslandKind {
     NONE,
     ALIGNMENT_GUIDE,
     SETTINGS_PREVIEW,
+    FOCUS_CAT,
+    QUIZ_CAT,
     ESSENTIAL_APP,
     SCHEDULE_WARNING,
     CELEBRATION,
@@ -81,13 +86,20 @@ data class DynamicIslandUiState(
     val notificationSummaryPending: Boolean = false,
     val settingsPreviewActive: Boolean = false,
     val alignmentGuideActive: Boolean = false,
+    val calibrationPersistent: Boolean = false,
     val alignmentGuideToken: Long = 0L,
+    val focusLockActive: Boolean = false,
+    val inUnlockQuiz: Boolean = false,
+    val focusCatEnabled: Boolean = true,
+    val bringToFrontToken: Long = 0L,
     val isExpanded: Boolean = false
 ) {
     val activeKind: ActiveIslandKind
         get() = when {
+            calibrationPersistent || alignmentGuideActive -> ActiveIslandKind.ALIGNMENT_GUIDE
             essentialApp != null -> ActiveIslandKind.ESSENTIAL_APP
-            alignmentGuideActive -> ActiveIslandKind.ALIGNMENT_GUIDE
+            inUnlockQuiz && focusCatEnabled -> ActiveIslandKind.QUIZ_CAT
+            focusLockActive && focusCatEnabled -> ActiveIslandKind.FOCUS_CAT
             settingsPreviewActive -> ActiveIslandKind.SETTINGS_PREVIEW
             notificationSummaryPending && isExpanded -> ActiveIslandKind.NOTIFICATION_SUMMARY
             activeCelebration != null -> ActiveIslandKind.CELEBRATION
@@ -99,24 +111,46 @@ data class DynamicIslandUiState(
     val hasVisibleIsland: Boolean
         get() = activeKind != ActiveIslandKind.NONE
 
-    val canExpandOnTap: Boolean
+    val isEffectivelyExpanded: Boolean
+        get() = activeKind == ActiveIslandKind.QUIZ_CAT || (isExpanded && canExpand)
+
+    val canExpand: Boolean
         get() = when (activeKind) {
             ActiveIslandKind.NONE,
-            ActiveIslandKind.ALIGNMENT_GUIDE,
-            ActiveIslandKind.ESSENTIAL_APP -> false
+            ActiveIslandKind.ALIGNMENT_GUIDE -> false
+            ActiveIslandKind.FOCUS_CAT,
+            ActiveIslandKind.QUIZ_CAT,
+            ActiveIslandKind.ESSENTIAL_APP,
             ActiveIslandKind.SETTINGS_PREVIEW,
             ActiveIslandKind.SCHEDULE_WARNING,
             ActiveIslandKind.CELEBRATION,
             ActiveIslandKind.NOTIFICATION_SUMMARY -> true
         }
+
+    val canExpandOnTap: Boolean
+        get() = when (activeKind) {
+            ActiveIslandKind.NONE,
+            ActiveIslandKind.ALIGNMENT_GUIDE,
+            ActiveIslandKind.QUIZ_CAT -> false
+            ActiveIslandKind.FOCUS_CAT,
+            ActiveIslandKind.ESSENTIAL_APP,
+            ActiveIslandKind.SETTINGS_PREVIEW,
+            ActiveIslandKind.SCHEDULE_WARNING,
+            ActiveIslandKind.CELEBRATION,
+            ActiveIslandKind.NOTIFICATION_SUMMARY -> true
+        }
+
+    val canCollapse: Boolean
+        get() = activeKind != ActiveIslandKind.QUIZ_CAT
 }
 
 /**
- * Coordinates all four Dynamic Island features and persistence across process restarts:
- * 1) Essential App Mode (tap returns directly to Focus Lock screen, never expands)
- * 2) Per-Schedule Countdown Warning (tap expands to Large Island with Start Now)
- * 3) Streak, Daily Goal & Rank-Up Celebrations (deferred until Focus Lock AND phone unlock)
- * 4) Post-Session Notification Summary (stays until user opens Large Island & taps OK)
+ * Coordinates all five Dynamic Island modules and persistence across process restarts:
+ * 1) Focus Cat (live Ginger Tabby companion on Focus Lock + auto-expanded Unlock Quiz Judge)
+ * 2) Quick Return (Essential App Mode — tap returns to lock, long-press/swipe expands app switcher)
+ * 3) Session Heads-Up (Schedule Countdown — expands with Start Now & one-time Delay 10 min)
+ * 4) Focus Wins (Streak, Daily Goal & Rank-Up celebrations deferred until unlocked)
+ * 5) Missed Alerts (Blocked notification summary — stays until dismissed via OK)
  */
 object DynamicIslandManager {
     private const val PREFS_NAME = "focus_dynamic_island_prefs"
@@ -132,6 +166,7 @@ object DynamicIslandManager {
     private val pendingCelebrations = ArrayDeque<DynamicIslandCelebration>()
     private var initializedFromPrefs = false
     private var alignmentGuideSeq = 0L
+    private var bringToFrontSeq = 0L
     private var lastTapHandledAtMs = 0L
 
     @Volatile
@@ -157,7 +192,8 @@ object DynamicIslandManager {
         initializedFromPrefs = true
         _uiState.value = _uiState.value.copy(
             notificationSummaryPending = notifPending,
-            pendingCelebrationsCount = pendingCelebrations.size
+            pendingCelebrationsCount = pendingCelebrations.size,
+            focusCatEnabled = settings.dynamicIslandEnabled && settings.dynamicIslandCatEnabled
         )
     }
 
@@ -165,21 +201,149 @@ object DynamicIslandManager {
     fun onMasterEnabledChanged(context: Context, enabled: Boolean) {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
+        val settings = FocusSettingsRepository.getCurrent(appCtx)
         if (!enabled) {
             val hadUnreadSummary = _uiState.value.notificationSummaryPending ||
                 prefs(appCtx).getBoolean(KEY_NOTIF_SUMMARY_PENDING, false)
             prefs(appCtx).edit().putBoolean(KEY_NOTIF_SUMMARY_PENDING, false).apply()
+            FocusCatEngine.stopIfIdle()
             _uiState.value = DynamicIslandUiState(
-                pendingCelebrationsCount = pendingCelebrations.size
+                pendingCelebrationsCount = pendingCelebrations.size,
+                focusLockActive = _uiState.value.focusLockActive,
+                inUnlockQuiz = _uiState.value.inUnlockQuiz,
+                focusCatEnabled = false
             )
             if (hadUnreadSummary && NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()) {
                 NotificationBlockerRepository.openLastSummarySheet(appCtx)
             }
             syncServiceLocked(appCtx)
         } else {
+            _uiState.value = _uiState.value.copy(
+                focusCatEnabled = settings.dynamicIslandCatEnabled
+            )
+            if (_uiState.value.focusLockActive && settings.dynamicIslandCatEnabled) {
+                FocusCatEngine.ensureRunning()
+            }
             refreshActiveScheduleWarning(appCtx)
             onDeviceOrLockUnlocked(appCtx)
+            syncServiceLocked(appCtx)
         }
+    }
+
+    @Synchronized
+    fun onCatEnabledChanged(context: Context, enabled: Boolean) {
+        val appCtx = context.applicationContext
+        ensureInitialized(appCtx)
+        val settings = FocusSettingsRepository.getCurrent(appCtx)
+        val effective = settings.dynamicIslandEnabled && enabled
+        val current = _uiState.value
+        val wasCat = current.activeKind == ActiveIslandKind.FOCUS_CAT || current.activeKind == ActiveIslandKind.QUIZ_CAT
+        _uiState.value = current.copy(
+            focusCatEnabled = effective,
+            isExpanded = if (!effective && wasCat) false else current.isExpanded
+        )
+        if (!effective) {
+            FocusCatEngine.stopIfIdle()
+        } else if (current.focusLockActive || current.inUnlockQuiz || current.essentialApp != null) {
+            FocusCatEngine.onModeChanged(
+                expanded = _uiState.value.isEffectivelyExpanded,
+                inQuiz = current.inUnlockQuiz,
+                inEssentialApp = current.essentialApp != null
+            )
+        }
+        syncServiceLocked(appCtx)
+    }
+
+    @Synchronized
+    fun onFocusLockVisibilityChanged(
+        context: Context,
+        active: Boolean,
+        inQuiz: Boolean = false,
+        sessionJustStarted: Boolean = false,
+        bringToFront: Boolean = false
+    ) {
+        val appCtx = context.applicationContext
+        ensureInitialized(appCtx)
+        val settings = FocusSettingsRepository.getCurrent(appCtx)
+        val catEnabled = settings.dynamicIslandEnabled && settings.dynamicIslandCatEnabled
+        if (bringToFront) {
+            bringToFrontSeq += 1L
+        }
+        val current = _uiState.value
+        val nextExpanded = when {
+            inQuiz && catEnabled -> true
+            !active -> false
+            else -> current.isExpanded && current.activeKind == ActiveIslandKind.FOCUS_CAT
+        }
+        _uiState.value = current.copy(
+            focusLockActive = active,
+            inUnlockQuiz = if (active) inQuiz else false,
+            focusCatEnabled = catEnabled,
+            bringToFrontToken = bringToFrontSeq,
+            isExpanded = nextExpanded
+        )
+        if (catEnabled && active) {
+            if (sessionJustStarted) {
+                FocusCatEngine.onSessionStarted()
+            }
+            FocusCatEngine.onModeChanged(
+                expanded = nextExpanded,
+                inQuiz = inQuiz,
+                inEssentialApp = false
+            )
+        } else if (!active && current.essentialApp == null) {
+            FocusCatEngine.stopIfIdle()
+        }
+        syncServiceLocked(appCtx)
+    }
+
+    @Synchronized
+    fun onUnlockQuizVisibilityChanged(context: Context, inQuiz: Boolean) {
+        val appCtx = context.applicationContext
+        ensureInitialized(appCtx)
+        val settings = FocusSettingsRepository.getCurrent(appCtx)
+        val catEnabled = settings.dynamicIslandEnabled && settings.dynamicIslandCatEnabled
+        val current = _uiState.value
+        if (current.inUnlockQuiz == inQuiz && current.focusCatEnabled == catEnabled) return
+
+        val nextExpanded = if (inQuiz && catEnabled) true else false
+        _uiState.value = current.copy(
+            inUnlockQuiz = inQuiz,
+            focusCatEnabled = catEnabled,
+            isExpanded = nextExpanded
+        )
+        if (catEnabled && (current.focusLockActive || inQuiz)) {
+            FocusCatEngine.onModeChanged(
+                expanded = nextExpanded,
+                inQuiz = inQuiz,
+                inEssentialApp = false
+            )
+        }
+        syncServiceLocked(appCtx)
+    }
+
+    /**
+     * Returns true ONLY when the Focus Cat is actively expanded on the Focus Lock screen
+     * (so blocked notification increments wait for the exact paw-swat moment).
+     */
+    fun shouldHoldBlockedCountForCatSwat(): Boolean {
+        val s = _uiState.value
+        return s.activeKind == ActiveIslandKind.FOCUS_CAT &&
+            s.isExpanded &&
+            !s.inUnlockQuiz &&
+            s.focusCatEnabled &&
+            DynamicIslandService.isRunning
+    }
+
+    fun onNotificationBlockedDuringFocus(context: Context, heldForSwat: Boolean) {
+        val s = _uiState.value
+        if (!s.focusCatEnabled || !s.focusLockActive || s.inUnlockQuiz) {
+            if (heldForSwat) {
+                NotificationBlockerRepository.releaseOneSwattedNotification()
+            }
+            return
+        }
+        FocusCatEngine.enqueueNotificationSwat(heldForSwat)
     }
 
     @Synchronized
@@ -195,6 +359,7 @@ object DynamicIslandManager {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
+        val catEnabled = settings.dynamicIslandEnabled && settings.dynamicIslandCatEnabled
         if (!settings.dynamicIslandEnabled || !settings.dynamicIslandEssentialAppEnabled) {
             hideEssentialAppMode(appCtx)
             return
@@ -209,8 +374,12 @@ object DynamicIslandManager {
                 scheduledEndMs = scheduledEndMs,
                 blockedCount = blockedCount
             ),
+            focusCatEnabled = catEnabled,
             isExpanded = false
         )
+        if (catEnabled) {
+            FocusCatEngine.onModeChanged(expanded = false, inQuiz = false, inEssentialApp = true)
+        }
         syncServiceLocked(appCtx)
     }
 
@@ -218,8 +387,24 @@ object DynamicIslandManager {
     fun hideEssentialAppMode(context: Context) {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
-        if (_uiState.value.essentialApp == null) return
-        _uiState.value = _uiState.value.copy(essentialApp = null)
+        val current = _uiState.value
+        if (current.essentialApp == null) return
+        val wasEssential = current.activeKind == ActiveIslandKind.ESSENTIAL_APP
+        _uiState.value = current.copy(
+            essentialApp = null,
+            isExpanded = if (wasEssential) false else current.isExpanded
+        )
+        if (current.focusCatEnabled) {
+            if (current.focusLockActive) {
+                FocusCatEngine.onModeChanged(
+                    expanded = _uiState.value.isEffectivelyExpanded,
+                    inQuiz = current.inUnlockQuiz,
+                    inEssentialApp = false
+                )
+            } else {
+                FocusCatEngine.stopIfIdle()
+            }
+        }
         syncServiceLocked(appCtx)
     }
 
@@ -228,7 +413,9 @@ object DynamicIslandManager {
         context: Context,
         schedule: FocusSchedule,
         startTimeMs: Long,
-        endTimeMs: Long
+        endTimeMs: Long,
+        occurrenceDateKey: String = "",
+        alreadyDelayed: Boolean = false
     ) {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
@@ -241,7 +428,6 @@ object DynamicIslandManager {
         }
         val nowMs = System.currentTimeMillis()
         if (nowMs >= startTimeMs) return
-        // Do not cover active full-screen Focus Lock sessions with a warning
         if (LockService.isRunning) return
 
         val occurrenceKey = "${schedule.id}_${startTimeMs}"
@@ -253,7 +439,9 @@ object DynamicIslandManager {
             scheduleName = schedule.name,
             startTimeMs = startTimeMs,
             endTimeMs = endTimeMs,
-            warningMinutesBefore = schedule.warningMinutesBefore
+            warningMinutesBefore = schedule.warningMinutesBefore,
+            occurrenceDateKey = occurrenceDateKey,
+            alreadyDelayed = alreadyDelayed
         )
         val currentWarning = _uiState.value.scheduleWarning
         if (currentWarning == nextWarning && DynamicIslandService.isRunning) {
@@ -308,7 +496,9 @@ object DynamicIslandManager {
                 context = appCtx,
                 schedule = nextWarnWindow.schedule,
                 startTimeMs = nextWarnWindow.startTimeMs,
-                endTimeMs = nextWarnWindow.endTimeMs
+                endTimeMs = nextWarnWindow.endTimeMs,
+                occurrenceDateKey = nextWarnWindow.occurrenceDateKey,
+                alreadyDelayed = nextWarnWindow.isDelayed
             )
         } else if (existing != null) {
             _uiState.value = _uiState.value.copy(
@@ -336,11 +526,30 @@ object DynamicIslandManager {
     }
 
     /**
-     * Compares [before] and [after] XP states right after a session completes or stats sync.
-     * Enqueues rank-ups, daily goal completions, and streak milestones.
-     * If Focus Lock is still active or the device screen/keyguard is locked, the celebration is
-     * held safely until the user unlocks!
+     * Strictly ONE-TIME 10-minute delay for the current upcoming schedule occurrence.
+     * Once delayed, the delayed occurrence returns with alreadyDelayed = true and no Delay button.
      */
+    fun delayScheduleWarningByTenMinutes(context: Context) {
+        val appCtx = context.applicationContext
+        val warning = _uiState.value.scheduleWarning ?: return
+        if (warning.alreadyDelayed) return
+
+        val dateKey = warning.occurrenceDateKey.ifBlank {
+            FocusXpRepository.dateKeyForMs(warning.startTimeMs)
+        }
+        val applied = FocusScheduleRepository.delayOccurrenceByMinutes(
+            context = appCtx,
+            scheduleId = warning.scheduleId,
+            occurrenceDateKey = dateKey,
+            delayMinutes = 10
+        )
+        if (!applied) return
+
+        dismissScheduleWarning(appCtx, rememberOccurrence = false)
+        ScheduleAlarmScheduler.syncAllAlarms(appCtx, triggerIfActiveNow = false)
+        refreshActiveScheduleWarning(appCtx)
+    }
+
     @Synchronized
     fun evaluateAndEnqueueCelebrations(
         context: Context,
@@ -431,10 +640,6 @@ object DynamicIslandManager {
         syncServiceLocked(appCtx)
     }
 
-    /**
-     * Atomically transitions Dynamic Island state when a Focus Lock session ends so we never
-     * stop-then-restart the service (which previously could race and drop the Notification Summary).
-     */
     @Synchronized
     fun onFocusSessionEnded(
         context: Context,
@@ -443,6 +648,7 @@ object DynamicIslandManager {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
+        FocusCatEngine.stopIfIdle()
 
         val shouldShowSummary = showNotificationSummaryIfAvailable &&
             settings.dynamicIslandEnabled &&
@@ -458,6 +664,8 @@ object DynamicIslandManager {
 
         _uiState.value = _uiState.value.copy(
             essentialApp = null,
+            focusLockActive = false,
+            inUnlockQuiz = false,
             notificationSummaryPending = nextNotifPending,
             isExpanded = false
         )
@@ -481,7 +689,6 @@ object DynamicIslandManager {
             pendingCelebrations.clear()
             persistCelebrationQueueLocked(appCtx)
         }
-        // Restore persistent Notification Summary if unread and not dismissed via OK yet
         val persistedNotifPending = settings.dynamicIslandNotificationSummaryEnabled &&
             prefs(appCtx).getBoolean(KEY_NOTIF_SUMMARY_PENDING, false) &&
             NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()
@@ -529,7 +736,8 @@ object DynamicIslandManager {
             notificationSummaryPending = false,
             isExpanded = if (wasNotif) false else _uiState.value.isExpanded
         )
-        NotificationBlockerRepository.dismissSummarySheet(appCtx)
+        // Clear log identically to the in-app "Done" button so unread alerts never linger in-app!
+        NotificationBlockerRepository.clearSummaryLog(appCtx)
         syncServiceLocked(appCtx)
     }
 
@@ -543,10 +751,23 @@ object DynamicIslandManager {
                 notificationSummaryPending = false,
                 isExpanded = if (_uiState.value.activeKind == ActiveIslandKind.NOTIFICATION_SUMMARY) false else _uiState.value.isExpanded
             )
-            // Hand back any unread summary to the in-app sheet so nothing is lost
             NotificationBlockerRepository.openLastSummarySheet(appCtx)
             syncServiceLocked(appCtx)
         }
+    }
+
+    @Synchronized
+    fun setPersistentCalibrationMode(context: Context, active: Boolean) {
+        val appCtx = context.applicationContext
+        ensureInitialized(appCtx)
+        alignmentGuideSeq += 1L
+        _uiState.value = _uiState.value.copy(
+            calibrationPersistent = active,
+            alignmentGuideActive = active,
+            alignmentGuideToken = alignmentGuideSeq,
+            isExpanded = false
+        )
+        syncServiceLocked(appCtx)
     }
 
     @Synchronized
@@ -566,6 +787,7 @@ object DynamicIslandManager {
     fun hideAlignmentGuide(context: Context) {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
+        if (_uiState.value.calibrationPersistent) return
         if (!_uiState.value.alignmentGuideActive) return
         _uiState.value = _uiState.value.copy(alignmentGuideActive = false)
         syncServiceLocked(appCtx)
@@ -576,6 +798,7 @@ object DynamicIslandManager {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         _uiState.value = _uiState.value.copy(
+            calibrationPersistent = false,
             alignmentGuideActive = false,
             settingsPreviewActive = true,
             isExpanded = false
@@ -588,9 +811,10 @@ object DynamicIslandManager {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val current = _uiState.value
-        if (!current.settingsPreviewActive && !current.alignmentGuideActive) return
+        if (!current.settingsPreviewActive && !current.alignmentGuideActive && !current.calibrationPersistent) return
         val wasPreview = current.activeKind == ActiveIslandKind.SETTINGS_PREVIEW
         _uiState.value = current.copy(
+            calibrationPersistent = false,
             alignmentGuideActive = false,
             settingsPreviewActive = false,
             isExpanded = if (wasPreview) false else current.isExpanded
@@ -599,9 +823,56 @@ object DynamicIslandManager {
     }
 
     @Synchronized
+    fun expandFromSwipe(context: Context) {
+        val appCtx = context.applicationContext
+        ensureInitialized(appCtx)
+        val current = _uiState.value
+        if (current.isEffectivelyExpanded) return
+        when (current.activeKind) {
+            ActiveIslandKind.FOCUS_CAT -> {
+                _uiState.value = current.copy(isExpanded = true)
+                FocusCatEngine.onModeChanged(expanded = true, inQuiz = false, inEssentialApp = false)
+                syncServiceLocked(appCtx)
+            }
+            ActiveIslandKind.ESSENTIAL_APP -> {
+                _uiState.value = current.copy(isExpanded = true)
+                FocusCatEngine.onModeChanged(expanded = true, inQuiz = false, inEssentialApp = true)
+                syncServiceLocked(appCtx)
+            }
+            ActiveIslandKind.SCHEDULE_WARNING,
+            ActiveIslandKind.NOTIFICATION_SUMMARY,
+            ActiveIslandKind.CELEBRATION,
+            ActiveIslandKind.SETTINGS_PREVIEW -> {
+                _uiState.value = current.copy(isExpanded = true)
+                syncServiceLocked(appCtx)
+            }
+            ActiveIslandKind.QUIZ_CAT,
+            ActiveIslandKind.ALIGNMENT_GUIDE,
+            ActiveIslandKind.NONE -> Unit
+        }
+    }
+
+    @Synchronized
+    fun collapseFromSwipe(context: Context) {
+        val appCtx = context.applicationContext
+        ensureInitialized(appCtx)
+        val current = _uiState.value
+        if (!current.canCollapse || !current.isExpanded) return
+        _uiState.value = current.copy(isExpanded = false)
+        when (current.activeKind) {
+            ActiveIslandKind.FOCUS_CAT ->
+                FocusCatEngine.onModeChanged(expanded = false, inQuiz = false, inEssentialApp = false)
+            ActiveIslandKind.ESSENTIAL_APP ->
+                FocusCatEngine.onModeChanged(expanded = false, inQuiz = false, inEssentialApp = true)
+            else -> Unit
+        }
+        syncServiceLocked(appCtx)
+    }
+
+    @Synchronized
     fun toggleExpandedOnIslandClick(context: Context) {
         val now = System.currentTimeMillis()
-        if (now - lastTapHandledAtMs < 240L) return
+        if (now - lastTapHandledAtMs < 200L) return
         lastTapHandledAtMs = now
 
         val appCtx = context.applicationContext
@@ -609,7 +880,16 @@ object DynamicIslandManager {
         val current = _uiState.value
         when (current.activeKind) {
             ActiveIslandKind.ESSENTIAL_APP -> {
-                returnToFocusLockScreen(appCtx)
+                val nextExpanded = !current.isExpanded
+                _uiState.value = current.copy(isExpanded = nextExpanded)
+                FocusCatEngine.onModeChanged(expanded = nextExpanded, inQuiz = false, inEssentialApp = true)
+                syncServiceLocked(appCtx)
+            }
+            ActiveIslandKind.FOCUS_CAT -> {
+                val nextExpanded = !current.isExpanded
+                _uiState.value = current.copy(isExpanded = nextExpanded)
+                FocusCatEngine.onModeChanged(expanded = nextExpanded, inQuiz = false, inEssentialApp = false)
+                syncServiceLocked(appCtx)
             }
             ActiveIslandKind.SCHEDULE_WARNING,
             ActiveIslandKind.NOTIFICATION_SUMMARY,
@@ -618,6 +898,7 @@ object DynamicIslandManager {
                 _uiState.value = current.copy(isExpanded = !current.isExpanded)
                 syncServiceLocked(appCtx)
             }
+            ActiveIslandKind.QUIZ_CAT,
             ActiveIslandKind.ALIGNMENT_GUIDE,
             ActiveIslandKind.NONE -> Unit
         }
@@ -628,10 +909,20 @@ object DynamicIslandManager {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val current = _uiState.value
-        if (!current.isExpanded) return
+        if (!current.isExpanded || !current.canCollapse) return
         when (current.activeKind) {
             ActiveIslandKind.CELEBRATION -> {
                 dismissActiveCelebration(appCtx)
+            }
+            ActiveIslandKind.FOCUS_CAT -> {
+                _uiState.value = current.copy(isExpanded = false)
+                FocusCatEngine.onModeChanged(expanded = false, inQuiz = false, inEssentialApp = false)
+                syncServiceLocked(appCtx)
+            }
+            ActiveIslandKind.ESSENTIAL_APP -> {
+                _uiState.value = current.copy(isExpanded = false)
+                FocusCatEngine.onModeChanged(expanded = false, inQuiz = false, inEssentialApp = true)
+                syncServiceLocked(appCtx)
             }
             ActiveIslandKind.SCHEDULE_WARNING,
             ActiveIslandKind.NOTIFICATION_SUMMARY,
@@ -639,12 +930,9 @@ object DynamicIslandManager {
                 _uiState.value = current.copy(isExpanded = false)
                 syncServiceLocked(appCtx)
             }
+            ActiveIslandKind.QUIZ_CAT,
             ActiveIslandKind.ALIGNMENT_GUIDE,
-            ActiveIslandKind.ESSENTIAL_APP,
-            ActiveIslandKind.NONE -> {
-                _uiState.value = current.copy(isExpanded = false)
-                syncServiceLocked(appCtx)
-            }
+            ActiveIslandKind.NONE -> Unit
         }
     }
 
@@ -700,8 +988,6 @@ object DynamicIslandManager {
             FocusPowerBlockerAccessibilityService.activeInstance != null
 
         if (!canDraw || !shouldKeepServiceAlive) {
-            // Only stop immediately once startForeground() has completed; otherwise the pending
-            // onStartCommand() will call startForeground() first and immediately shut down cleanly.
             if (DynamicIslandService.isRunning && DynamicIslandService.isForegroundStarted && !serviceStartPending) {
                 runCatching {
                     appCtx.stopService(Intent(appCtx, DynamicIslandService::class.java))
@@ -710,7 +996,6 @@ object DynamicIslandManager {
             return
         }
 
-        // If the foreground service is already running and observing uiState, it reacts immediately.
         if (DynamicIslandService.isRunning && DynamicIslandService.isForegroundStarted) {
             return
         }

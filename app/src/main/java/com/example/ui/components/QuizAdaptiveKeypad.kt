@@ -125,9 +125,10 @@ internal fun QuizAdaptiveKeypad(
             }
         }
 
-        // Primary Submit / Verify pill button
+        // Primary Submit / Verify pill button with crisp border even while waiting for input
         val submitInteraction = remember { MutableInteractionSource() }
         val submitScale = rememberSpringPressScale(submitInteraction)
+        val submitShape = RoundedCornerShape(50)
         Button(
             onClick = {
                 if (canSubmit) {
@@ -137,12 +138,12 @@ internal fun QuizAdaptiveKeypad(
             },
             enabled = canSubmit,
             interactionSource = submitInteraction,
-            shape = RoundedCornerShape(50),
+            shape = submitShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = palette.primary,
                 contentColor = palette.onPrimary,
-                disabledContainerColor = palette.surfaceElevated.copy(alpha = 0.65f),
-                disabledContentColor = palette.textSecondary.copy(alpha = 0.45f)
+                disabledContainerColor = Color(0xFF1B1D26),
+                disabledContentColor = palette.textPrimary.copy(alpha = 0.62f)
             ),
             elevation = ButtonDefaults.buttonElevation(
                 defaultElevation = 0.dp,
@@ -155,14 +156,19 @@ internal fun QuizAdaptiveKeypad(
                     scaleX = submitScale
                     scaleY = submitScale
                 }
+                .border(
+                    width = 1.dp,
+                    color = if (canSubmit) palette.primary else Color.White.copy(alpha = 0.16f),
+                    shape = submitShape
+                )
                 .testTag("quiz_submit_button")
         ) {
             Text(
                 text = "Submit Answer",
                 fontFamily = palette.bodyFont,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.2.sp
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.25.sp
             )
             Spacer(modifier = Modifier.width(8.dp))
             Icon(
@@ -273,15 +279,15 @@ private fun AlphaQuizPad(
     val row1 = remember { listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P") }
     val row2 = remember { listOf("A", "S", "D", "F", "G", "H", "J", "K", "L") }
     val row3 = remember { listOf("Z", "X", "C", "V", "B", "N", "M") }
-    val alphaKeyHeight = 64.dp
-    val alphaCornerRadius = 14.dp
-    val alphaFontSizeSp = 18.5f
+    val alphaKeyHeight = 52.dp
+    val alphaCornerRadius = 13.dp
+    val alphaFontSizeSp = 17.5f
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("quiz_alpha_pad"),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Row 1: 10 keys
         Row(
@@ -389,9 +395,9 @@ private fun KeypadTile(
     val scale = rememberSpringPressScale(interactionSource, pressedScale = 0.92f)
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val fill = when {
-        palette.isLiquidGlass -> Color(0x88131722)
-        palette.isNothingDot -> Color(0xFF14141C)
-        else -> Color(0xFF1C1810)
+        palette.isLiquidGlass -> Color(0xAA1A2030)
+        palette.isNothingDot -> Color(0xFF1D1E26)
+        else -> Color(0xFF262016)
     }
 
     Box(
@@ -406,16 +412,16 @@ private fun KeypadTile(
             .drawWithCache {
                 val cornerPx = cornerRadius.toPx()
                 val cr = CornerRadius(cornerPx, cornerPx)
-                val strokeW = 0.8.dp.toPx()
+                val strokeW = 0.9.dp.toPx()
                 onDrawWithContent {
                     drawContent()
                     when {
                         palette.isLiquidGlass -> {
                             drawRoundRect(
                                 brush = Brush.verticalGradient(
-                                    0.0f to Color.White.copy(alpha = 0.24f),
-                                    0.45f to Color.White.copy(alpha = 0.05f),
-                                    1.0f to Color.White.copy(alpha = 0.08f)
+                                    0.0f to Color.White.copy(alpha = 0.30f),
+                                    0.45f to Color.White.copy(alpha = 0.08f),
+                                    1.0f to Color.White.copy(alpha = 0.12f)
                                 ),
                                 cornerRadius = cr,
                                 style = Stroke(width = strokeW)
@@ -423,13 +429,17 @@ private fun KeypadTile(
                         }
                         palette.isNothingDot -> {
                             drawRoundRect(
-                                color = palette.borderHighlight.copy(alpha = 0.65f),
+                                brush = Brush.verticalGradient(
+                                    0.0f to Color.White.copy(alpha = 0.24f),
+                                    0.55f to Color.White.copy(alpha = 0.09f),
+                                    1.0f to Color.White.copy(alpha = 0.06f)
+                                ),
                                 cornerRadius = cr,
                                 style = Stroke(width = strokeW)
                             )
                             if (useNumeralFont) {
                                 drawCircle(
-                                    color = palette.textPrimary.copy(alpha = 0.16f),
+                                    color = palette.textPrimary.copy(alpha = 0.22f),
                                     radius = 1.dp.toPx(),
                                     center = Offset(size.width - 7.dp.toPx(), 7.dp.toPx())
                                 )
@@ -438,9 +448,9 @@ private fun KeypadTile(
                         else -> {
                             drawRoundRect(
                                 brush = Brush.verticalGradient(
-                                    0.0f to palette.primary.copy(alpha = 0.30f),
-                                    0.45f to palette.borderHighlight.copy(alpha = 0.50f),
-                                    1.0f to palette.border.copy(alpha = 0.72f)
+                                    0.0f to palette.primary.copy(alpha = 0.38f),
+                                    0.45f to palette.borderHighlight.copy(alpha = 0.56f),
+                                    1.0f to palette.border.copy(alpha = 0.78f)
                                 ),
                                 cornerRadius = cr,
                                 style = Stroke(width = strokeW)
@@ -482,11 +492,11 @@ private fun KeypadActionTile(
     val scale = rememberSpringPressScale(interactionSource, pressedScale = 0.92f)
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val fill = if (palette.isLiquidGlass) {
-        Color(0x660B0E16)
+        Color(0x99131826)
     } else {
-        palette.surface
+        Color(0xFF15161E)
     }
-    val stroke = palette.border.copy(alpha = if (palette.isLiquidGlass) 0.30f else 0.72f)
+    val stroke = Color.White.copy(alpha = if (palette.isLiquidGlass) 0.24f else 0.16f)
 
     Box(
         modifier = modifier
@@ -497,7 +507,7 @@ private fun KeypadActionTile(
             }
             .clip(shape)
             .background(fill, shape)
-            .border(width = 0.75.dp, color = stroke, shape = shape)
+            .border(width = 0.9.dp, color = stroke, shape = shape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -512,13 +522,13 @@ private fun KeypadActionTile(
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 1.sp,
-                color = palette.textSecondary
+                color = palette.textPrimary.copy(alpha = 0.85f)
             )
         } else {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = palette.textSecondary,
+                tint = palette.textPrimary.copy(alpha = 0.85f),
                 modifier = Modifier.size(19.dp)
             )
         }

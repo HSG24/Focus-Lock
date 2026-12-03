@@ -95,7 +95,9 @@ object ScheduleAlarmScheduler {
                     context = appCtx,
                     schedule = nextWarnFuture.schedule,
                     startTimeMs = nextWarnFuture.startTimeMs,
-                    endTimeMs = nextWarnFuture.endTimeMs
+                    endTimeMs = nextWarnFuture.endTimeMs,
+                    occurrenceDateKey = nextWarnFuture.occurrenceDateKey,
+                    alreadyDelayed = nextWarnFuture.isDelayed
                 )
             } else if (warningTriggerMs > nowMs) {
                 DynamicIslandManager.refreshActiveScheduleWarning(appCtx, nowMs)
@@ -327,11 +329,18 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
                         FocusScheduleRepository.getCurrent(appCtx).schedules.firstOrNull { it.id == id }
                     }
                     if (schedule != null && startMs > 0L) {
+                        val occ = FocusScheduleRepository.computeNextOccurrence(schedule, System.currentTimeMillis())
+                        val occKey = occ?.occurrenceDateKey?.ifBlank { FocusScheduleRepository.todayDateKey(startMs) }
+                            ?: FocusScheduleRepository.todayDateKey(startMs)
+                        val isDelayed = occ?.isDelayed == true ||
+                            (schedule.delayedOccurrenceDateKey == occKey && schedule.delayedOffsetMinutes > 0)
                         DynamicIslandManager.showScheduleWarning(
                             context = appCtx,
                             schedule = schedule,
                             startTimeMs = startMs,
-                            endTimeMs = endMs
+                            endTimeMs = endMs,
+                            occurrenceDateKey = occKey,
+                            alreadyDelayed = isDelayed
                         )
                     } else {
                         DynamicIslandManager.refreshActiveScheduleWarning(appCtx)
