@@ -74,6 +74,7 @@ import com.example.ui.components.ThemeBackdropLayer
 import com.example.ui.components.ThemeScenicBackdropOverlay
 import com.example.ui.components.ThemeScenicVignetteFooter
 import com.example.ui.components.ThemedDivider
+import com.example.ui.components.focusGlassPanel
 import com.example.ui.components.rememberFocusHaptics
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
@@ -211,20 +212,22 @@ fun BackupRestoreScreen(
                         onBack()
                     },
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(44.dp)
+                        .focusGlassPanel(shape = CircleShape, palette = palette)
                         .testTag("backup_back_button")
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "Back",
-                        tint = palette.textPrimary
+                        tint = palette.textPrimary,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "BACKUP & RESTORE",
                         fontFamily = JetBrainsMono,
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.8.sp,
                         color = palette.primary
@@ -232,8 +235,9 @@ fun BackupRestoreScreen(
                     Text(
                         text = "On-Device Data Archive",
                         fontFamily = palette.displayFont,
-                        fontSize = 20.sp,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.2).sp,
                         color = palette.textPrimary
                     )
                 }

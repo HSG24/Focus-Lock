@@ -211,26 +211,28 @@ fun StatsScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     item(key = "stats_header", contentType = "header") {
-                        // Calm, minimal Fitbit-inspired top header with circular pill buttons (scrolls with page)
+                        // Calm, minimal top header with circular pill buttons (scrolls with page)
                         Row(
                             modifier = Modifier
                                 .widthIn(max = 600.dp)
                                 .fillMaxWidth()
-                                .padding(start = 2.dp, top = 6.dp),
+                                .padding(start = 2.dp, top = 8.dp, bottom = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .padding(end = 8.dp)
+                                    .padding(end = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(
                                     text = "Stats",
                                     style = MaterialTheme.typography.titleLarge,
                                     fontFamily = palette.displayFont,
-                                    fontSize = 24.sp,
+                                    fontSize = 26.sp,
                                     fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.3).sp,
                                     color = palette.textPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis

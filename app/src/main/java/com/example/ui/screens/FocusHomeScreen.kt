@@ -247,13 +247,14 @@ fun FocusHomeScreen(
                     .fillMaxSize()
                     .verticalScroll(scrollState)
             ) {
-                // Minimal, airy header (scrolls with page)
+                // Balanced, airy header (scrolls with page)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp, vertical = 14.dp)
                         .heightIn(min = 48.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -269,6 +270,42 @@ fun FocusHomeScreen(
                             fontSize = 15.sp,
                             letterSpacing = 1.6.sp,
                             color = palette.textPrimary
+                        )
+                    }
+
+                    // Subtle status readiness badge balancing the top header
+                    val statusColor = if (!permissionsChecked || permissionsReady) palette.success else palette.warning
+                    val statusLabel = when {
+                        !permissionsChecked -> "SYNCING"
+                        permissionsReady -> "READY"
+                        else -> "SETUP"
+                    }
+                    val statusShape = remember { RoundedCornerShape(50) }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier
+                            .focusGlassPanel(
+                                shape = statusShape,
+                                palette = palette,
+                                elevated = false
+                            )
+                            .padding(horizontal = 11.dp, vertical = 6.dp)
+                            .testTag("home_status_pill")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(statusColor)
+                        )
+                        Text(
+                            text = statusLabel,
+                            fontFamily = JetBrainsMono,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.0.sp,
+                            color = palette.textSecondary
                         )
                     }
                 }
@@ -287,7 +324,7 @@ fun FocusHomeScreen(
                         .widthIn(max = 400.dp)
                         .fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(28.dp)
+                    verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
                     // Sculpted Theme Orbit Frame + Progress Halo + Quiet Readout
                     ThemedHeroOrbitFrame(
@@ -301,29 +338,41 @@ fun FocusHomeScreen(
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Text(
                                     text = "TODAY",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    fontFamily = JetBrainsMono,
                                     fontSize = 10.sp,
-                                    letterSpacing = 1.8.sp,
-                                    color = palette.textSecondary
+                                    fontWeight = FontWeight.Medium,
+                                    letterSpacing = 2.0.sp,
+                                    color = palette.textSecondary.copy(alpha = 0.78f)
                                 )
                                 Text(
                                     text = todayFormatted,
                                     fontFamily = palette.numeralFont,
-                                    fontSize = 40.sp,
+                                    fontSize = 42.sp,
                                     fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.5).sp,
                                     color = palette.textPrimary
                                 )
-                                Text(
-                                    text = if (goalMet) "GOAL MET" else "${(goalProgress * 100).toInt()}% OF $goalFormatted",
-                                    fontFamily = JetBrainsMono,
-                                    fontSize = 11.sp,
-                                    letterSpacing = 0.6.sp,
-                                    color = if (goalMet) palette.success else palette.textSecondary
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            (if (goalMet) palette.success else palette.primary).copy(alpha = 0.12f)
+                                        )
+                                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                                ) {
+                                    Text(
+                                        text = if (goalMet) "GOAL MET" else "${(goalProgress * 100).toInt()}% OF $goalFormatted",
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = 0.8.sp,
+                                        color = if (goalMet) palette.success else palette.textSecondary
+                                    )
+                                }
                             }
                         }
                     }
@@ -476,7 +525,7 @@ private fun SlideOrTapFocusPill(
     val density = LocalDensity.current
     val currentOnTrigger by rememberUpdatedState(onTrigger)
 
-    val thumbSizeDp = 46.dp
+    val thumbSizeDp = 48.dp
     val trackPaddingDp = 5.dp
     val pillShape = RoundedCornerShape(50)
     val offsetX = remember { Animatable(0f) }
@@ -563,7 +612,7 @@ private fun SlideOrTapFocusPill(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(58.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -587,7 +636,7 @@ private fun SlideOrTapFocusPill(
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction.coerceIn(0.18f, 1f))
-                    .height(56.dp)
+                    .height(58.dp)
                     .background(
                         Brush.horizontalGradient(
                             colors = listOf(
@@ -623,7 +672,7 @@ private fun SlideOrTapFocusPill(
             )
         }
 
-        // Draggable primary lock thumb
+        // Draggable primary lock thumb with crisp dimensional rim
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
@@ -633,14 +682,18 @@ private fun SlideOrTapFocusPill(
                 .clip(CircleShape)
                 .then(
                     if (palette.isLiquidGlass) {
-                        Modifier.background(
-                            Brush.verticalGradient(
-                                colors = listOf(Color(0xFF2B3445), Color(0xFF1A202C))
-                            ),
-                            CircleShape
-                        )
+                        Modifier
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color(0xFF2B3445), Color(0xFF1A202C))
+                                ),
+                                CircleShape
+                            )
+                            .border(0.85.dp, Color.White.copy(alpha = 0.22f), CircleShape)
                     } else {
-                        Modifier.background(palette.primary, CircleShape)
+                        Modifier
+                            .background(palette.primary, CircleShape)
+                            .border(0.85.dp, Color.White.copy(alpha = 0.24f), CircleShape)
                     }
                 )
                 .pointerInput(maxDragPx) {
