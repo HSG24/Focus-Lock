@@ -36,34 +36,34 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 28
+    const val CURRENT_RELEASE_ID = 29
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 28,
+            releaseId = 29,
             versionLabel = "Latest Update",
-            headline = "Real-Cat Interactive Additions",
-            summary = "Realistic body-part touch reactions, Send Butterflies button, accurate bubble tap-and-pop, and cute new props.",
+            headline = "Dynamic Island & Glass Polish",
+            summary = "",
             items = listOf(
                 WhatsNewItem(
-                    title = "Send Butterflies & head perch",
-                    description = "Added a Send Butterflies button in the expanded cat island so fluttering butterflies visit on command and perch gently on the cat's head.",
+                    title = "Smoother Dynamic Island open and close",
+                    description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Real-cat touch & head petting",
-                    description = "Purring now responds only to touching the cat itself: stroking the head bends it down with flowing hearts and purr vibrations, while touching the tail, belly, or paws triggers realistic cat reactions.",
+                    title = "Clearer glass theme navigation bar",
+                    description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Accurate bubble pop & cozy props",
-                    description = "Replaced yarn play with a Bubbles button for accurate paw-to-bubble tapping and pop animations, balanced task pacing, quick catnaps, and non-repeating behaviors including sunbeam basking and feather wand play.",
+                    title = "Cleaner, more polished screen layouts",
+                    description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Fixed cat's AI and looks",
-                    description = "Improved the sitting and walking cat poses, removed distracting head and paw movements, slowed down behavior pacing, and added interactive butterfly and bubble play.",
-                    category = WhatsNewCategory.FIX
+                    title = "Stronger glass panels and matching controls",
+                    description = "",
+                    category = WhatsNewCategory.NEW
                 )
             )
         )

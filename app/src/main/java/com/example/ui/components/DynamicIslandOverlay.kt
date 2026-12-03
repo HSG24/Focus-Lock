@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -64,11 +65,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -76,8 +76,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import com.example.data.DynamicIslandTheme
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
@@ -1110,31 +1113,29 @@ private fun ExpandedLargeIslandOverlay(
     val isQuizJudge = uiState.activeKind == ActiveIslandKind.QUIZ_CAT
     val canCollapse = uiState.canCollapse
 
-    // Positioned cleanly right below the camera cutout
-    val topMargin = if (isQuizJudge) {
-        (anchorGeometry.topDp + anchorGeometry.heightDp + 4f).coerceIn(32f, 84f).dp
+    val anchorTopDp = anchorGeometry.topDp.coerceAtLeast(4f)
+    val anchorWidthDp = anchorGeometry.widthDp.coerceAtLeast(88f)
+    val anchorHeightDp = anchorGeometry.heightDp.coerceAtLeast(24f)
+    val expandedTopDp = if (isQuizJudge) {
+        (anchorTopDp + anchorHeightDp + 4f).coerceIn(32f, 84f)
     } else {
-        anchorGeometry.expandedTopDp.coerceIn(36f, 134f).dp
+        anchorTopDp
     }
 
     val targetCardWidthDp = if (isQuizJudge) {
         174f
     } else {
-        (anchorGeometry.screenWidthDp - 40f).coerceIn(260f, 384f)
+        (anchorGeometry.screenWidthDp - 32f).coerceIn(264f, 392f)
     }
-    val startScaleX = (anchorGeometry.widthDp / targetCardWidthDp).coerceIn(0.32f, 0.92f)
-    val anchorCenterXFrac = if (isQuizJudge) {
-        0.5f
-    } else {
-        ((anchorGeometry.leftDp + anchorGeometry.widthDp * 0.5f) /
-            anchorGeometry.screenWidthDp.coerceAtLeast(300f)).coerceIn(0.18f, 0.82f)
-    }
+    val screenWidthDp = anchorGeometry.screenWidthDp.coerceAtLeast(targetCardWidthDp + 16f)
+    val anchorCenterXDp = (anchorGeometry.leftDp + anchorWidthDp * 0.5f)
+        .coerceIn(anchorWidthDp * 0.5f, screenWidthDp - anchorWidthDp * 0.5f)
+    val targetCenterXDp = screenWidthDp * 0.5f
 
     val shellProgress = remember { Animatable(0f) }
     val contentProgress = remember { Animatable(0f) }
     val scrimProgress = remember { Animatable(0f) }
     val dragOffsetAnim = remember { Animatable(0f) }
-    var measuredCardHeightPx by remember { mutableFloatStateOf(0f) }
     var isClosing by remember { mutableStateOf(false) }
 
     LaunchedEffect(uiState.activeKind) {
@@ -1154,8 +1155,8 @@ private fun ExpandedLargeIslandOverlay(
             shellProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
-                    dampingRatio = 0.72f,
-                    stiffness = 340f
+                    dampingRatio = 0.78f,
+                    stiffness = 390f
                 )
             )
         }
@@ -1163,72 +1164,80 @@ private fun ExpandedLargeIslandOverlay(
             contentProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(
-                    durationMillis = 240,
-                    delayMillis = 55,
-                    easing = CubicBezierEasing(0.18f, 0.9f, 0.24f, 1f)
+                    durationMillis = 210,
+                    delayMillis = 65,
+                    easing = CubicBezierEasing(0.20f, 0.92f, 0.28f, 1f)
                 )
             )
         }
     }
 
     val p = shellProgress.value
-    val clampedP = p.coerceIn(0f, 1.08f)
     val c = contentProgress.value.coerceIn(0f, 1f)
     val s = scrimProgress.value.coerceIn(0f, 1f)
     val dragUpPx = dragOffsetAnim.value
-    val dragCollapseFrac = if (isClosing) 0f else ((-dragUpPx) / with(density) { 130.dp.toPx() }).coerceIn(0f, 0.55f)
-    val effectiveP = if (isClosing) {
-        clampedP.coerceIn(0f, 1.08f)
+    val dragCollapseFrac = if (isClosing) {
+        0f
     } else {
-        (clampedP - dragCollapseFrac * 0.55f).coerceIn(0.02f, 1.08f)
+        ((-dragUpPx) / with(density) { 130.dp.toPx() }).coerceIn(0f, 0.45f)
     }
+    val morphP = if (isClosing) {
+        p.coerceIn(0f, 1.045f)
+    } else {
+        (p - dragCollapseFrac * 0.40f).coerceIn(0f, 1.045f)
+    }
+    val posP = morphP.coerceIn(0f, 1f)
 
     fun animateCloseAndRun(onFinished: () -> Unit) {
         if (isClosing || !canCollapse) return
-        val startP = effectiveP.coerceIn(0.06f, 1f)
+        val startP = morphP.coerceIn(0.05f, 1f)
         isClosing = true
         scope.launch {
-            // Seamlessly align shellProgress to visual dragged fraction so release has zero snap
+            // Lock onto live dragged progress and fade inner content cleanly before shell collapses
             shellProgress.snapTo(startP)
             launch {
                 dragOffsetAnim.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 210, easing = CubicBezierEasing(0.26f, 0.0f, 0.20f, 1f))
+                    animationSpec = tween(durationMillis = 215, easing = CubicBezierEasing(0.32f, 0.0f, 0.14f, 1f))
                 )
             }
             launch {
                 contentProgress.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 120, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 90, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f))
                 )
             }
             launch {
                 scrimProgress.animateTo(
                     targetValue = 0f,
-                    animationSpec = tween(durationMillis = 215, easing = FastOutSlowInEasing)
+                    animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing)
                 )
             }
             shellProgress.animateTo(
                 targetValue = 0f,
                 animationSpec = tween(
-                    durationMillis = 235,
-                    easing = CubicBezierEasing(0.28f, 0.0f, 0.14f, 1f)
+                    durationMillis = 245,
+                    easing = CubicBezierEasing(0.32f, 0.0f, 0.14f, 1f)
                 )
             )
             onFinished()
         }
     }
 
-    val anchorHeightPx = with(density) { anchorGeometry.heightDp.dp.toPx() }
-    val targetMinScaleY = if (measuredCardHeightPx > anchorHeightPx) {
-        (anchorHeightPx / measuredCardHeightPx).coerceIn(0.14f, 0.45f)
-    } else {
-        0.22f
-    }
+    val anchorWidthPx = with(density) { anchorWidthDp.dp.toPx() }
+    val anchorHeightPx = with(density) { anchorHeightDp.dp.toPx() }
+    val curCenterXDp = anchorCenterXDp + (targetCenterXDp - anchorCenterXDp) * posP
+    val curWidthDp = (anchorWidthDp + (targetCardWidthDp - anchorWidthDp) * morphP)
+        .coerceAtLeast(anchorWidthDp)
+    val curLeftDp = (curCenterXDp - curWidthDp * 0.5f)
+        .coerceIn(4f, (screenWidthDp - curWidthDp - 4f).coerceAtLeast(4f))
+    val currentTopDp = (anchorTopDp + (expandedTopDp - anchorTopDp) * posP +
+        (dragUpPx / density.density) * 0.24f).coerceAtLeast(0f)
 
-    // Dynamic capsule-to-card corner radius morph
-    val targetCornerDp = if (isQuizJudge) 28f else 34f
-    val dynamicCornerDp = (targetCornerDp + (50f - targetCornerDp) * (1f - effectiveP.coerceIn(0f, 1f))).dp
+    // Continuous capsule corner radius morph from cutout pill -> expanded card
+    val anchorCornerDp = anchorHeightDp * 0.5f
+    val targetCornerDp = if (isQuizJudge) 28f else 36f
+    val dynamicCornerDp = (anchorCornerDp + (targetCornerDp - anchorCornerDp) * posP).dp
     val cardShape = RoundedCornerShape(dynamicCornerDp)
 
     val rootModifier = when {
@@ -1289,32 +1298,19 @@ private fun ExpandedLargeIslandOverlay(
             Modifier
         }
 
-        val cardSizeModifier = if (isQuizJudge) {
-            Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = topMargin, start = 10.dp, end = 10.dp)
-                .width(174.dp)
-        } else {
-            Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .widthIn(max = 384.dp)
-                .padding(top = topMargin, start = 20.dp, end = 20.dp)
-        }
+        val curWPx = with(density) { curWidthDp.dp.roundToPx() }.coerceAtLeast(1)
+        val cutoutClearanceTopDp = (anchorHeightDp + 6f).coerceIn(28f, 44f).dp
 
         Box(
-            modifier = cardSizeModifier
-                .onSizeChanged { measuredCardHeightPx = it.height.toFloat() }
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .padding(top = currentTopDp.dp)
+                .offset { IntOffset(with(density) { curLeftDp.dp.roundToPx() }, 0) }
                 .graphicsLayer {
-                    transformOrigin = TransformOrigin(anchorCenterXFrac, 0f)
-                    scaleX = startScaleX + (1f - startScaleX) * effectiveP
-                    scaleY = targetMinScaleY + (1f - targetMinScaleY) * effectiveP
-                    val pullUpDp = (anchorGeometry.topDp - topMargin.value) * (1f - effectiveP.coerceAtMost(1f))
-                    translationY = (pullUpDp * density.density) + (dragUpPx * 0.36f)
-                    alpha = (effectiveP / 0.16f).coerceIn(0f, 1f)
+                    alpha = (morphP / 0.08f).coerceIn(0f, 1f)
                 }
                 .shadow(
-                    elevation = if (isQuizJudge) 16.dp else 22.dp,
+                    elevation = ((if (isQuizJudge) 16f else 22f) * posP).dp,
                     shape = cardShape,
                     ambientColor = Color.Black.copy(alpha = 0.72f),
                     spotColor = Color.Black.copy(alpha = 0.85f)
@@ -1368,23 +1364,52 @@ private fun ExpandedLargeIslandOverlay(
                 ) {
                     // Consume background taps
                 }
-                .padding(
-                    horizontal = if (isQuizJudge) 10.dp else 18.dp,
-                    vertical = if (isQuizJudge) 10.dp else 16.dp
-                )
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer {
-                        val contentReveal = (c * (1f - dragCollapseFrac * 0.45f)).coerceIn(0f, 1f)
-                        alpha = contentReveal
-                        scaleX = 0.94f + 0.06f * contentReveal
-                        scaleY = 0.94f + 0.06f * contentReveal
-                        translationY = (1f - contentReveal) * 8f * density.density
-                    },
-                verticalArrangement = Arrangement.spacedBy(if (isQuizJudge) 0.dp else 12.dp)
+            Box(
+                modifier = Modifier.layout { measurable, _ ->
+                    val targetWPx = with(density) { targetCardWidthDp.dp.roundToPx() }.coerceAtLeast(1)
+                    val placeable = measurable.measure(
+                        Constraints(
+                            minWidth = targetWPx,
+                            maxWidth = targetWPx,
+                            minHeight = 0,
+                            maxHeight = Constraints.Infinity
+                        )
+                    )
+                    val fullH = placeable.height.toFloat().coerceAtLeast(anchorHeightPx)
+                    val curH = (anchorHeightPx + (fullH - anchorHeightPx) * morphP)
+                        .roundToInt()
+                        .coerceAtLeast(anchorHeightPx.roundToInt().coerceAtLeast(1))
+                    layout(curWPx, curH) {
+                        val dx = ((curWPx - placeable.width) / 2f).roundToInt()
+                        val dy = if (isQuizJudge) {
+                            ((curH - placeable.height) / 2f).roundToInt().coerceAtMost(0)
+                        } else {
+                            0
+                        }
+                        placeable.placeRelative(dx, dy)
+                    }
+                }
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = if (isQuizJudge) 10.dp else 18.dp,
+                            end = if (isQuizJudge) 10.dp else 18.dp,
+                            top = if (isQuizJudge) 10.dp else cutoutClearanceTopDp,
+                            bottom = if (isQuizJudge) 10.dp else 16.dp
+                        )
+                        .graphicsLayer {
+                            val contentReveal = (c * (1f - dragCollapseFrac * 0.55f)).coerceIn(0f, 1f)
+                            alpha = contentReveal
+                            val subtleScale = 0.96f + 0.04f * contentReveal
+                            scaleX = subtleScale
+                            scaleY = subtleScale
+                            translationY = (1f - contentReveal) * -6f * density.density
+                        },
+                    verticalArrangement = Arrangement.spacedBy(if (isQuizJudge) 0.dp else 12.dp)
+                ) {
                 when (uiState.activeKind) {
                     ActiveIslandKind.FOCUS_CAT -> {
                         LargeFocusCatHabitatContent(
@@ -1473,6 +1498,7 @@ private fun ExpandedLargeIslandOverlay(
                         )
                     }
                 }
+            }
             }
         }
     }

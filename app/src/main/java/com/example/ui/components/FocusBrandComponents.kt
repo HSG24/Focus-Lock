@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -417,13 +418,41 @@ fun FloatingPillBottomBar(
 
     val surfaceBgModifier = remember(palette) {
         when {
-            palette.isLiquidGlass -> Modifier.focusGlassPanel(
-                shape = pillShape,
-                palette = palette,
-                elevated = true,
-                shimmer = false,
-                showOrnaments = false
-            )
+            palette.isLiquidGlass -> Modifier
+                .shadow(
+                    elevation = 14.dp,
+                    shape = pillShape,
+                    ambientColor = Color.Black.copy(alpha = 0.65f),
+                    spotColor = Color.Black.copy(alpha = 0.80f)
+                )
+                .clip(pillShape)
+                .background(Color(0x74161A22), pillShape)
+                .drawWithCache {
+                    val strokeW = 1.dp.toPx()
+                    onDrawWithContent {
+                        val r = CornerRadius(size.height / 2f, size.height / 2f)
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                0.0f to Color.White.copy(alpha = 0.12f),
+                                0.24f to Color(0xFFB4C5DD).copy(alpha = 0.045f),
+                                0.68f to Color(0xFF04060A).copy(alpha = 0.14f),
+                                1.0f to Color.White.copy(alpha = 0.075f)
+                            ),
+                            cornerRadius = r
+                        )
+                        drawContent()
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                0.0f to Color.White.copy(alpha = 0.50f),
+                                0.34f to Color.White.copy(alpha = 0.16f),
+                                0.72f to Color.White.copy(alpha = 0.18f),
+                                1.0f to Color.White.copy(alpha = 0.36f)
+                            ),
+                            cornerRadius = r,
+                            style = Stroke(width = strokeW)
+                        )
+                    }
+                }
             palette.isNothingDot -> Modifier
                 .clip(pillShape)
                 .background(palette.pillGlassFill, pillShape)
@@ -533,7 +562,7 @@ fun FloatingPillBottomBar(
                         modifier = Modifier
                             .fillMaxSize()
                             .drawWithCache {
-                                val liquidBrushColors = listOf(Color(0xFF2E384B), Color(0xFF1A202D))
+                                val liquidBrushColors = listOf(Color(0xECE4E9F1), Color(0xDABEC6D2))
                                 val solarBrushColors = listOf(Color(0xFFFFC947), Color(0xFFFFA014))
                                 onDrawBehind {
                                     val pillAlpha = (1f - settingsProgress).coerceIn(0f, 1f)
@@ -566,16 +595,16 @@ fun FloatingPillBottomBar(
                                             )
                                             drawRoundRect(
                                                 brush = Brush.verticalGradient(
-                                                    0.0f to Color.White.copy(alpha = 0.28f),
-                                                    0.5f to Color.Transparent,
-                                                    1.0f to Color.White.copy(alpha = 0.08f),
+                                                    0.0f to Color.White.copy(alpha = 0.85f),
+                                                    0.5f to Color.White.copy(alpha = 0.22f),
+                                                    1.0f to Color.White.copy(alpha = 0.42f),
                                                     startY = vInset,
                                                     endY = vInset + pillH
                                                 ),
                                                 topLeft = Offset(pillX, vInset),
                                                 size = Size(pillW, pillH),
                                                 cornerRadius = corner,
-                                                style = Stroke(width = 0.75.dp.toPx()),
+                                                style = Stroke(width = 0.85.dp.toPx()),
                                                 alpha = pillAlpha
                                             )
                                         }
@@ -618,8 +647,8 @@ fun FloatingPillBottomBar(
                                 isSelected = isActiveMainTab,
                                 spanProvider = { computePillSpan() },
                                 indicatorShape = indicatorShape,
-                                selectedColor = if (palette.isLiquidGlass) palette.textPrimary else palette.onPrimary,
-                                unselectedColor = palette.textSecondary,
+                                selectedColor = if (palette.isLiquidGlass) Color(0xFF0A0D12) else palette.onPrimary,
+                                unselectedColor = if (palette.isLiquidGlass) Color(0xFFD0D7E3) else palette.textSecondary,
                                 onClick = {
                                     if (!isActiveMainTab) {
                                         haptics.segment()
@@ -640,8 +669,9 @@ fun FloatingPillBottomBar(
             val settingsPressScale = rememberSpringPressScale(settingsInteraction, pressedScale = 0.90f)
             val settingsIconTint by animateColorAsState(
                 targetValue = when {
-                    isSettingsSelected && palette.isLiquidGlass -> palette.textPrimary
+                    isSettingsSelected && palette.isLiquidGlass -> Color(0xFF0A0D12)
                     isSettingsSelected -> palette.onPrimary
+                    palette.isLiquidGlass -> Color(0xFFD0D7E3)
                     else -> palette.textSecondary
                 },
                 animationSpec = spring(
@@ -680,7 +710,7 @@ fun FloatingPillBottomBar(
                     modifier = Modifier
                         .fillMaxSize()
                         .drawWithCache {
-                            val liquidBrushColors = listOf(Color(0xFF2E384B), Color(0xFF1A202D))
+                            val liquidBrushColors = listOf(Color(0xECE4E9F1), Color(0xDABEC6D2))
                             val solarBrushColors = listOf(Color(0xFFFFC947), Color(0xFFFFA014))
                             onDrawBehind {
                                 val alpha = settingsProgress.coerceIn(0f, 1f)
@@ -702,13 +732,13 @@ fun FloatingPillBottomBar(
                                         )
                                         drawCircle(
                                             brush = Brush.verticalGradient(
-                                                0.0f to Color.White.copy(alpha = 0.28f),
-                                                0.5f to Color.Transparent,
-                                                1.0f to Color.White.copy(alpha = 0.08f)
+                                                0.0f to Color.White.copy(alpha = 0.85f),
+                                                0.5f to Color.White.copy(alpha = 0.22f),
+                                                1.0f to Color.White.copy(alpha = 0.42f)
                                             ),
                                             radius = radius,
                                             center = center,
-                                            style = Stroke(width = 0.75.dp.toPx()),
+                                            style = Stroke(width = 0.85.dp.toPx()),
                                             alpha = alpha
                                         )
                                     }

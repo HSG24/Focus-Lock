@@ -296,14 +296,15 @@ private fun WhatsNewCategoryCard(
         }
 
         items.forEachIndexed { index, item ->
+            val hasDescription = item.description.isNotBlank()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(11.dp),
-                verticalAlignment = Alignment.Top
+                verticalAlignment = if (hasDescription) Alignment.Top else Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .padding(top = 2.dp)
+                        .padding(top = if (hasDescription) 2.dp else 0.dp)
                         .size(24.dp)
                         .clip(CircleShape)
                         .background(badgeBackground),
@@ -328,13 +329,15 @@ private fun WhatsNewCategoryCard(
                         fontWeight = FontWeight.SemiBold,
                         color = palette.textPrimary
                     )
-                    Text(
-                        text = item.description,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontSize = 12.2.sp,
-                        lineHeight = 17.sp,
-                        color = palette.textSecondary
-                    )
+                    if (hasDescription) {
+                        Text(
+                            text = item.description,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontSize = 12.2.sp,
+                            lineHeight = 17.sp,
+                            color = palette.textSecondary
+                        )
+                    }
                 }
             }
 

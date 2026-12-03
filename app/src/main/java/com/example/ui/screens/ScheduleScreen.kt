@@ -188,7 +188,7 @@ fun ScheduleScreen(
                         modifier = Modifier
                             .widthIn(max = 600.dp)
                             .fillMaxWidth()
-                            .padding(start = 2.dp, top = 4.dp, bottom = 2.dp),
+                            .padding(start = 2.dp, top = 8.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -340,7 +340,7 @@ private fun SchedulesListContent(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 116.dp),
+        contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 116.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item(key = "schedule_header", contentType = "header") {
@@ -382,12 +382,12 @@ private fun SchedulesListContent(
                 modifier = Modifier
                     .widthIn(max = 600.dp)
                     .fillMaxWidth()
-                    .focusGlassPanel(shape = RoundedCornerShape(24.dp), palette = palette)
-                    .padding(horizontal = 14.dp, vertical = 11.dp)
+                    .focusGlassPanel(shape = RoundedCornerShape(22.dp), palette = palette)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(28.dp)
                         .clip(CircleShape)
                         .background(palette.primary.copy(alpha = 0.14f)),
                     contentAlignment = Alignment.Center
@@ -396,11 +396,11 @@ private fun SchedulesListContent(
                         imageVector = Icons.Outlined.LockClock,
                         contentDescription = null,
                         tint = palette.primary,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(14.dp)
                     )
                 }
                 Text(
-                    text = "Timer-only strict locks — unlocks automatically when time ends. Auto-skips today if a manual OTP session is already active.",
+                    text = "Strict countdown locks unlock at end time and skip if an OTP lock is active.",
                     style = MaterialTheme.typography.bodyMedium,
                     fontSize = 11.5.sp,
                     color = palette.textSecondary,

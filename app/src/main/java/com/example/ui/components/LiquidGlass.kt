@@ -57,10 +57,10 @@ fun Modifier.focusGlassPanel(
 
     when {
         activePalette.isLiquidGlass -> {
-            val smokeBase = if (elevated) Color(0xE0111620) else Color(0xD00A0E15)
-            val topSpecAlpha = (if (elevated) 0.095f else 0.062f) + pressBloom * 0.055f
-            val midTintAlpha = (if (elevated) 0.034f else 0.022f) + pressBloom * 0.022f
-            val bottomCatchAlpha = (if (elevated) 0.042f else 0.026f) + pressBloom * 0.018f
+            val smokeBase = if (elevated) Color(0x9E121722) else Color(0x880C1018)
+            val topSpecAlpha = (if (elevated) 0.135f else 0.088f) + pressBloom * 0.06f
+            val midTintAlpha = (if (elevated) 0.048f else 0.032f) + pressBloom * 0.025f
+            val bottomCatchAlpha = (if (elevated) 0.068f else 0.044f) + pressBloom * 0.022f
 
             this
                 .clip(shape)
@@ -70,23 +70,23 @@ fun Modifier.focusGlassPanel(
                     val h = size.height
                     val outline = shape.createOutline(size, layoutDirection, this)
 
-                    // 1. Deep optical dark-glass body gradient
+                    // 1. Deep optical smoked-glass body gradient
                     drawOutline(
                         outline = outline,
                         brush = Brush.verticalGradient(
-                            0.0f to (highlightAccent ?: Color(0xFFDCE7FA)).copy(alpha = topSpecAlpha),
-                            0.28f to Color(0xFF9CB0CF).copy(alpha = midTintAlpha),
-                            0.68f to Color(0xFF030407).copy(alpha = 0.24f),
-                            1.0f to Color(0xFFAAB8CE).copy(alpha = bottomCatchAlpha)
+                            0.0f to (highlightAccent ?: Color(0xFFE3ECFC)).copy(alpha = topSpecAlpha),
+                            0.26f to Color(0xFFA8BCE0).copy(alpha = midTintAlpha),
+                            0.72f to Color(0xFF030508).copy(alpha = 0.20f),
+                            1.0f to Color(0xFFB4C3DC).copy(alpha = bottomCatchAlpha)
                         )
                     )
 
                     // 2. Clean upper optical specular wash
-                    val sheenH = (h * 0.26f).coerceAtLeast(1f)
+                    val sheenH = (h * 0.28f).coerceAtLeast(1f)
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.055f + pressBloom * 0.045f),
+                                Color.White.copy(alpha = 0.085f + pressBloom * 0.05f),
                                 Color.Transparent
                             ),
                             startY = 0f,
@@ -127,18 +127,18 @@ fun Modifier.focusGlassPanel(
 
                     drawContent()
 
-                    // 5. Refined pearl-white specular bevel rim
+                    // 5. Crisp 360-degree pearl-white glass bevel rim
                     drawOutline(
                         outline = outline,
                         brush = Brush.verticalGradient(
                             0.0f to (highlightAccent ?: Color.White).copy(
-                                alpha = (if (elevated) 0.24f else 0.14f) + pressBloom * 0.12f
+                                alpha = (if (elevated) 0.38f else 0.26f) + pressBloom * 0.14f
                             ),
-                            0.32f to Color.White.copy(alpha = 0.048f),
-                            0.78f to Color.Transparent,
-                            1.0f to Color.White.copy(alpha = 0.075f)
+                            0.32f to Color.White.copy(alpha = 0.11f),
+                            0.74f to Color.White.copy(alpha = 0.09f),
+                            1.0f to Color.White.copy(alpha = 0.22f)
                         ),
-                        style = Stroke(width = 0.8.dp.toPx())
+                        style = Stroke(width = 0.9.dp.toPx())
                     )
                 }
         }

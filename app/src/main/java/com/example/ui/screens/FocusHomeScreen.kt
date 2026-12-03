@@ -251,7 +251,7 @@ fun FocusHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 14.dp)
+                        .padding(horizontal = 22.dp, vertical = 14.dp)
                         .heightIn(min = 48.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -431,8 +431,10 @@ fun FocusHomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(palette.primaryContainer.copy(alpha = 0.55f))
+                                .focusGlassPanel(
+                                    shape = RoundedCornerShape(50),
+                                    palette = palette
+                                )
                                 .padding(horizontal = 14.dp, vertical = 8.dp)
                         ) {
                             Icon(
@@ -649,11 +651,11 @@ private fun SlideOrTapFocusPill(
                         Modifier
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(Color(0xFF2B3445), Color(0xFF1A202C))
+                                    colors = listOf(Color(0xECE4E9F1), Color(0xDABEC6D2))
                                 ),
                                 CircleShape
                             )
-                            .border(0.85.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                            .border(0.9.dp, Color.White.copy(alpha = 0.72f), CircleShape)
                     } else {
                         Modifier
                             .background(palette.primary, CircleShape)
@@ -724,7 +726,7 @@ private fun SlideOrTapFocusPill(
             Icon(
                 imageVector = Icons.Outlined.Lock,
                 contentDescription = "Start Focus Mode",
-                tint = if (palette.isLiquidGlass) palette.textPrimary else palette.onPrimary,
+                tint = if (palette.isLiquidGlass) Color(0xFF0A0D12) else palette.onPrimary,
                 modifier = Modifier.size(20.dp)
             )
         }

@@ -467,9 +467,9 @@ class StatsRepositoryAndUiTest {
         composeRule.onNode(
             hasText("v1.0.5") and hasAnyAncestor(hasTestTag("whats_new_bottom_sheet"))
         ).assertIsDisplayed()
-        composeRule.onNodeWithTag("whats_new_section_fixes").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("FIXES").assertIsDisplayed()
-        composeRule.onNodeWithText("Fixed cat's AI and looks").assertIsDisplayed()
+        composeRule.onNodeWithTag("whats_new_section_new").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("NEW").assertIsDisplayed()
+        composeRule.onNodeWithText("Smoother Dynamic Island open and close").assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_previous_toggle").assertDoesNotExist()
 
         composeRule.onNodeWithTag("whats_new_got_it_button").performClick()
