@@ -218,21 +218,21 @@ private object CatFurMaps {
         baseAngleRad = PI.toFloat(), angleSpread = 0.48f, radialFlow = false,
         minLen = 1.6f, maxLen = 3.2f
     )
-    // Sitting body & haunches fur strands (full width across both left and right haunches)
+    // Sitting body & haunches fur strands (reduced density & symmetrically centered for sitting pose)
     val SITTING_BODY_HAIRS = buildFurField(
-        seed = 404, count = 215, cx = -1.2f, cy = -15.0f, rx = 19.2f, ry = 14.5f,
-        baseAngleRad = PI.toFloat() * 0.56f, angleSpread = 0.34f, radialFlow = false,
-        minLen = 1.9f, maxLen = 3.9f
+        seed = 404, count = 88, cx = 0f, cy = -15.0f, rx = 18.0f, ry = 14.0f,
+        baseAngleRad = PI.toFloat() * 0.5f, angleSpread = 0.28f, radialFlow = false,
+        minLen = 1.7f, maxLen = 3.2f
     )
     val SITTING_CHEST_HAIRS = buildFurField(
-        seed = 505, count = 75, cx = 1.8f, cy = -22.5f, rx = 9.0f, ry = 8.5f,
-        baseAngleRad = PI.toFloat() * 0.5f, angleSpread = 0.28f, radialFlow = false,
-        minLen = 2.0f, maxLen = 3.8f, isCreamRegion = true
+        seed = 505, count = 32, cx = 0f, cy = -23.0f, rx = 8.2f, ry = 7.5f,
+        baseAngleRad = PI.toFloat() * 0.5f, angleSpread = 0.22f, radialFlow = false,
+        minLen = 1.7f, maxLen = 3.0f, isCreamRegion = true
     )
     val SITTING_FORELEG_HAIRS = buildFurField(
-        seed = 454, count = 48, cx = 0f, cy = 0f, rx = 3.6f, ry = 9.5f,
-        baseAngleRad = PI.toFloat() * 0.5f, angleSpread = 0.22f, radialFlow = false,
-        minLen = 1.8f, maxLen = 3.4f
+        seed = 454, count = 16, cx = 0f, cy = 0f, rx = 2.8f, ry = 9.0f,
+        baseAngleRad = PI.toFloat() * 0.5f, angleSpread = 0.18f, radialFlow = false,
+        minLen = 1.5f, maxLen = 2.6f
     )
     // Curled loaf / sleeping dome fur strands
     val CURLED_BODY_HAIRS = buildFurField(
@@ -405,24 +405,17 @@ fun GingerTabbyFaceCanvas(
         val cx = size.width * 0.5f
         val cy = size.height * 0.56f + breathBob
         val headRadius = minDim * 0.36f
-        val tiltDeg = if (isSuspiciousMode) 0f else catState.headTiltDeg
 
-        withTransform({
-            if (abs(tiltDeg) > 0.2f) {
-                rotate(degrees = tiltDeg, pivot = Offset(cx, cy))
-            }
-        }) {
-            drawVolumetricFrontHead(
-                center = Offset(cx, cy),
-                radius = headRadius,
-                catState = catState,
-                isSuspiciousMode = isSuspiciousMode,
-                isMiniIcon = true,
-                lickPhase = exprPhase,
-                exprPhase = exprPhase,
-                cache = cache
-            )
-        }
+        drawVolumetricFrontHead(
+            center = Offset(cx, cy),
+            radius = headRadius,
+            catState = catState,
+            isSuspiciousMode = isSuspiciousMode,
+            isMiniIcon = true,
+            lickPhase = exprPhase,
+            exprPhase = exprPhase,
+            cache = cache
+        )
 
         if (!isSuspiciousMode && catState.isSleeping) {
             val drift = (sin(sleepFloat) * 0.5f + 0.5f)
@@ -803,7 +796,7 @@ fun GingerTabbyFullBodyStage(
                 cache = cache
             )
 
-            // Autonomous fluttering glowing firefly/moth
+            // Autonomous fluttering colorful butterfly
             if (!isQuizJudgeMode && !isEssentialReturnMode && catState.mothActive) {
                 val mothPxX = normToStageX(catState.mothX)
                 val mothPxY = h * catState.mothY.coerceIn(0.14f, 0.58f)
@@ -812,6 +805,17 @@ fun GingerTabbyFullBodyStage(
                     scale = catScale,
                     wingPhase = stridePhase * 1.9f,
                     path = cache.detail
+                )
+            }
+
+            // Autonomous floating iridescent soap bubbles
+            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.bubblesActive) {
+                val bubblePxX = normToStageX(catState.bubbleX)
+                val bubblePxY = h * catState.bubbleY.coerceIn(0.16f, 0.58f)
+                drawFloatingSoapBubbles(
+                    primaryCenter = Offset(bubblePxX, bubblePxY),
+                    scale = catScale,
+                    phase = stridePhase * 0.45f
                 )
             }
 
@@ -1017,20 +1021,16 @@ private fun DrawScope.drawVolumetricGingerTabby(
                     tailSway = tailSway,
                     cache = cache
                 )
-                withTransform({
-                    rotate(degrees = catState.headTiltDeg * 0.7f, pivot = Offset(13.8f * scale, -27.2f * scale))
-                }) {
-                    drawVolumetricFrontHead(
-                        center = Offset(13.8f * scale, -27.2f * scale),
-                        radius = 16.4f * scale,
-                        catState = catState,
-                        isSuspiciousMode = isSuspiciousMode,
-                        isMiniIcon = false,
-                        lickPhase = exprPhase,
-                        exprPhase = exprPhase,
-                        cache = cache
-                    )
-                }
+                drawVolumetricFrontHead(
+                    center = Offset(13.8f * scale, -27.2f * scale),
+                    radius = 16.4f * scale,
+                    catState = catState,
+                    isSuspiciousMode = isSuspiciousMode,
+                    isMiniIcon = false,
+                    lickPhase = exprPhase,
+                    exprPhase = exprPhase,
+                    cache = cache
+                )
             }
 
             FocusCatPose.KNEADING -> {
@@ -1126,7 +1126,7 @@ private fun DrawScope.drawVolumetricGingerTabby(
                     showPinkPads = true
                 )
                 drawVolumetricFrontHead(
-                    center = Offset((4f + strike * 2.5f) * scale, -39f * scale),
+                    center = Offset(4f * scale, -39f * scale),
                     radius = 16.4f * scale,
                     catState = catState,
                     isSuspiciousMode = false,
@@ -1144,7 +1144,7 @@ private fun DrawScope.drawVolumetricGingerTabby(
                     cache = cache
                 )
                 drawVolumetricFrontHead(
-                    center = Offset(2.2f * scale, -38.8f * scale),
+                    center = Offset(0f, -38.8f * scale),
                     radius = 16.8f * scale,
                     catState = catState,
                     isSuspiciousMode = false,
@@ -1156,14 +1156,14 @@ private fun DrawScope.drawVolumetricGingerTabby(
             }
 
             else -> {
-                // SITTING, SUSPICIOUS, WATCHING_MOTH, YAWNING, or QUIZ_HAPPY
+                // SITTING, SUSPICIOUS, WATCHING_MOTH, YAWNING, or QUIZ_HAPPY (both paws still in essential apps; head still!)
                 val isHappy = pose == FocusCatPose.QUIZ_HAPPY || catState.mood == FocusCatMood.CELEBRATING
                 val hopY = if (isHappy) abs(sin(motionPhase)) * -5.2f * scale else 0f
-                val tapPaw = if (isSuspiciousMode && !isHappy) abs(sin(motionPhase * 0.85f)) * -2.2f * scale else 0f
+                val tapPaw = 0f
                 val lickWave = if (catState.isLickingLips || catState.expression == FocusCatExpression.LICK_NOSE) {
                     sin(motionPhase * 1.6f) * 0.5f + 0.5f
                 } else 0f
-                val headCenter = Offset(2.2f * scale, -39.5f * scale)
+                val headCenter = Offset(0f, -39.5f * scale)
                 withTransform({ translate(top = hopY) }) {
                     drawVolumetricSittingBody(
                         scale = scale,
@@ -1171,22 +1171,16 @@ private fun DrawScope.drawVolumetricGingerTabby(
                         rightPawLiftY = tapPaw,
                         cache = cache
                     )
-                    withTransform({
-                        if (abs(catState.headTiltDeg) > 0.2f && !isSuspiciousMode && !isHappy) {
-                            rotate(degrees = catState.headTiltDeg * 0.7f, pivot = headCenter)
-                        }
-                    }) {
-                        drawVolumetricFrontHead(
-                            center = headCenter,
-                            radius = 16.8f * scale,
-                            catState = catState,
-                            isSuspiciousMode = isSuspiciousMode,
-                            isMiniIcon = false,
-                            lickPhase = lickWave,
-                            exprPhase = exprPhase,
-                            cache = cache
-                        )
-                    }
+                    drawVolumetricFrontHead(
+                        center = headCenter,
+                        radius = 16.8f * scale,
+                        catState = catState,
+                        isSuspiciousMode = isSuspiciousMode,
+                        isMiniIcon = false,
+                        lickPhase = lickWave,
+                        exprPhase = exprPhase,
+                        cache = cache
+                    )
                 }
             }
         }
@@ -1206,14 +1200,14 @@ private fun DrawScope.drawVolumetricSittingBody(
 ) {
     val expand = breath * 0.42f * scale
 
-    // 1. Back / Haunch / Seated Torso (seamless organic feline pear curve)
+    // 1. Symmetric Back / Haunches / Seated Torso centered cleanly on x = 0f
     val bodyPath = cache.body.apply {
         reset()
-        moveTo(-7.2f * scale, -32.5f * scale)
-        cubicTo(-16.5f * scale - expand, -27.5f * scale, -22.5f * scale - expand, -14.5f * scale, -19.8f * scale, -3.5f * scale)
-        cubicTo(-17.5f * scale, 0.4f * scale, -7f * scale, 0.6f * scale, 2f * scale, -0.4f * scale)
-        cubicTo(11f * scale, -0.4f * scale, 16.5f * scale, -2.5f * scale, 17.0f * scale, -8.5f * scale)
-        cubicTo(17.8f * scale + expand, -16.5f * scale, 14.8f * scale + expand, -26.5f * scale, 9.2f * scale, -32.5f * scale)
+        moveTo(-8.2f * scale, -32.5f * scale)
+        cubicTo(-16.2f * scale - expand, -27.5f * scale, -20.6f * scale - expand, -14.5f * scale, -18.5f * scale, -3.5f * scale)
+        cubicTo(-16.5f * scale, 0.4f * scale, -7f * scale, 0.6f * scale, 0f, -0.4f * scale)
+        cubicTo(7f * scale, 0.6f * scale, 16.5f * scale, 0.4f * scale, 18.5f * scale, -3.5f * scale)
+        cubicTo(20.6f * scale + expand, -14.5f * scale, 16.2f * scale + expand, -27.5f * scale, 8.2f * scale, -32.5f * scale)
         close()
     }
 
@@ -1227,68 +1221,66 @@ private fun DrawScope.drawVolumetricSittingBody(
                 GingerTabbyPalette.FurMid,
                 GingerTabbyPalette.FurShadow
             ),
-            center = Offset(3f * scale, -25f * scale),
+            center = Offset(0f, -25f * scale),
             radius = 30f * scale
         )
     )
 
     clipPath(bodyPath) {
-        // Feathered warm taupe tabby stripes wrapping gently around the rounded haunches
-        for (i in 0..3) {
-            val sy = (-24.5f + i * 5.6f) * scale
-            val p = cache.detail.apply {
-                reset()
-                moveTo(-22.5f * scale, sy)
-                quadraticTo(-14.5f * scale, sy + 2.0f * scale, -8.2f * scale, sy + 0.4f * scale)
-            }
-            drawFeatheredStripe(p, width = 3.2f * scale, scale = scale)
-        }
+        // Symmetric feathered warm taupe tabby stripes on left & right haunches
         for (i in 0..2) {
-            val sy = (-22.0f + i * 5.4f) * scale
-            val p = cache.detail.apply {
+            val sy = (-22.5f + i * 5.6f) * scale
+            val leftStripe = cache.detail.apply {
                 reset()
-                moveTo(18.0f * scale, sy)
-                quadraticTo(13.8f * scale, sy + 1.5f * scale, 9.6f * scale, sy + 0.4f * scale)
+                moveTo(-20.5f * scale, sy)
+                quadraticTo(-14.5f * scale, sy + 1.8f * scale, -9.5f * scale, sy + 0.4f * scale)
             }
-            drawFeatheredStripe(p, width = 2.8f * scale, scale = scale)
+            drawFeatheredStripe(leftStripe, width = 2.8f * scale, scale = scale)
+
+            val rightStripe = cache.detail.apply {
+                reset()
+                moveTo(20.5f * scale, sy)
+                quadraticTo(14.5f * scale, sy + 1.8f * scale, 9.5f * scale, sy + 0.4f * scale)
+            }
+            drawFeatheredStripe(rightStripe, width = 2.8f * scale, scale = scale)
         }
 
-        // Soft volumetric folded hind thigh highlight + shadow crease on BOTH left and right sides
+        // Symmetric volumetric folded hind thighs + soft crease on BOTH left and right sides
         val thighPath = cache.secondary.apply {
             reset()
-            moveTo(-18.5f * scale, -4f * scale)
-            cubicTo(-20.5f * scale, -12.5f * scale, -14.5f * scale, -18.5f * scale, -8.2f * scale, -14.5f * scale)
-            cubicTo(-5.5f * scale, -12.5f * scale, -6.8f * scale, -3.5f * scale, -11f * scale, -1.5f * scale)
+            moveTo(-17.8f * scale, -4f * scale)
+            cubicTo(-19.5f * scale, -12.5f * scale, -14.0f * scale, -18.0f * scale, -8.2f * scale, -14.2f * scale)
+            cubicTo(-5.8f * scale, -12.2f * scale, -7.0f * scale, -3.5f * scale, -10.8f * scale, -1.5f * scale)
             close()
         }
         drawPath(
             path = thighPath,
             brush = Brush.radialGradient(
                 colors = listOf(
-                    GingerTabbyPalette.FurHighlight.copy(alpha = 0.72f),
+                    GingerTabbyPalette.FurHighlight.copy(alpha = 0.68f),
                     GingerTabbyPalette.FurBase.copy(alpha = 0.28f),
-                    GingerTabbyPalette.FurDeep.copy(alpha = 0.28f)
+                    GingerTabbyPalette.FurDeep.copy(alpha = 0.26f)
                 ),
-                center = Offset(-13.5f * scale, -11.5f * scale),
-                radius = 10.5f * scale
+                center = Offset(-13.2f * scale, -11.2f * scale),
+                radius = 10.0f * scale
             )
         )
         val crease = cache.detail.apply {
             reset()
-            moveTo(-8.0f * scale, -14.2f * scale)
-            quadraticTo(-6.2f * scale, -8.5f * scale, -9.2f * scale, -2.5f * scale)
+            moveTo(-8.2f * scale, -13.8f * scale)
+            quadraticTo(-6.6f * scale, -8.4f * scale, -9.4f * scale, -2.5f * scale)
         }
         drawPath(
             path = crease,
-            color = GingerTabbyPalette.FurDeep.copy(alpha = 0.36f),
-            style = Stroke(width = 1.6f * scale, cap = StrokeCap.Round)
+            color = GingerTabbyPalette.FurDeep.copy(alpha = 0.34f),
+            style = Stroke(width = 1.5f * scale, cap = StrokeCap.Round)
         )
 
         val rightThighPath = cache.secondary.apply {
             reset()
-            moveTo(16.6f * scale, -4f * scale)
-            cubicTo(17.8f * scale, -12.0f * scale, 13.8f * scale, -17.5f * scale, 9.2f * scale, -14.0f * scale)
-            cubicTo(7.2f * scale, -12.0f * scale, 8.2f * scale, -3.5f * scale, 11.4f * scale, -1.5f * scale)
+            moveTo(17.8f * scale, -4f * scale)
+            cubicTo(19.5f * scale, -12.5f * scale, 14.0f * scale, -18.0f * scale, 8.2f * scale, -14.2f * scale)
+            cubicTo(5.8f * scale, -12.2f * scale, 7.0f * scale, -3.5f * scale, 10.8f * scale, -1.5f * scale)
             close()
         }
         drawPath(
@@ -1296,17 +1288,17 @@ private fun DrawScope.drawVolumetricSittingBody(
             brush = Brush.radialGradient(
                 colors = listOf(
                     GingerTabbyPalette.FurHighlight.copy(alpha = 0.68f),
-                    GingerTabbyPalette.FurBase.copy(alpha = 0.26f),
+                    GingerTabbyPalette.FurBase.copy(alpha = 0.28f),
                     GingerTabbyPalette.FurDeep.copy(alpha = 0.26f)
                 ),
-                center = Offset(13.0f * scale, -11.2f * scale),
-                radius = 9.5f * scale
+                center = Offset(13.2f * scale, -11.2f * scale),
+                radius = 10.0f * scale
             )
         )
         val rightCrease = cache.detail.apply {
             reset()
-            moveTo(9.4f * scale, -13.8f * scale)
-            quadraticTo(8.0f * scale, -8.2f * scale, 10.4f * scale, -2.5f * scale)
+            moveTo(8.2f * scale, -13.8f * scale)
+            quadraticTo(6.6f * scale, -8.4f * scale, 9.4f * scale, -2.5f * scale)
         }
         drawPath(
             path = rightCrease,
@@ -1314,7 +1306,7 @@ private fun DrawScope.drawVolumetricSittingBody(
             style = Stroke(width = 1.5f * scale, cap = StrokeCap.Round)
         )
 
-        // Plush cream upper chest bib (kept neatly above mid-chest so BOTH forelegs stand out cleanly!)
+        // Centered plush cream upper chest bib
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -1323,25 +1315,25 @@ private fun DrawScope.drawVolumetricSittingBody(
                     GingerTabbyPalette.CreamWarm.copy(alpha = 0.85f),
                     Color.Transparent
                 ),
-                center = Offset(2.0f * scale, -25.2f * scale),
+                center = Offset(0f, -25.2f * scale),
                 radius = 12.2f * scale
             ),
-            topLeft = Offset(-8.5f * scale, -34f * scale),
+            topLeft = Offset(-10.5f * scale, -34f * scale),
             size = Size(21f * scale, 17.5f * scale)
         )
 
-        // Hair-by-hair distinct fur coat strands clipped cleanly inside seated silhouette
-        drawDistinctFurStrands(CatFurMaps.SITTING_BODY_HAIRS, originX = 0f, originY = 0f, scale = scale)
-        drawDistinctFurStrands(CatFurMaps.SITTING_CHEST_HAIRS, originX = 0f, originY = 0f, scale = scale)
+        // Lighter, cleaner hair strands on sitting body & chest
+        drawDistinctFurStrands(CatFurMaps.SITTING_BODY_HAIRS, originX = 0f, originY = 0f, scale = scale, alphaScale = 0.62f)
+        drawDistinctFurStrands(CatFurMaps.SITTING_CHEST_HAIRS, originX = 0f, originY = 0f, scale = scale, alphaScale = 0.62f)
 
         // Ambient occlusion shadow beneath the chin onto the chest ruff
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(GingerTabbyPalette.FurDeep.copy(alpha = 0.44f), Color.Transparent),
-                center = Offset(2.2f * scale, -31.5f * scale),
+                center = Offset(0f, -31.5f * scale),
                 radius = 11.5f * scale
             ),
-            topLeft = Offset(-9.5f * scale, -36f * scale),
+            topLeft = Offset(-11.5f * scale, -36f * scale),
             size = Size(23f * scale, 10f * scale)
         )
 
@@ -1353,52 +1345,39 @@ private fun DrawScope.drawVolumetricSittingBody(
                 endY = 1f * scale
             ),
             topLeft = Offset(-22f * scale, -7f * scale),
-            size = Size(40f * scale, 8f * scale)
+            size = Size(44f * scale, 8f * scale)
         )
     }
 
-    // Subtle sunlit fur-tuft edge wisps breaking up the hip & shoulder silhouette
+    // Subtle symmetric fur-tuft edge wisps on both hips
     drawFurEdgeWisps(
         points = listOf(
-            Offset(-17.8f * scale, -18f * scale) to Offset(-20.0f * scale, -16.0f * scale),
-            Offset(-19.5f * scale, -11.5f * scale) to Offset(-21.6f * scale, -9.6f * scale),
-            Offset(-18.8f * scale, -7.2f * scale) to Offset(-20.6f * scale, -5.8f * scale),
-            Offset(14.8f * scale, -21f * scale) to Offset(16.8f * scale, -19.2f * scale),
-            Offset(16.0f * scale, -14.5f * scale) to Offset(17.9f * scale, -12.6f * scale),
-            Offset(15.6f * scale, -8.2f * scale) to Offset(17.4f * scale, -6.5f * scale)
+            Offset(-17.8f * scale, -18f * scale) to Offset(-19.6f * scale, -16.2f * scale),
+            Offset(-18.6f * scale, -11.5f * scale) to Offset(-20.4f * scale, -9.8f * scale),
+            Offset(17.8f * scale, -18f * scale) to Offset(19.6f * scale, -16.2f * scale),
+            Offset(18.6f * scale, -11.5f * scale) to Offset(20.4f * scale, -9.8f * scale)
         ),
-        color = GingerTabbyPalette.FurHighlight.copy(alpha = 0.75f),
-        width = (1.0f * scale).coerceAtLeast(0.7f)
+        color = GingerTabbyPalette.FurHighlight.copy(alpha = 0.68f),
+        width = (0.90f * scale).coerceAtLeast(0.65f)
     )
 
-    // Both tucked hind feet visible on left & right sides with matching size & hairy fur wisps
+    // Symmetric tucked hind feet on left & right sides
     drawSoftPlushPaw(
-        center = Offset(-14.6f * scale, -1.7f * scale),
+        center = Offset(-14.2f * scale, -1.7f * scale),
         rx = 4.4f * scale,
         ry = 2.5f * scale,
         scale = scale,
         isShaded = true
     )
     drawSoftPlushPaw(
-        center = Offset(13.8f * scale, -1.7f * scale),
+        center = Offset(14.2f * scale, -1.7f * scale),
         rx = 4.4f * scale,
         ry = 2.5f * scale,
         scale = scale,
         isShaded = true
     )
-    drawFurEdgeWisps(
-        points = listOf(
-            Offset(-16.8f * scale, -3.6f * scale) to Offset(-18.2f * scale, -2.1f * scale),
-            Offset(-14.6f * scale, -4.1f * scale) to Offset(-15.2f * scale, -2.4f * scale),
-            Offset(16.0f * scale, -3.6f * scale) to Offset(17.4f * scale, -2.1f * scale),
-            Offset(13.8f * scale, -4.1f * scale) to Offset(14.4f * scale, -2.4f * scale)
-        ),
-        color = GingerTabbyPalette.FurHighlight.copy(alpha = 0.72f),
-        width = (0.75f * scale).coerceAtLeast(0.55f)
-    )
 
-    // 2. TWO CLEARLY SEPARATED ANATOMICAL FORELEG COLUMNS emerging naturally from chest!
-    // Deep sternum/chest V-cleft ambient shadow between the left and right forelegs so they NEVER merge
+    // 2. TWO SYMMETRIC SEPARATED FORELEG COLUMNS emerging naturally from chest!
     drawOval(
         brush = Brush.verticalGradient(
             colors = listOf(
@@ -1409,21 +1388,21 @@ private fun DrawScope.drawVolumetricSittingBody(
             startY = -23f * scale,
             endY = -0.5f * scale
         ),
-        topLeft = Offset(-0.6f * scale, -23f * scale),
+        topLeft = Offset(-2.4f * scale, -23f * scale),
         size = Size(4.8f * scale, 22.5f * scale)
     )
     drawLine(
         color = GingerTabbyPalette.FurEdgeSoft.copy(alpha = 0.34f),
-        start = Offset(1.8f * scale, -20.5f * scale),
-        end = Offset(1.8f * scale, -1.2f * scale),
+        start = Offset(0f, -20.5f * scale),
+        end = Offset(0f, -1.2f * scale),
         strokeWidth = (1.25f * scale).coerceAtLeast(0.9f),
         cap = StrokeCap.Round
     )
 
-    // Left foreground foreleg (distinct position left of sternum)
+    // Left foreground foreleg (mirrored around x = 0f)
     drawIntegratedSeatedForeleg(
-        topCenter = Offset(-4.0f * scale, -22.0f * scale),
-        pawCenter = Offset(-3.6f * scale, -1.7f * scale),
+        topCenter = Offset(-5.8f * scale, -22.0f * scale),
+        pawCenter = Offset(-5.5f * scale, -1.7f * scale),
         topHalfW = 4.2f * scale,
         wristHalfW = 2.95f * scale,
         scale = scale,
@@ -1431,40 +1410,27 @@ private fun DrawScope.drawVolumetricSittingBody(
         cache = cache
     )
 
-    // Right foreground foreleg (clearly separated right of sternum, or resting slightly braced while swatting)
+    // Right foreground foreleg (mirrored around x = 0f)
     val rightTopY = if (hideRightFrontLeg) -21.5f else (-22.0f + rightPawLiftY * 0.35f)
     val rightPawY = if (hideRightFrontLeg) -1.7f else (-1.7f + rightPawLiftY)
-    if (!hideRightFrontLeg) {
-        drawIntegratedSeatedForeleg(
-            topCenter = Offset(7.6f * scale, rightTopY * scale),
-            pawCenter = Offset(7.6f * scale, rightPawY * scale),
-            topHalfW = 4.2f * scale,
-            wristHalfW = 2.95f * scale,
-            scale = scale,
-            isRightSide = true,
-            cache = cache
-        )
-    } else {
-        // Even while right paw reaches out to swat, show the planted support leg stance slightly shifted
-        drawIntegratedSeatedForeleg(
-            topCenter = Offset(6.2f * scale, -21.8f * scale),
-            pawCenter = Offset(6.6f * scale, -1.7f * scale),
-            topHalfW = 3.8f * scale,
-            wristHalfW = 2.75f * scale,
-            scale = scale,
-            isRightSide = true,
-            cache = cache
-        )
-    }
+    drawIntegratedSeatedForeleg(
+        topCenter = Offset(5.8f * scale, rightTopY * scale),
+        pawCenter = Offset(5.5f * scale, rightPawY * scale),
+        topHalfW = 4.2f * scale,
+        wristHalfW = 2.95f * scale,
+        scale = scale,
+        isRightSide = true,
+        cache = cache
+    )
 
-    // Crisp, dainty cream collar/chest ruff high under the chin (stops cleanly above foreleg cleft!)
-    val ruffCenter = Offset(1.8f * scale, -24.8f * scale)
+    // Centered, symmetric dainty cream collar/chest ruff high under the chin
+    val ruffCenter = Offset(0f, -24.8f * scale)
     val ruffPath = cache.detail.apply {
         reset()
         moveTo(ruffCenter.x - 6.8f * scale, ruffCenter.y - 3.6f * scale)
         quadraticTo(ruffCenter.x - 3.6f * scale, ruffCenter.y + 1.8f * scale, ruffCenter.x - 1.5f * scale, ruffCenter.y + 0.3f * scale)
-        quadraticTo(ruffCenter.x, ruffCenter.y + 3.0f * scale, ruffCenter.x + 1.6f * scale, ruffCenter.y + 0.4f * scale)
-        quadraticTo(ruffCenter.x + 4.0f * scale, ruffCenter.y + 1.9f * scale, ruffCenter.x + 6.8f * scale, ruffCenter.y - 3.6f * scale)
+        quadraticTo(ruffCenter.x, ruffCenter.y + 3.0f * scale, ruffCenter.x + 1.5f * scale, ruffCenter.y + 0.3f * scale)
+        quadraticTo(ruffCenter.x + 3.6f * scale, ruffCenter.y + 1.8f * scale, ruffCenter.x + 6.8f * scale, ruffCenter.y - 3.6f * scale)
         close()
     }
     drawPath(
@@ -1558,41 +1524,40 @@ private fun DrawScope.drawIntegratedSeatedForeleg(
             style = Stroke(width = 1.75f * scale, cap = StrokeCap.Round)
         )
 
-        // Individual downward leg fur strands along forearm & cream sock (applied identically to BOTH sitting legs)
+        // Reduced subtle leg fur strands (matching left & right sitting legs cleanly)
         drawDistinctFurStrands(
             CatFurMaps.SITTING_FORELEG_HAIRS,
             originX = (topCenter.x + pawCenter.x) * 0.5f,
             originY = (topCenter.y + pawCenter.y) * 0.5f,
-            scale = scale
+            scale = scale,
+            alphaScale = 0.58f
         )
-        val hairStroke = (0.52f * scale).coerceAtLeast(0.45f)
+        val hairStroke = (0.48f * scale).coerceAtLeast(0.42f)
         val segH = pawCenter.y - topCenter.y
-        for (h in 0..8) {
-            val fx = pawCenter.x + (-0.65f + (h % 3) * 0.65f) * wristHalfW
-            val fy = topCenter.y + 2.2f * scale + (h / 9f) * (segH - 4.8f * scale)
+        for (h in 0..3) {
+            val fx = pawCenter.x + (-0.45f + (h % 2) * 0.90f) * wristHalfW
+            val fy = topCenter.y + 3.0f * scale + (h / 4f) * (segH - 6.0f * scale)
             val col = if (fy < topCenter.y + segH * 0.56f) GingerTabbyPalette.FurDeep else GingerTabbyPalette.CreamShadow
             drawLine(
-                color = col.copy(alpha = 0.45f),
+                color = col.copy(alpha = 0.34f),
                 start = Offset(fx, fy),
-                end = Offset(fx + (if (h % 2 == 0) 0.25f else -0.25f) * scale, fy + 2.4f * scale),
+                end = Offset(fx + (if (h % 2 == 0) 0.20f else -0.20f) * scale, fy + 2.0f * scale),
                 strokeWidth = hairStroke,
                 cap = StrokeCap.Round
             )
         }
     }
 
-    // Subtle outer fur-edge wisps so BOTH left and right sitting forelegs have matching hairy fur
+    // Subtle outer fur-edge wisps (1 delicate wisp per foreleg for clean symmetry)
     val outerDir = if (isRightSide) 1f else -1f
     val midLegY = (topCenter.y + pawCenter.y) * 0.52f
     drawFurEdgeWisps(
         points = listOf(
-            Offset(topCenter.x + outerDir * topHalfW * 0.85f, topCenter.y + 4.5f * scale) to
-                Offset(topCenter.x + outerDir * (topHalfW * 0.85f + 1.5f * scale), topCenter.y + 6.2f * scale),
             Offset(pawCenter.x + outerDir * wristHalfW * 0.95f, midLegY) to
-                Offset(pawCenter.x + outerDir * (wristHalfW * 0.95f + 1.4f * scale), midLegY + 1.8f * scale)
+                Offset(pawCenter.x + outerDir * (wristHalfW * 0.95f + 1.1f * scale), midLegY + 1.4f * scale)
         ),
-        color = GingerTabbyPalette.FurHighlight.copy(alpha = 0.72f),
-        width = (0.90f * scale).coerceAtLeast(0.65f)
+        color = GingerTabbyPalette.FurHighlight.copy(alpha = 0.64f),
+        width = (0.80f * scale).coerceAtLeast(0.60f)
     )
 
     // Delicate contour definition along inner & outer leg edges so both legs stay unmistakably distinct
@@ -2015,16 +1980,16 @@ private fun DrawScope.drawVolumetricQuadrupedPose(
         width = (1.05f * scale).coerceAtLeast(0.75f)
     )
 
-    // 5. Adorable ROUND 3/4 side-profile head gently stabilized during stride!
+    // 5. Adorable ROUND 3/4 side-profile head kept completely steady during stride!
     val headCenter = Offset(
-        (if (isRun) 20.6f else 19.6f) * scale,
-        (if (isCrouch) -21.8f else -29.2f) * scale + shoulderBobY * 0.28f
+        (if (isRun) 20.4f else 19.4f) * scale,
+        (if (isCrouch) -21.8f else -28.8f) * scale
     )
     drawVolumetricProfileHead(
         center = headCenter,
         radius = 15.2f * scale,
         catState = catState,
-        headTiltDeg = if (isRun) 3.5f else if (isYarn) 8f else catState.headTiltDeg * 0.4f,
+        headTiltDeg = 0f,
         isEatingChew = false,
         lickPhase = 0f,
         cache = cache
@@ -2246,21 +2211,17 @@ private fun DrawScope.drawVolumetricKneadingPose(
         isRightSide = true,
         cache = cache
     )
-    val headCenter = Offset(13.8f * scale, (-27.0f + (leftPress - rightPress) * 0.9f) * scale)
-    withTransform({
-        rotate(degrees = (leftPress - rightPress) * 3.5f, pivot = headCenter)
-    }) {
-        drawVolumetricFrontHead(
-            center = headCenter,
-            radius = 16.4f * scale,
-            catState = catState,
-            isSuspiciousMode = false,
-            isMiniIcon = false,
-            lickPhase = exprPhase,
-            exprPhase = exprPhase,
-            cache = cache
-        )
-    }
+    val headCenter = Offset(13.8f * scale, -27.2f * scale)
+    drawVolumetricFrontHead(
+        center = headCenter,
+        radius = 16.4f * scale,
+        catState = catState,
+        isSuspiciousMode = false,
+        isMiniIcon = false,
+        lickPhase = exprPhase,
+        exprPhase = exprPhase,
+        cache = cache
+    )
 }
 
 private fun DrawScope.drawVolumetricGroomingPose(
@@ -2298,21 +2259,17 @@ private fun DrawScope.drawVolumetricGroomingPose(
         scale = scale,
         showPinkPads = true
     )
-    val headCenter = Offset(2.2f * scale, (-38.0f + lickWave * 1.4f) * scale)
-    withTransform({
-        rotate(degrees = 10f - lickWave * 6f, pivot = headCenter)
-    }) {
-        drawVolumetricFrontHead(
-            center = headCenter,
-            radius = 16.5f * scale,
-            catState = catState.copy(isLickingLips = true),
-            isSuspiciousMode = false,
-            isMiniIcon = false,
-            lickPhase = lickWave,
-            exprPhase = exprPhase,
-            cache = cache
-        )
-    }
+    val headCenter = Offset(2.2f * scale, -38.5f * scale)
+    drawVolumetricFrontHead(
+        center = headCenter,
+        radius = 16.5f * scale,
+        catState = catState.copy(isLickingLips = true),
+        isSuspiciousMode = false,
+        isMiniIcon = false,
+        lickPhase = lickWave,
+        exprPhase = exprPhase,
+        cache = cache
+    )
 }
 
 private fun DrawScope.drawVolumetricBellyLoungePose(
@@ -2385,22 +2342,18 @@ private fun DrawScope.drawVolumetricBellyLoungePose(
     }
     drawPath(tailPath, color = GingerTabbyPalette.FurBase, style = Stroke(width = 6.2f * scale, cap = StrokeCap.Round))
 
-    // Upside-down tilted happy lounged head
+    // Still upright lounged head (no head rotation)
     val headCenter = Offset(17.5f * scale, -18.8f * scale)
-    withTransform({
-        rotate(degrees = 18f, pivot = headCenter)
-    }) {
-        drawVolumetricFrontHead(
-            center = headCenter,
-            radius = 15.8f * scale,
-            catState = catState,
-            isSuspiciousMode = false,
-            isMiniIcon = false,
-            lickPhase = exprPhase,
-            exprPhase = exprPhase,
-            cache = cache
-        )
-    }
+    drawVolumetricFrontHead(
+        center = headCenter,
+        radius = 15.8f * scale,
+        catState = catState,
+        isSuspiciousMode = false,
+        isMiniIcon = false,
+        lickPhase = exprPhase,
+        exprPhase = exprPhase,
+        cache = cache
+    )
 }
 
 private fun DrawScope.drawRealisticYarnBall(
@@ -2474,35 +2427,104 @@ private fun DrawScope.drawFlutteringFirefly(
     wingPhase: Float,
     path: Path
 ) {
-    val wingFlap = sin(wingPhase) * 3.5f * scale
-    // Warm amber ambient halo
+    val wingFlap = sin(wingPhase) * 2.8f * scale
+    val flapScale = (0.68f + 0.32f * cos(wingPhase)).coerceIn(0.42f, 1.0f)
+    // Soft warm glow halo behind the butterfly
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(GingerTabbyPalette.FireflyGlow.copy(alpha = 0.45f), Color.Transparent),
+            colors = listOf(GingerTabbyPalette.FireflyGlow.copy(alpha = 0.36f), Color.Transparent),
             center = center,
-            radius = 9.5f * scale
+            radius = 10.5f * scale
         ),
-        radius = 9.5f * scale,
+        radius = 10.5f * scale,
         center = center
     )
-    // Delicate translucent left & right wings
+    // Colorful upper & lower butterfly wings (sky-cyan + warm monarch gold!)
     for (side in intArrayOf(-1, 1)) {
-        val wp = path.apply {
+        val upperWing = path.apply {
             reset()
-            moveTo(center.x, center.y)
-            quadraticTo(
-                center.x + side * 4.5f * scale, center.y - 5.0f * scale + wingFlap,
-                center.x + side * 5.6f * scale, center.y - 1.2f * scale + wingFlap * 0.6f
+            moveTo(center.x, center.y - 0.5f * scale)
+            cubicTo(
+                center.x + side * 4.5f * scale * flapScale, center.y - 7.8f * scale + wingFlap * 0.4f,
+                center.x + side * 9.2f * scale * flapScale, center.y - 5.2f * scale + wingFlap * 0.6f,
+                center.x + side * 6.8f * scale * flapScale, center.y + 0.6f * scale
             )
             close()
         }
-        drawPath(wp, color = Color(0xFFFFF8E8).copy(alpha = 0.68f))
+        drawPath(
+            upperWing,
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFFD875), Color(0xFFFF9A5C), Color(0xFF7AD8FF)),
+                center = Offset(center.x + side * 3.8f * scale * flapScale, center.y - 2.4f * scale),
+                radius = 7.2f * scale
+            )
+        )
+        val lowerWing = path.apply {
+            reset()
+            moveTo(center.x, center.y + 0.6f * scale)
+            cubicTo(
+                center.x + side * 5.8f * scale * flapScale, center.y + 1.2f * scale,
+                center.x + side * 5.2f * scale * flapScale, center.y + 6.4f * scale - wingFlap * 0.3f,
+                center.x + side * 1.2f * scale * flapScale, center.y + 4.4f * scale
+            )
+            close()
+        }
+        drawPath(lowerWing, color = Color(0xFF8BE2FF).copy(alpha = 0.84f))
     }
-    drawCircle(
-        color = GingerTabbyPalette.FireflyCore,
-        radius = (2.1f * scale).coerceAtLeast(1.8f),
-        center = center
+    // Delicate butterfly body & antennae
+    drawOval(
+        color = Color(0xFF3E2414),
+        topLeft = Offset(center.x - 1.1f * scale, center.y - 3.2f * scale),
+        size = Size(2.2f * scale, 6.4f * scale)
     )
+    for (side in intArrayOf(-1, 1)) {
+        drawLine(
+            color = Color(0xFFFFF4D2).copy(alpha = 0.85f),
+            start = Offset(center.x + side * 0.5f * scale, center.y - 3.0f * scale),
+            end = Offset(center.x + side * 2.4f * scale, center.y - 5.6f * scale),
+            strokeWidth = (0.75f * scale).coerceAtLeast(0.55f),
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+private fun DrawScope.drawFloatingSoapBubbles(
+    primaryCenter: Offset,
+    scale: Float,
+    phase: Float
+) {
+    val specs = arrayOf(
+        Triple(primaryCenter.x, primaryCenter.y + sin(phase) * 3.2f * scale, 5.4f * scale),
+        Triple(primaryCenter.x - 14.5f * scale, primaryCenter.y + 7.5f * scale + cos(phase * 1.3f) * 2.5f * scale, 3.6f * scale),
+        Triple(primaryCenter.x + 12.0f * scale, primaryCenter.y - 8.0f * scale + sin(phase * 1.5f + 1.2f) * 2.8f * scale, 3.1f * scale)
+    )
+    for ((bx, by, r) in specs) {
+        val c = Offset(bx, by)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0x18FFFFFF),
+                    Color(0x389BE8FF),
+                    Color(0x48F5A8FF)
+                ),
+                center = c,
+                radius = r
+            ),
+            radius = r,
+            center = c
+        )
+        drawCircle(
+            color = Color(0xB8DDF6FF),
+            radius = r,
+            center = c,
+            style = Stroke(width = (0.90f * scale).coerceAtLeast(0.65f))
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.86f),
+            radius = r * 0.24f,
+            center = Offset(bx - r * 0.36f, by - r * 0.36f)
+        )
+    }
 }
 
 // =================================================================================================
@@ -2625,12 +2647,12 @@ private fun DrawScope.drawVolumetricStretchPose(
         scale = scale
     )
 
-    // 5. Relaxed forward-looking 3/4 head with soft happy stretch expression!
+    // 5. Relaxed forward-looking 3/4 head with soft happy stretch expression (head still!)
     drawVolumetricProfileHead(
         center = Offset(16.8f * scale, -20.8f * scale + dip * 0.5f),
         radius = 14.6f * scale,
         catState = catState.copy(blinkAmount = 0.82f), // Blissful cozy half-closed stretch eyes!
-        headTiltDeg = 6f,
+        headTiltDeg = 0f,
         isEatingChew = false,
         lickPhase = 0f,
         cache = cache
@@ -3602,50 +3624,49 @@ private fun DrawScope.drawVolumetricProfileHead(
     cache: CatPathCache
 ) {
     val scale = radius / 15.2f
-    // Near-circular proportions give an undeniably round, cute, realistic feline side/3-4 profile
-    val rx = radius * 1.06f
-    val ry = radius * 0.98f
+    // Cute, chubby feline side-profile proportions (round skull + dainty defined muzzle curve)
+    val rx = radius * 1.08f
+    val ry = radius * 0.96f
 
     withTransform({
         rotate(degrees = headTiltDeg, pivot = center)
     }) {
-        // 1. Far ear (gently foreshortened on opposite curve of skull)
+        // 1. Far ear peeking softly behind the crown
         drawVolumetricEar(
-            base = Offset(center.x + rx * 0.30f, center.y - ry * 0.70f),
-            radius = radius * 0.88f,
-            angleDeg = 15f,
+            base = Offset(center.x + rx * 0.20f, center.y - ry * 0.72f),
+            radius = radius * 0.86f,
+            angleDeg = 10f,
             isLeft = false,
             isFar = true,
             cache = cache
         )
 
-        // 2. Plush ROUND 3/4 feline head silhouette (round forehead, soft short muzzle curve, plump chin!)
+        // 2. Cute sculpted feline side-profile head (round dome, subtle nose bridge dip, plump cute muzzle!)
         val jawDrop = if (isEatingChew) chewFactor * 1.6f * scale else 0f
         val headPath = cache.head.apply {
             reset()
-            // Start behind crown, curve smoothly around round skull over forehead
-            moveTo(center.x - rx * 0.96f, center.y - ry * 0.08f)
+            moveTo(center.x - rx * 0.94f, center.y - ry * 0.04f)
             cubicTo(
-                center.x - rx * 0.96f, center.y - ry * 0.86f,
-                center.x - rx * 0.24f, center.y - ry * 1.06f,
-                center.x + rx * 0.44f, center.y - ry * 0.80f
+                center.x - rx * 0.94f, center.y - ry * 0.86f,
+                center.x - rx * 0.22f, center.y - ry * 1.04f,
+                center.x + rx * 0.42f, center.y - ry * 0.78f
             )
-            // Gentle forehead-to-nose bridge dipping softly into a compact ROUND whisker muzzle
+            // Soft feline forehead-to-nose bridge dipping gently before a cute rounded kitty muzzle
             cubicTo(
-                center.x + rx * 0.80f, center.y - ry * 0.62f,
-                center.x + rx * 0.96f, center.y - ry * 0.26f,
-                center.x + rx * 1.02f, center.y + ry * 0.14f
+                center.x + rx * 0.70f, center.y - ry * 0.60f,
+                center.x + rx * 0.82f, center.y - ry * 0.22f,
+                center.x + rx * 1.05f, center.y + ry * 0.06f
             )
-            // Soft circular cheek/whisker-pad curve into plump chin (ZERO sharp triangle point!)
+            // Plump rounded whisker-pad muzzle curving smoothly into a soft cream chin
             cubicTo(
-                center.x + rx * 1.05f, center.y + ry * 0.46f + jawDrop * 0.3f,
-                center.x + rx * 0.82f, center.y + ry * 0.84f + jawDrop,
-                center.x + rx * 0.36f, center.y + ry * 0.96f + jawDrop * 0.6f
+                center.x + rx * 1.12f, center.y + ry * 0.36f + jawDrop * 0.3f,
+                center.x + rx * 0.90f, center.y + ry * 0.78f + jawDrop,
+                center.x + rx * 0.38f, center.y + ry * 0.94f + jawDrop * 0.6f
             )
             cubicTo(
-                center.x - rx * 0.18f, center.y + ry * 1.04f,
-                center.x - rx * 0.78f, center.y + ry * 0.84f,
-                center.x - rx * 0.96f, center.y + ry * 0.36f
+                center.x - rx * 0.16f, center.y + ry * 1.02f,
+                center.x - rx * 0.78f, center.y + ry * 0.82f,
+                center.x - rx * 0.94f, center.y + ry * 0.34f
             )
             close()
         }
@@ -3672,142 +3693,143 @@ private fun DrawScope.drawVolumetricProfileHead(
                     colors = listOf(
                         GingerTabbyPalette.CreamSunlit,
                         GingerTabbyPalette.CreamLight,
-                        GingerTabbyPalette.CreamWarm.copy(alpha = 0.90f),
+                        GingerTabbyPalette.CreamWarm.copy(alpha = 0.92f),
                         Color.Transparent
                     ),
-                    center = Offset(center.x + rx * 0.64f, center.y + ry * 0.44f),
-                    radius = rx * 0.76f
+                    center = Offset(center.x + rx * 0.66f, center.y + ry * 0.44f),
+                    radius = rx * 0.78f
                 ),
-                topLeft = Offset(center.x - rx * 0.08f, center.y - ry * 0.06f),
-                size = Size(rx * 1.32f, ry * 1.18f)
+                topLeft = Offset(center.x - rx * 0.04f, center.y - ry * 0.04f),
+                size = Size(rx * 1.32f, ry * 1.16f)
             )
 
-            // Feathered tabby crown & cheek stripes wrapping the round head contour
+            // Soft feathered tabby crown & cheek stripes
             for (i in 0..2) {
-                val sx = center.x + (-0.42f + i * 0.28f) * rx
+                val sx = center.x + (-0.42f + i * 0.26f) * rx
                 val sp = cache.detail.apply {
                     reset()
-                    moveTo(sx, center.y - ry * 1.00f)
-                    quadraticTo(sx - 1.6f * scale, center.y - ry * 0.60f, sx - 0.4f * scale, center.y - ry * 0.34f)
+                    moveTo(sx, center.y - ry * 0.98f)
+                    quadraticTo(sx - 1.4f * scale, center.y - ry * 0.60f, sx - 0.3f * scale, center.y - ry * 0.36f)
                 }
-                drawFeatheredStripe(sp, width = 1.9f * scale, scale = scale)
+                drawFeatheredStripe(sp, width = 1.75f * scale, scale = scale)
             }
             for (k in 0..1) {
-                val sy = center.y + (0.04f + k * 0.24f) * ry
+                val sy = center.y + (0.06f + k * 0.22f) * ry
                 val cp = cache.detail.apply {
                     reset()
-                    moveTo(center.x - rx * 0.94f, sy)
-                    quadraticTo(center.x - rx * 0.48f, sy + ry * 0.04f, center.x - rx * 0.18f, sy + ry * 0.10f)
+                    moveTo(center.x - rx * 0.92f, sy)
+                    quadraticTo(center.x - rx * 0.48f, sy + ry * 0.04f, center.x - rx * 0.20f, sy + ry * 0.09f)
                 }
-                drawFeatheredStripe(cp, width = 1.85f * scale, scale = scale)
+                drawFeatheredStripe(cp, width = 1.7f * scale, scale = scale)
             }
 
-            // Hair-by-hair distinct fur coat strands across round 3/4 head
-            drawDistinctFurStrands(CatFurMaps.PROFILE_HEAD_HAIRS, originX = center.x, originY = center.y, scale = scale)
+            // Lighter hair-by-hair fur coat strands so cute profile face features stay crisp & expressive
+            drawDistinctFurStrands(
+                CatFurMaps.PROFILE_HEAD_HAIRS,
+                originX = center.x,
+                originY = center.y,
+                scale = scale,
+                alphaScale = 0.58f
+            )
 
-            // Soft rosy round cheek glow
-            val bc = Offset(center.x + rx * 0.18f, center.y + ry * 0.30f)
+            // Cute rosy cheek blush right below the eye
+            val bc = Offset(center.x + rx * 0.28f, center.y + ry * 0.34f)
             drawOval(
                 brush = Brush.radialGradient(
-                    colors = listOf(GingerTabbyPalette.CheekBlush.copy(alpha = 0.32f), Color.Transparent),
+                    colors = listOf(GingerTabbyPalette.CheekBlush.copy(alpha = 0.38f), Color.Transparent),
                     center = bc,
-                    radius = rx * 0.22f
+                    radius = rx * 0.24f
                 ),
-                topLeft = Offset(bc.x - rx * 0.22f, bc.y - ry * 0.15f),
-                size = Size(rx * 0.44f, ry * 0.30f)
+                topLeft = Offset(bc.x - rx * 0.24f, bc.y - ry * 0.16f),
+                size = Size(rx * 0.48f, ry * 0.32f)
             )
         }
 
-        // Cheek & back-of-head fluff wisps enhancing roundness
+        // Cheek fluff wisps enhancing roundness
         drawFurEdgeWisps(
             points = listOf(
-                Offset(center.x - rx * 0.92f, center.y + ry * 0.14f) to Offset(center.x - rx * 1.08f, center.y + ry * 0.10f),
-                Offset(center.x - rx * 0.88f, center.y + ry * 0.36f) to Offset(center.x - rx * 1.04f, center.y + ry * 0.38f)
+                Offset(center.x - rx * 0.90f, center.y + ry * 0.14f) to Offset(center.x - rx * 1.06f, center.y + ry * 0.10f),
+                Offset(center.x - rx * 0.86f, center.y + ry * 0.36f) to Offset(center.x - rx * 1.02f, center.y + ry * 0.38f)
             ),
             color = GingerTabbyPalette.FurSunlit.copy(alpha = 0.72f),
             width = (0.95f * scale).coerceAtLeast(0.7f)
         )
 
-        // 3. Near ear (placed nicely over round temple with warm cream inner ear fluff)
+        // 3. Near ear (placed nicely over round temple)
         drawVolumetricEar(
-            base = Offset(center.x - rx * 0.32f, center.y - ry * 0.64f),
+            base = Offset(center.x - rx * 0.30f, center.y - ry * 0.64f),
             radius = radius * 1.00f,
-            angleDeg = -18f,
+            angleDeg = -16f,
             isLeft = true,
             isFar = false,
             cache = cache
         )
 
-        // 4. Expressive 3/4 EYES: near eye + subtle foreshortened far eye on the far curve!
+        // 4. Clean, super-cute expressive side-profile EYE (large glossy amber eye, NO squished overlapping far eye!)
         val isWide = catState.expression == FocusCatExpression.WIDE_PUPILS ||
             catState.expression == FocusCatExpression.STARTLED ||
             catState.pose == FocusCatPose.PLAYING_YARN
-        val nearEyeCenter = Offset(center.x + rx * 0.24f, center.y - ry * 0.02f)
-        val farEyeCenter = Offset(center.x + rx * 0.76f, center.y - ry * 0.06f)
-        val eyeR = radius * (if (isWide) 0.25f else 0.23f)
+        val eyeCenter = Offset(center.x + rx * 0.30f, center.y + ry * 0.02f)
+        val eyeR = radius * (if (isWide) 0.275f else 0.255f)
 
         if (catState.blinkAmount > 0.72f || catState.isSleeping || catState.isLickingLips) {
             val happyCurve = cache.detail.apply {
                 reset()
-                moveTo(nearEyeCenter.x - eyeR * 0.90f, nearEyeCenter.y + eyeR * 0.14f)
-                quadraticTo(nearEyeCenter.x, nearEyeCenter.y - eyeR * 0.65f, nearEyeCenter.x + eyeR * 0.85f, nearEyeCenter.y + eyeR * 0.14f)
+                moveTo(eyeCenter.x - eyeR * 0.92f, eyeCenter.y + eyeR * 0.14f)
+                quadraticTo(eyeCenter.x, eyeCenter.y - eyeR * 0.65f, eyeCenter.x + eyeR * 0.88f, eyeCenter.y + eyeR * 0.14f)
             }
-            drawPath(happyCurve, color = GingerTabbyPalette.LashDark, style = Stroke(width = 1.8f * scale, cap = StrokeCap.Round))
+            drawPath(happyCurve, color = GingerTabbyPalette.LashDark, style = Stroke(width = 1.85f * scale, cap = StrokeCap.Round))
         } else {
-            // Subtle foreshortened far eye peeking behind bridge of nose (makes 3/4 head read round & cute!)
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(GingerTabbyPalette.EyeAmberBright, GingerTabbyPalette.EyeAmberMid, GingerTabbyPalette.EyeAmberDeep),
-                    center = farEyeCenter,
-                    radius = eyeR * 0.85f
-                ),
-                topLeft = Offset(farEyeCenter.x - eyeR * 0.48f, farEyeCenter.y - eyeR * 0.82f),
-                size = Size(eyeR * 0.96f, eyeR * 1.64f)
-            )
-            drawOval(
-                color = GingerTabbyPalette.EyeDark,
-                topLeft = Offset(farEyeCenter.x - eyeR * 0.22f, farEyeCenter.y - eyeR * 0.56f),
-                size = Size(eyeR * (if (isWide) 0.64f else 0.52f), eyeR * 1.12f)
-            )
-            drawCircle(color = Color.White, radius = eyeR * 0.20f, center = Offset(farEyeCenter.x - eyeR * 0.08f, farEyeCenter.y - eyeR * 0.24f))
-
-            // Near glossy amber eye
-            drawCircle(color = GingerTabbyPalette.CreamLight.copy(alpha = 0.58f), radius = eyeR * 1.15f, center = nearEyeCenter)
+            drawCircle(color = GingerTabbyPalette.CreamLight.copy(alpha = 0.62f), radius = eyeR * 1.15f, center = eyeCenter)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(GingerTabbyPalette.EyeIrisGold, GingerTabbyPalette.EyeAmberBright, GingerTabbyPalette.EyeAmberMid, GingerTabbyPalette.EyeAmberDeep),
-                    center = Offset(nearEyeCenter.x + eyeR * 0.16f, nearEyeCenter.y + eyeR * 0.16f),
+                    colors = listOf(
+                        GingerTabbyPalette.EyeIrisGold,
+                        GingerTabbyPalette.EyeAmberBright,
+                        GingerTabbyPalette.EyeAmberMid,
+                        GingerTabbyPalette.EyeAmberDeep
+                    ),
+                    center = Offset(eyeCenter.x + eyeR * 0.16f, eyeCenter.y + eyeR * 0.16f),
                     radius = eyeR * 1.05f
                 ),
                 radius = eyeR,
-                center = nearEyeCenter
+                center = eyeCenter
             )
-            val pupilW = if (isWide) eyeR * 1.32f else eyeR * 1.02f
+            val pupilRx = eyeR * (if (isWide) 0.68f else 0.56f)
+            val pupilRy = eyeR * 0.72f
             drawOval(
                 color = GingerTabbyPalette.EyeDark,
-                topLeft = Offset(nearEyeCenter.x - pupilW * 0.36f, nearEyeCenter.y - eyeR * 0.68f),
-                size = Size(pupilW, eyeR * 1.36f)
+                topLeft = Offset(eyeCenter.x - pupilRx * 0.82f, eyeCenter.y - pupilRy),
+                size = Size(pupilRx * 2f, pupilRy * 2f)
             )
-            drawCircle(color = Color.White, radius = eyeR * 0.30f, center = Offset(nearEyeCenter.x - eyeR * 0.16f, nearEyeCenter.y - eyeR * 0.26f))
-            drawCircle(color = Color.White.copy(alpha = 0.72f), radius = eyeR * 0.13f, center = Offset(nearEyeCenter.x + eyeR * 0.22f, nearEyeCenter.y + eyeR * 0.22f))
+            drawCircle(
+                color = Color.White,
+                radius = eyeR * 0.34f,
+                center = Offset(eyeCenter.x - eyeR * 0.18f, eyeCenter.y - eyeR * 0.28f)
+            )
+            drawCircle(
+                color = Color.White.copy(alpha = 0.78f),
+                radius = eyeR * 0.14f,
+                center = Offset(eyeCenter.x + eyeR * 0.24f, eyeCenter.y + eyeR * 0.22f)
+            )
             val lash = cache.detail.apply {
                 reset()
-                moveTo(nearEyeCenter.x - eyeR * 1.0f, nearEyeCenter.y - eyeR * 0.12f)
-                quadraticTo(nearEyeCenter.x + eyeR * 0.06f, nearEyeCenter.y - eyeR * 1.14f, nearEyeCenter.x + eyeR * 0.96f, nearEyeCenter.y - eyeR * 0.08f)
+                moveTo(eyeCenter.x - eyeR * 1.0f, eyeCenter.y - eyeR * 0.10f)
+                quadraticTo(eyeCenter.x + eyeR * 0.08f, eyeCenter.y - eyeR * 1.16f, eyeCenter.x + eyeR * 0.98f, eyeCenter.y - eyeR * 0.06f)
             }
             drawPath(lash, color = GingerTabbyPalette.LashDark, style = Stroke(width = 1.45f * scale, cap = StrokeCap.Round))
         }
 
-        // 5. Realistic pink profile nose leather positioned neatly on round muzzle curve
-        val noseCenter = Offset(center.x + rx * 0.95f, center.y + ry * 0.16f)
+        // 5. Dainty soft-pink feline nose right at the cute rounded muzzle tip
+        val noseCenter = Offset(center.x + rx * 0.99f, center.y + ry * 0.12f)
         drawOval(
             brush = Brush.radialGradient(
                 colors = listOf(GingerTabbyPalette.NoseLight, GingerTabbyPalette.NosePink, GingerTabbyPalette.NoseShadow),
                 center = Offset(noseCenter.x - 0.5f * scale, noseCenter.y - 0.4f * scale),
                 radius = 2.4f * scale
             ),
-            topLeft = Offset(noseCenter.x - 1.9f * scale, noseCenter.y - 1.4f * scale),
-            size = Size(3.3f * scale, 2.6f * scale)
+            topLeft = Offset(noseCenter.x - 1.8f * scale, noseCenter.y - 1.3f * scale),
+            size = Size(3.0f * scale, 2.4f * scale)
         )
 
         if (isEatingChew) {
@@ -3821,17 +3843,18 @@ private fun DrawScope.drawVolumetricProfileHead(
             }
             val mp = cache.detail.apply {
                 reset()
-                moveTo(center.x + rx * 0.88f, center.y + ry * 0.34f)
-                quadraticTo(center.x + rx * 0.70f, center.y + ry * 0.56f + chewOpen * 0.5f, center.x + rx * 0.50f, center.y + ry * 0.46f)
+                moveTo(center.x + rx * 0.94f, center.y + ry * 0.28f)
+                quadraticTo(center.x + rx * 0.72f, center.y + ry * 0.52f + chewOpen * 0.5f, center.x + rx * 0.50f, center.y + ry * 0.40f)
             }
-            drawPath(mp, color = GingerTabbyPalette.LashDark.copy(alpha = 0.82f), style = Stroke(width = 1.1f * scale, cap = StrokeCap.Round))
+            drawPath(mp, color = GingerTabbyPalette.LashDark.copy(alpha = 0.86f), style = Stroke(width = 1.15f * scale, cap = StrokeCap.Round))
         } else {
+            // Cute curved kitty side smile (`w`-hook)
             val mp = cache.detail.apply {
                 reset()
-                moveTo(center.x + rx * 0.88f, center.y + ry * 0.34f)
-                quadraticTo(center.x + rx * 0.72f, center.y + ry * 0.54f, center.x + rx * 0.52f, center.y + ry * 0.44f)
+                moveTo(center.x + rx * 0.95f, center.y + ry * 0.26f)
+                quadraticTo(center.x + rx * 0.78f, center.y + ry * 0.50f, center.x + rx * 0.56f, center.y + ry * 0.38f)
             }
-            drawPath(mp, color = GingerTabbyPalette.LashDark.copy(alpha = 0.82f), style = Stroke(width = 1.1f * scale, cap = StrokeCap.Round))
+            drawPath(mp, color = GingerTabbyPalette.LashDark.copy(alpha = 0.86f), style = Stroke(width = 1.15f * scale, cap = StrokeCap.Round))
 
             if (catState.isLickingLips) {
                 val sweep = sin(lickPhase * PI.toFloat())

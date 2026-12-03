@@ -112,10 +112,15 @@ data class FocusCatState(
     val yarnVelocityX: Float = 0f,
     val yarnSpinDeg: Float = 0f,
     val yarnBatCount: Int = 0,
-    /** Autonomous fluttering firefly / moth in habitat for cat to track & chirp at. */
+    /** Autonomous fluttering butterfly / moth in habitat for cat to track & chirp at. */
     val mothActive: Boolean = false,
     val mothX: Float = 0.64f,
     val mothY: Float = 0.34f,
+    /** Autonomous floating iridescent soap bubbles for cat to watch & bat. */
+    val bubblesActive: Boolean = false,
+    val bubbleX: Float = 0.64f,
+    val bubbleY: Float = 0.42f,
+    val bubblePhase: Float = 0f,
     /** Gentle grooming/brush sparkle pulse. */
     val isBrushing: Boolean = false,
     val brushBurstSeq: Long = 0L,
@@ -156,10 +161,11 @@ data class FocusCatState(
             swatPhase != FocusCatSwatPhase.NONE -> "GUARD"
             pose == FocusCatPose.EATING || pose == FocusCatPose.RUNNING_TO_FOOD -> "NOM"
             pose == FocusCatPose.PLAYING_YARN || yarnActive -> "PLAY"
+            bubblesActive -> "BUBBLES"
             pose == FocusCatPose.GROOMING || isBrushing -> "GROOM"
             pose == FocusCatPose.KNEADING -> "KNEAD"
             pose == FocusCatPose.YAWNING || expression == FocusCatExpression.YAWNING -> "YAWN"
-            pose == FocusCatPose.WATCHING_MOTH || expression == FocusCatExpression.CHIRP -> "WATCH"
+            pose == FocusCatPose.WATCHING_MOTH || expression == FocusCatExpression.CHIRP || mothActive -> "FLUTTER"
             isSleeping -> "NAP"
             mood == FocusCatMood.CELEBRATING || mood == FocusCatMood.PROUD -> "PROUD"
             isPurring -> "PURR"
@@ -182,7 +188,7 @@ object FocusCatEngine {
     private const val ACTIVE_TICK_MS = 55L
     private const val CALM_TICK_MS = 280L
     private const val SLEEP_TICK_MS = 650L
-    private const val SLEEP_AFTER_IDLE_MS = 68_000L
+    private const val SLEEP_AFTER_IDLE_MS = 95_000L
 
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(FocusCatState())
@@ -192,12 +198,13 @@ object FocusCatEngine {
     private var swatJob: Job? = null
     private var lastActivityMs: Long = System.currentTimeMillis()
     private var nextBlinkAtMs: Long = System.currentTimeMillis() + 3_400L
-    private var nextBehaviorAtMs: Long = System.currentTimeMillis() + 8_500L
+    private var nextBehaviorAtMs: Long = System.currentTimeMillis() + 14_000L
     private var nextEarTwitchAtMs: Long = System.currentTimeMillis() + 5_200L
-    private var nextSmallExprAtMs: Long = System.currentTimeMillis() + 4_200L
+    private var nextSmallExprAtMs: Long = System.currentTimeMillis() + 8_500L
     private var smallExprUntilMs: Long = 0L
     private var yarnEndsAtMs: Long = 0L
     private var mothEndsAtMs: Long = 0L
+    private var bubblesEndsAtMs: Long = 0L
     private var brushEndsAtMs: Long = 0L
     private var lastTickAtMs: Long = System.currentTimeMillis()
     private var lastPurrHapticAtMs: Long = 0L
@@ -293,6 +300,7 @@ object FocusCatEngine {
             cur.expression == FocusCatExpression.CHIRP ||
             cur.yarnActive ||
             cur.mothActive ||
+            cur.bubblesActive ||
             cur.isBrushing ||
             cur.bowlActive ||
             cur.bowlAlpha > 0f ||
@@ -316,22 +324,23 @@ object FocusCatEngine {
         isInEssentialAppMode = false
         yarnEndsAtMs = 0L
         mothEndsAtMs = 0L
+        bubblesEndsAtMs = 0L
         brushEndsAtMs = 0L
         smallExprUntilMs = 0L
-        nextSmallExprAtMs = now + 3_200L
+        nextSmallExprAtMs = now + 8_500L
         pendingSwatHolds.clear()
         _state.value = FocusCatState(
             mood = FocusCatMood.ALERT,
             pose = FocusCatPose.SITTING,
-            expression = FocusCatExpression.CURIOUS_TILT,
-            headTiltDeg = -5f,
+            expression = FocusCatExpression.NEUTRAL,
+            headTiltDeg = 0f,
             pupilDilation = 0.64f,
             positionX = 0.50f,
             targetPositionX = 0.50f,
             facingRight = true,
             moodCaption = "Ready to focus"
         )
-        nextBehaviorAtMs = now + 7_500L
+        nextBehaviorAtMs = now + 14_000L
         ensureRunning()
     }
 
@@ -353,10 +362,12 @@ object FocusCatEngine {
             flushAllPendingSwats()
             yarnEndsAtMs = 0L
             mothEndsAtMs = 0L
+            bubblesEndsAtMs = 0L
             brushEndsAtMs = 0L
             if (_state.value.bowlActive ||
                 _state.value.yarnActive ||
                 _state.value.mothActive ||
+                _state.value.bubblesActive ||
                 _state.value.isBrushing ||
                 _state.value.pose == FocusCatPose.EATING ||
                 _state.value.pose == FocusCatPose.RUNNING_TO_FOOD ||
@@ -371,6 +382,7 @@ object FocusCatEngine {
                     yarnActive = false,
                     yarnVelocityX = 0f,
                     mothActive = false,
+                    bubblesActive = false,
                     isBrushing = false,
                     pose = FocusCatPose.SITTING,
                     mood = FocusCatMood.CALM,
@@ -401,13 +413,14 @@ object FocusCatEngine {
                 moodCaption = "Glad you're back"
             )
             lastActivityMs = now
-            nextBehaviorAtMs = now + 10_000L
+            nextBehaviorAtMs = now + 18_000L
         }
 
         if (inQuiz && !prevQuiz) {
             flushAllPendingSwats()
             yarnEndsAtMs = 0L
             mothEndsAtMs = 0L
+            bubblesEndsAtMs = 0L
             brushEndsAtMs = 0L
             _state.value = _state.value.copy(
                 mood = FocusCatMood.JUDGING,
@@ -424,6 +437,7 @@ object FocusCatEngine {
                 isLickingLips = false,
                 yarnActive = false,
                 mothActive = false,
+                bubblesActive = false,
                 isBrushing = false,
                 swatPhase = FocusCatSwatPhase.NONE,
                 quizReactionUntilMs = 0L,
@@ -506,7 +520,7 @@ object FocusCatEngine {
             heartOriginX = _state.value.positionX,
             moodCaption = label
         )
-        nextBehaviorAtMs = now + 10_000L
+        nextBehaviorAtMs = now + 18_000L
     }
 
     /**
@@ -525,7 +539,7 @@ object FocusCatEngine {
         _state.value = cur.copy(
             mood = FocusCatMood.PURRING,
             expression = FocusCatExpression.HAPPY_SQUINT,
-            headTiltDeg = lookTowardTouch * 6f,
+            headTiltDeg = 0f,
             pupilDilation = 0.72f,
             pose = if (isInQuizMode) {
                 FocusCatPose.SITTING
@@ -536,6 +550,7 @@ object FocusCatEngine {
             },
             yarnActive = false,
             mothActive = false,
+            bubblesActive = false,
             lookX = lookTowardTouch,
             lookY = -0.1f,
             happiness = (cur.happiness + 0.08f).coerceAtMost(1f),
@@ -544,7 +559,7 @@ object FocusCatEngine {
             purrUntilMs = now + 3_400L,
             moodCaption = if (isInQuizMode) "" else "Purring happily"
         )
-        nextBehaviorAtMs = now + 14_000L
+        nextBehaviorAtMs = now + 18_000L
 
         if (now - lastPurrHapticAtMs >= 520L) {
             lastPurrHapticAtMs = now
@@ -569,6 +584,7 @@ object FocusCatEngine {
         val velX = if (tossRight) 0.011f else -0.011f
         yarnEndsAtMs = now + 14_500L
         mothEndsAtMs = 0L
+        bubblesEndsAtMs = 0L
         brushEndsAtMs = 0L
 
         _state.value = cur.copy(
@@ -576,12 +592,13 @@ object FocusCatEngine {
             pose = FocusCatPose.PLAYING_YARN,
             expression = FocusCatExpression.WIDE_PUPILS,
             pupilDilation = 0.88f,
-            headTiltDeg = if (tossRight) 5f else -5f,
+            headTiltDeg = 0f,
             bowlActive = false,
             foodLevel = 0f,
             bowlAlpha = 0f,
             isLickingLips = false,
             mothActive = false,
+            bubblesActive = false,
             isBrushing = false,
             yarnActive = true,
             yarnX = startYarnX,
@@ -619,15 +636,17 @@ object FocusCatEngine {
         brushEndsAtMs = now + 6_200L
         yarnEndsAtMs = 0L
         mothEndsAtMs = 0L
+        bubblesEndsAtMs = 0L
 
         _state.value = cur.copy(
             mood = FocusCatMood.PURRING,
             pose = if (makeBiscuits) FocusCatPose.KNEADING else FocusCatPose.GROOMING,
             expression = if (makeBiscuits) FocusCatExpression.HAPPY_SQUINT else FocusCatExpression.LICK_NOSE,
-            headTiltDeg = if (makeBiscuits) -4f else 4f,
+            headTiltDeg = 0f,
             pupilDilation = 0.68f,
             yarnActive = false,
             mothActive = false,
+            bubblesActive = false,
             isBrushing = true,
             brushBurstSeq = cur.brushBurstSeq + 1L,
             heartBurstSeq = cur.heartBurstSeq + 1L,
@@ -636,7 +655,7 @@ object FocusCatEngine {
             happiness = (cur.happiness + 0.14f).coerceAtMost(1f),
             moodCaption = if (makeBiscuits) "Making cozy biscuits..." else "Fresh fur grooming..."
         )
-        nextBehaviorAtMs = now + 10_000L
+        nextBehaviorAtMs = now + 18_000L
         triggerRhythmicPurrVibration(context)
         ensureRunning()
     }
@@ -689,6 +708,7 @@ object FocusCatEngine {
 
         yarnEndsAtMs = 0L
         mothEndsAtMs = 0L
+        bubblesEndsAtMs = 0L
         brushEndsAtMs = 0L
 
         _state.value = cur.copy(
@@ -700,6 +720,7 @@ object FocusCatEngine {
             yarnActive = false,
             yarnVelocityX = 0f,
             mothActive = false,
+            bubblesActive = false,
             isBrushing = false,
             bowlActive = true,
             bowlX = targetBowlX,
@@ -795,6 +816,9 @@ object FocusCatEngine {
                         foodLevel = 0f,
                         bowlAlpha = 0f,
                         isLickingLips = false,
+                        bubblesActive = false,
+                        mothActive = false,
+                        yarnActive = false,
                         swatPhase = FocusCatSwatPhase.BUBBLE_PEEKING,
                         swatFromRight = fromRight,
                         swatProgress = t,
@@ -951,7 +975,7 @@ object FocusCatEngine {
             earTwitch = 0.85f,
             moodCaption = caption
         )
-        nextBehaviorAtMs = now + 10_000L
+        nextBehaviorAtMs = now + 18_000L
     }
 
     private fun emitIfChanged(next: FocusCatState) {
@@ -1246,7 +1270,7 @@ object FocusCatEngine {
                         pose = nextPose,
                         expression = FocusCatExpression.WIDE_PUPILS,
                         pupilDilation = 0.88f,
-                        headTiltDeg = if (dxToYarn >= 0f) 4f else -4f,
+                        headTiltDeg = 0f,
                         positionX = nextCatX,
                         facingRight = dxToYarn >= 0f,
                         lookX = sign(dxToYarn) * 0.85f,
@@ -1262,19 +1286,19 @@ object FocusCatEngine {
             }
         }
 
-        // 8. Autonomous Moth / Firefly Tracking & Chirping
+        // 8. Autonomous Butterfly Tracking & Chirping (head kept still!)
         if (cur.mothActive) {
             if (now >= mothEndsAtMs) {
                 cur = cur.copy(
                     mothActive = false,
                     pose = FocusCatPose.SITTING,
                     mood = FocusCatMood.CALM,
-                    expression = FocusCatExpression.CURIOUS_TILT,
-                    headTiltDeg = -6f,
+                    expression = FocusCatExpression.NEUTRAL,
+                    headTiltDeg = 0f,
                     pupilDilation = 0.64f,
                     moodCaption = "Where did it go?"
                 )
-                nextBehaviorAtMs = now + Random.nextLong(10_000L, 16_000L)
+                nextBehaviorAtMs = now + Random.nextLong(16_000L, 26_000L)
             } else {
                 val phase = (now % 10_000L) / 10_000f * 6.28318f
                 val nextMothX = (0.50f + 0.28f * kotlin.math.sin(phase.toDouble()).toFloat()).coerceIn(0.20f, 0.80f)
@@ -1287,13 +1311,51 @@ object FocusCatEngine {
                         pose = FocusCatPose.WATCHING_MOTH,
                         expression = if (isChirping) FocusCatExpression.CHIRP else FocusCatExpression.WIDE_PUPILS,
                         pupilDilation = 0.90f,
-                        headTiltDeg = (dx * 16f).coerceIn(-9f, 9f),
+                        headTiltDeg = 0f,
                         facingRight = dx >= 0f,
                         lookX = (dx * 2.2f).coerceIn(-0.9f, 0.9f),
                         lookY = ((nextMothY - 0.55f) * 1.4f).coerceIn(-0.85f, 0.15f),
                         mothX = nextMothX,
                         mothY = nextMothY,
-                        moodCaption = if (isChirping) "Ek-ek-ek! Firefly!" else "Watching closely..."
+                        moodCaption = if (isChirping) "Ek-ek-ek! Butterfly!" else "Watching the butterfly..."
+                    )
+                )
+                return
+            }
+        }
+
+        // 8b. Autonomous Floating Soap Bubbles Play (head kept still!)
+        if (cur.bubblesActive) {
+            if (now >= bubblesEndsAtMs) {
+                cur = cur.copy(
+                    bubblesActive = false,
+                    pose = FocusCatPose.SITTING,
+                    mood = FocusCatMood.CALM,
+                    expression = FocusCatExpression.HAPPY_SQUINT,
+                    headTiltDeg = 0f,
+                    pupilDilation = 0.62f,
+                    moodCaption = "Pop! So fun!"
+                )
+                nextBehaviorAtMs = now + Random.nextLong(16_000L, 26_000L)
+            } else {
+                val phase = ((now % 6_000L) / 6_000f)
+                val nextBX = (0.50f + 0.24f * kotlin.math.sin(phase * 6.28318)).toFloat().coerceIn(0.22f, 0.78f)
+                val nextBY = (0.48f - phase * 0.24f).coerceIn(0.18f, 0.54f)
+                val dx = nextBX - cur.positionX
+                emitIfChanged(
+                    cur.copy(
+                        mood = FocusCatMood.PLAYFUL,
+                        pose = FocusCatPose.CROUCHING,
+                        expression = FocusCatExpression.WIDE_PUPILS,
+                        pupilDilation = 0.88f,
+                        headTiltDeg = 0f,
+                        facingRight = dx >= 0f,
+                        lookX = (dx * 2.0f).coerceIn(-0.9f, 0.9f),
+                        lookY = ((nextBY - 0.52f) * 1.3f).coerceIn(-0.85f, 0.10f),
+                        bubbleX = nextBX,
+                        bubbleY = nextBY,
+                        bubblePhase = phase,
+                        moodCaption = "Chasing bubbles!"
                     )
                 )
                 return
@@ -1380,40 +1442,27 @@ object FocusCatEngine {
                     lookY = 0f,
                     pose = if (cur.pose == FocusCatPose.YAWNING) FocusCatPose.SITTING else cur.pose
                 )
-                nextSmallExprAtMs = now + Random.nextLong(3_600L, 6_800L)
+                nextSmallExprAtMs = now + Random.nextLong(8_500L, 14_500L)
             } else if (smallExprUntilMs == 0L && now >= nextSmallExprAtMs) {
                 val r = Random.nextFloat()
                 when {
-                    r < 0.22f -> {
-                        // Curious head tilt + wide playful pupils looking at something!
-                        val tilt = if (Random.nextBoolean()) 9f else -9f
-                        cur = cur.copy(
-                            expression = FocusCatExpression.CURIOUS_TILT,
-                            headTiltDeg = tilt,
-                            pupilDilation = 0.82f,
-                            lookX = if (tilt > 0f) 0.55f else -0.55f,
-                            lookY = -0.22f,
-                            earTwitch = 0.75f
-                        )
-                        smallExprUntilMs = now + 2_600L
-                    }
-                    r < 0.40f -> {
-                        // Adorable relaxed blep (:p tiny pink tongue!)
+                    r < 0.26f -> {
+                        // Adorable relaxed blep (:p tiny pink tongue!) with still head
                         cur = cur.copy(
                             expression = FocusCatExpression.BLEP,
-                            headTiltDeg = if (Random.nextBoolean()) 3f else -3f,
+                            headTiltDeg = 0f,
                             pupilDilation = 0.64f,
                             lookX = 0f,
                             lookY = 0.05f
                         )
                         smallExprUntilMs = now + 2_800L
                     }
-                    r < 0.56f -> {
+                    r < 0.48f -> {
                         // Cute cozy cat yawn!
                         cur = cur.copy(
                             expression = FocusCatExpression.YAWNING,
                             pose = if (isExpandedMode) FocusCatPose.YAWNING else cur.pose,
-                            headTiltDeg = -4f,
+                            headTiltDeg = 0f,
                             moodCaption = "Big cozy yawn..."
                         )
                         smallExprUntilMs = now + 2_100L
@@ -1422,7 +1471,7 @@ object FocusCatEngine {
                         // Affectionate slow-blink squint ("cat kiss")
                         cur = cur.copy(
                             expression = FocusCatExpression.HAPPY_SQUINT,
-                            headTiltDeg = 2f,
+                            headTiltDeg = 0f,
                             lookX = 0f,
                             lookY = 0f
                         )
@@ -1437,11 +1486,11 @@ object FocusCatEngine {
                         smallExprUntilMs = now + 1_500L
                     }
                     else -> {
-                        // Alert bird-watching chirp (:o)!
+                        // Alert bird-watching chirp (:o) with eyes looking up, head still!
                         cur = cur.copy(
                             expression = FocusCatExpression.CHIRP,
                             pupilDilation = 0.88f,
-                            headTiltDeg = 4f,
+                            headTiltDeg = 0f,
                             lookX = if (Random.nextBoolean()) 0.6f else -0.6f,
                             lookY = -0.45f,
                             earTwitch = 0.9f
@@ -1452,7 +1501,7 @@ object FocusCatEngine {
             }
         }
 
-        // 14. Autonomous Living-Cat Behaviors (walking, grooming, kneading, moth-watching, stretching, lounging, napping)
+        // 14. Autonomous Living-Cat Behaviors (more common butterfly + bubbles + yarn + calm pacing, zero head movement)
         if (now >= nextBehaviorAtMs && cur.mood != FocusCatMood.PURRING && cur.mood != FocusCatMood.CELEBRATING) {
             val idleMs = now - lastActivityMs
             if (idleMs >= SLEEP_AFTER_IDLE_MS) {
@@ -1466,11 +1515,65 @@ object FocusCatEngine {
                     lookY = 0.25f,
                     moodCaption = if (flopped) "Flopped cozy nap" else "Snoozing quietly"
                 )
-                nextBehaviorAtMs = now + Random.nextLong(24_000L, 40_000L)
+                nextBehaviorAtMs = now + Random.nextLong(28_000L, 45_000L)
             } else {
                 val roll = Random.nextFloat()
                 when {
-                    isExpandedMode && roll < 0.20f -> {
+                    isExpandedMode && roll < 0.28f -> {
+                        // Fluttering colorful butterfly appears more frequently!
+                        mothEndsAtMs = now + 11_000L
+                        cur = cur.copy(
+                            mood = FocusCatMood.PLAYFUL,
+                            pose = FocusCatPose.WATCHING_MOTH,
+                            expression = FocusCatExpression.WIDE_PUPILS,
+                            headTiltDeg = 0f,
+                            pupilDilation = 0.90f,
+                            mothActive = true,
+                            mothX = if (cur.positionX > 0.5f) 0.30f else 0.70f,
+                            mothY = 0.30f,
+                            moodCaption = "Ooh, a butterfly!"
+                        )
+                        nextBehaviorAtMs = now + Random.nextLong(18_000L, 28_000L)
+                    }
+                    isExpandedMode && roll < 0.50f -> {
+                        // Floating iridescent soap bubbles!
+                        bubblesEndsAtMs = now + 10_000L
+                        cur = cur.copy(
+                            mood = FocusCatMood.PLAYFUL,
+                            pose = FocusCatPose.CROUCHING,
+                            expression = FocusCatExpression.WIDE_PUPILS,
+                            headTiltDeg = 0f,
+                            pupilDilation = 0.88f,
+                            bubblesActive = true,
+                            bubbleX = if (cur.positionX > 0.5f) 0.34f else 0.66f,
+                            bubbleY = 0.44f,
+                            bubblePhase = 0f,
+                            moodCaption = "Chasing bubbles!"
+                        )
+                        nextBehaviorAtMs = now + Random.nextLong(18_000L, 28_000L)
+                    }
+                    isExpandedMode && roll < 0.66f -> {
+                        // Autonomous rolling yarn ball toy!
+                        val tossRight = cur.positionX < 0.52f
+                        val startYarnX = if (tossRight) 0.74f else 0.26f
+                        yarnEndsAtMs = now + 11_000L
+                        cur = cur.copy(
+                            mood = FocusCatMood.PLAYFUL,
+                            pose = FocusCatPose.PLAYING_YARN,
+                            expression = FocusCatExpression.WIDE_PUPILS,
+                            headTiltDeg = 0f,
+                            pupilDilation = 0.88f,
+                            yarnActive = true,
+                            yarnX = startYarnX,
+                            yarnVelocityX = if (tossRight) 0.010f else -0.010f,
+                            yarnBatCount = cur.yarnBatCount + 1,
+                            targetPositionX = (startYarnX + if (tossRight) -0.14f else 0.14f).coerceIn(0.22f, 0.78f),
+                            facingRight = startYarnX >= cur.positionX,
+                            moodCaption = "Playing with yarn!"
+                        )
+                        nextBehaviorAtMs = now + Random.nextLong(18_000L, 28_000L)
+                    }
+                    isExpandedMode && roll < 0.78f -> {
                         val destX = (Random.nextFloat() * 0.52f + 0.24f).let { candidate ->
                             if (abs(candidate - cur.positionX) < 0.16f) {
                                 if (cur.positionX > 0.5f) 0.26f else 0.74f
@@ -1486,46 +1589,21 @@ object FocusCatEngine {
                             facingRight = destX >= cur.positionX,
                             moodCaption = "Strolling calmly"
                         )
-                        nextBehaviorAtMs = now + 18_000L
+                        nextBehaviorAtMs = now + Random.nextLong(22_000L, 32_000L)
                     }
-                    isExpandedMode && roll < 0.34f -> {
-                        // Fluttering firefly/moth appears for cat to watch & chirp!
-                        mothEndsAtMs = now + 9_500L
-                        cur = cur.copy(
-                            mood = FocusCatMood.PLAYFUL,
-                            pose = FocusCatPose.WATCHING_MOTH,
-                            expression = FocusCatExpression.WIDE_PUPILS,
-                            pupilDilation = 0.90f,
-                            mothActive = true,
-                            mothX = if (cur.positionX > 0.5f) 0.30f else 0.70f,
-                            mothY = 0.30f,
-                            moodCaption = "Spotted a firefly!"
-                        )
-                        nextBehaviorAtMs = now + 12_000L
-                    }
-                    roll < 0.48f -> {
-                        // Self-grooming / paw face wash!
-                        cur = cur.copy(
-                            mood = FocusCatMood.CALM,
-                            pose = FocusCatPose.GROOMING,
-                            expression = FocusCatExpression.HAPPY_SQUINT,
-                            headTiltDeg = 6f,
-                            moodCaption = "Washing whiskers..."
-                        )
-                        nextBehaviorAtMs = now + Random.nextLong(6_500L, 9_500L)
-                    }
-                    roll < 0.62f -> {
-                        // Biscuit kneading!
+                    roll < 0.86f -> {
+                        // Biscuit kneading (head still!)
                         cur = cur.copy(
                             mood = FocusCatMood.PURRING,
                             pose = FocusCatPose.KNEADING,
                             expression = FocusCatExpression.HAPPY_SQUINT,
+                            headTiltDeg = 0f,
                             purrUntilMs = now + 6_500L,
                             moodCaption = "Making cozy biscuits..."
                         )
-                        nextBehaviorAtMs = now + Random.nextLong(7_500L, 11_000L)
+                        nextBehaviorAtMs = now + Random.nextLong(16_000L, 26_000L)
                     }
-                    roll < 0.74f -> {
+                    roll < 0.93f -> {
                         cur = cur.copy(
                             mood = FocusCatMood.CALM,
                             pose = FocusCatPose.LOAFING,
@@ -1535,22 +1613,9 @@ object FocusCatEngine {
                             lookY = Random.nextFloat() * 0.3f - 0.15f,
                             moodCaption = "Cozy loaf mode"
                         )
-                        nextBehaviorAtMs = now + Random.nextLong(14_000L, 22_000L)
+                        nextBehaviorAtMs = now + Random.nextLong(18_000L, 28_000L)
                     }
-                    roll < 0.86f -> {
-                        cur = cur.copy(
-                            mood = FocusCatMood.ALERT,
-                            pose = FocusCatPose.SITTING,
-                            expression = FocusCatExpression.CURIOUS_TILT,
-                            headTiltDeg = if (Random.nextBoolean()) 6f else -6f,
-                            pupilDilation = 0.68f,
-                            lookX = Random.nextFloat() * 0.9f - 0.45f,
-                            lookY = -0.10f,
-                            moodCaption = "Keeping watch"
-                        )
-                        nextBehaviorAtMs = now + Random.nextLong(12_000L, 20_000L)
-                    }
-                    roll < 0.94f -> {
+                    else -> {
                         cur = cur.copy(
                             mood = FocusCatMood.CALM,
                             pose = FocusCatPose.STRETCHING,
@@ -1560,17 +1625,7 @@ object FocusCatEngine {
                             lookY = -0.08f,
                             moodCaption = "Comfy stretch"
                         )
-                        nextBehaviorAtMs = now + Random.nextLong(6_500L, 9_500L)
-                    }
-                    else -> {
-                        cur = cur.copy(
-                            mood = FocusCatMood.CALM,
-                            pose = FocusCatPose.BELLY_LOUNGE,
-                            expression = FocusCatExpression.HAPPY_SQUINT,
-                            headTiltDeg = -8f,
-                            moodCaption = "Lounging sunny-side up"
-                        )
-                        nextBehaviorAtMs = now + Random.nextLong(9_000L, 14_000L)
+                        nextBehaviorAtMs = now + Random.nextLong(16_000L, 24_000L)
                     }
                 }
             }

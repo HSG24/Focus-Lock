@@ -36,38 +36,18 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 26
+    const val CURRENT_RELEASE_ID = 27
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 26,
+            releaseId = 27,
             versionLabel = "Latest Update",
-            headline = "Meet Focus Cat & Dynamic Island 2.0",
-            summary = "A living ginger tabby companion on your lock screen and unlock quiz, sharper Dot and Material You islands, smooth swipe gestures, and a pure-white alignment studio.",
+            headline = "Focus Cat Update",
+            summary = "Fixed cat's AI and looks.",
             items = listOf(
                 WhatsNewItem(
-                    title = "Live Focus Cat Companion",
-                    description = "A realistic ginger tabby now keeps you company inside Dynamic Island during focus sessions. Tap or swipe to pet it for soft purring vibrations, tap Feed to set out a bowl of kibble and watch it run over and eat every bite, watch it swat sneaking blocked notifications, and see a compact cat-only judge react live to every right or wrong answer in the Unlock Quiz.",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Sharper Dot & Material You Islands + Swipe Gestures",
-                    description = "Every island has been redesigned with crisper typography, cleaner colors, and real dot-matrix icons and pixel timers in the Dot style. Expand smoothly on tap or swipe-down and collapse with swipe-up—with zero cutout artifacts and all tiny arrows removed.",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Quick Return & One-Time 10-Min Delay",
-                    description = "While using an allowed essential app, tap Quick Return to jump straight back to Focus Lock under your cat's watchful gaze. Upcoming Session Heads-Up cards also include a one-time Delay 10 min button.",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "White Calibration Screen, Simpler Names & Welcome Setup",
-                    description = "Tap Customize in Dynamic Island Settings to open a bright white alignment screen with an always-visible black cutout guide and sleek curvy black cards for instructions and sliders. Islands now use simple everyday names (Focus Cat, Quick Return, Session Heads-Up, Focus Wins, Missed Alerts), and first-time setup includes a dedicated Dynamic Island step.",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Smoother Settings Scrolling & Missed Alerts OK Fix",
-                    description = "Fixed sluggish scrolling in Settings, removed the distracting circles around the Welcome icon, and made the OK button inside Missed Alerts fully clear your summary so it never pops up again inside the app.",
+                    title = "Fixed cat's AI and looks",
+                    description = "Improved the sitting and walking cat poses, removed distracting head and paw movements, slowed down behavior pacing, and added interactive butterfly and bubble play.",
                     category = WhatsNewCategory.FIX
                 )
             )
