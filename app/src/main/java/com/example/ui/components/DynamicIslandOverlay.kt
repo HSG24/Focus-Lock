@@ -259,8 +259,8 @@ object DynamicIslandDimensions {
     const val MIN_HEIGHT_DP = FocusSettingsRepository.MIN_DI_HEIGHT_DP.toFloat()
     const val MAX_HEIGHT_DP = FocusSettingsRepository.MAX_DI_HEIGHT_DP.toFloat()
     const val DEFAULT_HEIGHT_DP = FocusSettingsRepository.DEFAULT_DI_HEIGHT_DP.toFloat()
-    const val SMALL_TOUCH_APRON_H_DP = 6f
-    const val SMALL_TOUCH_APRON_BOTTOM_DP = 12f
+    const val SMALL_TOUCH_APRON_H_DP = 14f
+    const val SMALL_TOUCH_APRON_BOTTOM_DP = 26f
 
     fun normalizedProgress(scale: Float): Float {
         val clamped = scale.coerceIn(MIN_SCALE, MAX_SCALE)

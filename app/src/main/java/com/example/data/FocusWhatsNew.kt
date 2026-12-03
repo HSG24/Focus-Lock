@@ -57,7 +57,7 @@ object FocusWhatsNewCatalog {
                 ),
                 WhatsNewItem(
                     title = "Accurate bubble pop & cozy props",
-                    description = "Replaced yarn play with a Bubbles button for accurate paw-to-bubble tapping and pop animations, balanced task pacing, quick catnaps, and non-repeating behaviors including sunbeam basking, feather wand, cushion kneading, and catnip fish.",
+                    description = "Replaced yarn play with a Bubbles button for accurate paw-to-bubble tapping and pop animations, balanced task pacing, quick catnaps, and non-repeating behaviors including sunbeam basking and feather wand play.",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(

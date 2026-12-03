@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.IBinder
@@ -131,6 +132,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     private var pendingExpandedRemovalJob: Job? = null
 
     private var lastBringToFrontToken: Long = 0L
+    private var lastSmallActiveKind: ActiveIslandKind? = null
     private var lastStartId: Int = -1
     private val anchorGeometryFlow = MutableStateFlow(SmallPillAnchorGeometry())
     private val expandedModeFlow = MutableStateFlow(ExpandedWindowMode.FULL_SCRIM)
@@ -250,9 +252,15 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
         val wantAccessibilityOverlay = FocusPowerBlockerAccessibilityService.activeInstance != null
         val anyAttached = smallOverlayContainer != null || expandedOverlayContainer != null
-        val needsZOrderReattach = !wantAccessibilityOverlay &&
+        val kindChangedReattach = !wantAccessibilityOverlay &&
+            smallOverlayContainer != null &&
+            !islandState.isEffectivelyExpanded &&
+            lastSmallActiveKind != null &&
+            lastSmallActiveKind != islandState.activeKind &&
+            islandState.activeKind != ActiveIslandKind.ALIGNMENT_GUIDE
+        val needsZOrderReattach = (!wantAccessibilityOverlay &&
             islandState.bringToFrontToken != lastBringToFrontToken &&
-            anyAttached
+            anyAttached) || kindChangedReattach
 
         if (anyAttached && (usingAccessibilityOverlay != wantAccessibilityOverlay || needsZOrderReattach)) {
             lastBringToFrontToken = islandState.bringToFrontToken
@@ -260,6 +268,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         } else {
             lastBringToFrontToken = islandState.bringToFrontToken
         }
+        lastSmallActiveKind = islandState.activeKind
 
         if (!islandState.isEffectivelyExpanded) {
             captureSmallPillBottomAnchor(settings)
@@ -422,7 +431,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         settings: FocusSettingsState
     ): String {
         val isGuide = islandState.activeKind == ActiveIslandKind.ALIGNMENT_GUIDE
-        return "SMALL|$isGuide|$usingAccessibilityOverlay|${settings.dynamicIslandOffsetXFraction}|${settings.dynamicIslandTopOffsetDp}|${settings.dynamicIslandScale}|${settings.dynamicIslandHeightDp}"
+        return "SMALL|${islandState.activeKind.name}|$isGuide|$usingAccessibilityOverlay|${settings.dynamicIslandOffsetXFraction}|${settings.dynamicIslandTopOffsetDp}|${settings.dynamicIslandScale}|${settings.dynamicIslandHeightDp}"
     }
 
     private fun buildExpandedSignature(
@@ -826,18 +835,33 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
     /**
      * Native FrameLayout wrapper on the compact Small Island pill supporting:
-     * - Crisp single tap (return to Focus Lock on Quick Return, smooth expand on expandable islands)
-     * - Smooth swipe-down gesture to expand expandable islands (Quick Return stays tap-only)
+     * - Direct pass-through of taps to ComposeView (`SmallDynamicIslandPill`) for reliable clicks & press feedback
+     * - Smooth swipe-down interception across ALL expandable islands (including Quick Return & non-lock islands)
+     * - Android Q+ system gesture exclusion + generous apron fallback so SystemUI status bar doesn't drop touches
      */
     private inner class SmallPillOverlayContainer(context: Context) : FrameLayout(context) {
         private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
-        private val maxTapDistancePx = touchSlop * 2.4f
-        private val swipeDownThresholdPx = (24f * resources.displayMetrics.density).coerceAtLeast(touchSlop * 2.2f)
+        private val maxTapDistancePx = touchSlop * 4.0f
+        private val swipeInterceptSlopPx = touchSlop.coerceAtLeast(10f)
+        private val swipeDownThresholdPx = (22f * resources.displayMetrics.density).coerceAtLeast(touchSlop * 2.0f)
         private var downX = 0f
         private var downY = 0f
         private var downTimeMs = 0L
         private var trackingSmallGesture = false
         private var gestureConsumed = false
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            super.onLayout(changed, left, top, right, bottom)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val w = right - left
+                val h = bottom - top
+                systemGestureExclusionRects = if (w > 0 && h > 0) {
+                    listOf(Rect(0, 0, w, h))
+                } else {
+                    emptyList()
+                }
+            }
+        }
 
         private fun isInteractiveSmallIsland(): Boolean {
             val state = DynamicIslandManager.uiState.value
@@ -849,6 +873,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         private fun canSwipeExpandCurrent(): Boolean {
             val kind = DynamicIslandManager.uiState.value.activeKind
             return kind == ActiveIslandKind.FOCUS_CAT ||
+                kind == ActiveIslandKind.ESSENTIAL_APP ||
                 kind == ActiveIslandKind.SCHEDULE_WARNING ||
                 kind == ActiveIslandKind.NOTIFICATION_SUMMARY ||
                 kind == ActiveIslandKind.CELEBRATION ||
@@ -866,9 +891,50 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 trackingSmallGesture = false
                 return false
             }
-            if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-                startSmallGesture(ev)
-                return true
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    // Let ComposeView handle normal taps cleanly (including press feedback); only intercept if swiping down!
+                    startSmallGesture(ev)
+                    return false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!trackingSmallGesture || gestureConsumed) return false
+                    val dx = ev.rawX - downX
+                    val dy = ev.rawY - downY
+                    if (canSwipeExpandCurrent() && dy >= swipeInterceptSlopPx && dy > abs(dx) * 1.1f) {
+                        if (dy >= swipeDownThresholdPx) {
+                            gestureConsumed = true
+                            trackingSmallGesture = false
+                            prepareAnchorBeforeExpand()
+                            runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                            DynamicIslandManager.expandFromSwipe(this@DynamicIslandService)
+                        }
+                        return true
+                    }
+                    return false
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    if (trackingSmallGesture && !gestureConsumed) {
+                        val dt = System.currentTimeMillis() - downTimeMs
+                        val dx = ev.rawX - downX
+                        val dy = ev.rawY - downY
+                        val dist = hypot(dx.toDouble(), dy.toDouble())
+                        if (dist <= maxTapDistancePx && dt in 15L..450L) {
+                            gestureConsumed = true
+                            trackingSmallGesture = false
+                            prepareAnchorBeforeExpand()
+                            runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                            DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
+                        }
+                    }
+                    trackingSmallGesture = false
+                    gestureConsumed = false
+                    return false
+                }
+                MotionEvent.ACTION_UP -> {
+                    trackingSmallGesture = false
+                    return false
+                }
             }
             return false
         }
@@ -907,17 +973,17 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 MotionEvent.ACTION_UP -> {
                     if (trackingSmallGesture && !gestureConsumed) {
                         trackingSmallGesture = false
+                        gestureConsumed = true
                         val dx = event.rawX - downX
                         val dy = event.rawY - downY
                         val dist = hypot(dx.toDouble(), dy.toDouble())
-                        val dt = System.currentTimeMillis() - downTimeMs
                         if (canSwipeExpandCurrent() && dy >= swipeDownThresholdPx && dy > abs(dx)) {
                             prepareAnchorBeforeExpand()
                             runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
                             DynamicIslandManager.expandFromSwipe(this@DynamicIslandService)
                             return true
                         }
-                        if (dist <= maxTapDistancePx && dt <= 700L) {
+                        if (dist <= maxTapDistancePx) {
                             prepareAnchorBeforeExpand()
                             runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
                             DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
@@ -929,6 +995,21 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
+                    if (trackingSmallGesture && !gestureConsumed) {
+                        val dt = System.currentTimeMillis() - downTimeMs
+                        val dx = event.rawX - downX
+                        val dy = event.rawY - downY
+                        val dist = hypot(dx.toDouble(), dy.toDouble())
+                        if (dist <= maxTapDistancePx && dt in 15L..450L) {
+                            gestureConsumed = true
+                            trackingSmallGesture = false
+                            prepareAnchorBeforeExpand()
+                            runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                            DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
+                            performClick()
+                            return true
+                        }
+                    }
                     trackingSmallGesture = false
                     gestureConsumed = false
                     return false
@@ -1017,6 +1098,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         pendingSmallRemovalJob?.cancel()
         pendingSmallRemovalJob = null
         lastSmallSignature = null
+        lastSmallActiveKind = null
         smallComposeView?.let { runCatching { it.disposeComposition() } }
         val wm = attachedWindowManager ?: windowManager
         smallOverlayContainer?.let { container ->
