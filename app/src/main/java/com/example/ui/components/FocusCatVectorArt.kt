@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -32,6 +33,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
 import com.example.service.FocusCatExpression
 import com.example.service.FocusCatMood
 import com.example.service.FocusCatPose
@@ -2185,7 +2187,7 @@ private fun DrawScope.drawVolumetricKneadingPose(
         drawVolumetricFrontHead(
             center = headCenter,
             radius = 16.4f * scale,
-            catState = catState.copy(isPurring = true),
+            catState = catState,
             isSuspiciousMode = false,
             isMiniIcon = false,
             lickPhase = exprPhase,
@@ -2325,7 +2327,7 @@ private fun DrawScope.drawVolumetricBellyLoungePose(
         drawVolumetricFrontHead(
             center = headCenter,
             radius = 15.8f * scale,
-            catState = catState.copy(isPurring = true),
+            catState = catState,
             isSuspiciousMode = false,
             isMiniIcon = false,
             lickPhase = exprPhase,
