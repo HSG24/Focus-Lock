@@ -475,10 +475,9 @@ fun CatMoodAndPurrWaveBadge(
         catState.swatPhase != FocusCatSwatPhase.NONE || catState.isTailIrritated || catState.isBellyGuarded -> Color(0xFFFF645C)
         catState.isPurring -> GingerTabbyPalette.HeartCoral
         catState.bubblesActive -> Color(0xFF8BE2FF)
-        catState.activeProp == FocusCatProp.LASER_DOT -> Color(0xFFFF5A5F)
         catState.activeProp == FocusCatProp.CATNIP_FISH -> Color(0xFF7BE3B5)
         catState.activeProp == FocusCatProp.SUNBEAM -> GingerTabbyPalette.StarGold
-        catState.pose == FocusCatPose.EATING || catState.pose == FocusCatPose.RUNNING_TO_FOOD || catState.activeProp == FocusCatProp.MILK_SAUCER -> Color(0xFFFFBA6B)
+        catState.pose == FocusCatPose.EATING || catState.pose == FocusCatPose.RUNNING_TO_FOOD -> Color(0xFFFFBA6B)
         catState.mood == FocusCatMood.CELEBRATING || catState.mood == FocusCatMood.PROUD -> GingerTabbyPalette.StarGold
         catState.isSleeping -> Color(0xFF9AC5FF)
         catState.pose == FocusCatPose.WATCHING_MOTH || catState.mothActive || catState.expression == FocusCatExpression.CHIRP -> Color(0xFFFFE078)
@@ -829,16 +828,6 @@ fun GingerTabbyFullBodyStage(
                 size = Size(spotRadius * 2f, spotRadius * 0.54f)
             )
 
-            // Back rim of cardboard box behind cat when peeking inside a box
-            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.activeProp == FocusCatProp.BOX_HIDE) {
-                drawCardboardBoxLayer(
-                    center = Offset(catX + (if (catState.facingRight) 2f else -2f) * catScale, floorY),
-                    scale = catScale,
-                    drawFrontWall = false,
-                    cache = cache
-                )
-            }
-
             // Soft plush cushion beneath cat when kneading biscuits
             if (!isQuizJudgeMode && !isEssentialReturnMode && catState.activeProp == FocusCatProp.CUSHION_KNEAD) {
                 drawKneadingCushion(
@@ -872,28 +861,15 @@ fun GingerTabbyFullBodyStage(
                 )
             }
 
-            // Milk saucer & catnip fish props next to cat on the stage floor
-            if (!isQuizJudgeMode && !isEssentialReturnMode) {
-                when (catState.activeProp) {
-                    FocusCatProp.MILK_SAUCER -> {
-                        val saucerX = normToStageX(catState.propX).coerceIn(24f * catScale, w - 24f * catScale)
-                        drawMilkSaucer(
-                            center = Offset(saucerX, floorY + 0.5f * catScale),
-                            scale = catScale,
-                            ripplePhase = stridePhase
-                        )
-                    }
-                    FocusCatProp.CATNIP_FISH -> {
-                        val fishX = normToStageX(catState.propX).coerceIn(22f * catScale, w - 22f * catScale)
-                        drawCatnipFishToy(
-                            center = Offset(fishX, floorY - 3.6f * catScale),
-                            scale = catScale,
-                            wiggleDeg = sin(catState.propPhase * TWO_PI * 1.4f) * 9f,
-                            cache = cache
-                        )
-                    }
-                    else -> Unit
-                }
+            // Catnip fish plushie toy next to cat on the stage floor
+            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.activeProp == FocusCatProp.CATNIP_FISH) {
+                val fishX = normToStageX(catState.propX).coerceIn(22f * catScale, w - 22f * catScale)
+                drawCatnipFishToy(
+                    center = Offset(fishX, floorY - 3.6f * catScale),
+                    scale = catScale,
+                    wiggleDeg = sin(catState.propPhase * TWO_PI * 1.4f) * 9f,
+                    cache = cache
+                )
             }
 
             // Blocked notification bubble if swatting
@@ -945,37 +921,14 @@ fun GingerTabbyFullBodyStage(
                 cache = cache
             )
 
-            // Front cardboard box wall drawn OVER lower torso so only fluffy head & ears peek out!
-            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.activeProp == FocusCatProp.BOX_HIDE) {
-                drawCardboardBoxLayer(
-                    center = Offset(catX + (if (catState.facingRight) 2f else -2f) * catScale, floorY),
+            // Dangly feather toy in foreground
+            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.activeProp == FocusCatProp.FEATHER_TOY) {
+                drawFeatherWandProp(
+                    tipCenter = Offset(featherPxX, featherPxY),
+                    topAnchorX = featherPxX - 8f * catScale,
                     scale = catScale,
-                    drawFrontWall = true,
                     cache = cache
                 )
-            }
-
-            // Glowing red laser dot & dangly feather toy in foreground
-            if (!isQuizJudgeMode && !isEssentialReturnMode) {
-                when (catState.activeProp) {
-                    FocusCatProp.LASER_DOT -> {
-                        val dotX = normToStageX(catState.propX).coerceIn(14f * catScale, w - 14f * catScale)
-                        drawLaserDotProp(
-                            center = Offset(dotX, floorY - 1.5f * catScale),
-                            scale = catScale,
-                            pulse = 0.85f + 0.15f * sin(stridePhase * 2f)
-                        )
-                    }
-                    FocusCatProp.FEATHER_TOY -> {
-                        drawFeatherWandProp(
-                            tipCenter = Offset(featherPxX, featherPxY),
-                            topAnchorX = featherPxX - 8f * catScale,
-                            scale = catScale,
-                            cache = cache
-                        )
-                    }
-                    else -> Unit
-                }
             }
 
             // Button-triggered colorful butterflies (including gentle perching right on the cat's head crown!)
@@ -2893,65 +2846,6 @@ private fun DrawScope.drawSunbeamGlow(
     }
 }
 
-private fun DrawScope.drawCardboardBoxLayer(
-    center: Offset,
-    scale: Float,
-    drawFrontWall: Boolean,
-    cache: CatPathCache
-) {
-    val boxHalfW = 24.5f * scale
-    val rimY = center.y - 19.5f * scale
-    val baseY = center.y + 1.5f * scale
-    if (!drawFrontWall) {
-        // Dark cozy cardboard interior + rear open flap
-        drawRect(
-            color = Color(0xFF47301C),
-            topLeft = Offset(center.x - boxHalfW, rimY),
-            size = Size(boxHalfW * 2f, baseY - rimY)
-        )
-        drawRect(
-            color = Color(0xFF7B5736),
-            topLeft = Offset(center.x - boxHalfW, rimY - 5.5f * scale),
-            size = Size(boxHalfW * 2f, 5.5f * scale)
-        )
-    } else {
-        // Textured Kraft brown box front wall + folded front flap covering cat's lower loaf body
-        val wall = cache.detail.apply {
-            reset()
-            moveTo(center.x - boxHalfW, rimY)
-            lineTo(center.x + boxHalfW, rimY)
-            lineTo(center.x + boxHalfW - 2.2f * scale, baseY)
-            lineTo(center.x - boxHalfW + 2.2f * scale, baseY)
-            close()
-        }
-        drawPath(
-            wall,
-            brush = Brush.verticalGradient(
-                0f to Color(0xFFB88758),
-                0.5f to Color(0xFF9B6D42),
-                1f to Color(0xFF734D2A),
-                startY = rimY,
-                endY = baseY
-            )
-        )
-        val flap = cache.detail.apply {
-            reset()
-            moveTo(center.x - boxHalfW - 1.5f * scale, rimY + 0.5f * scale)
-            lineTo(center.x + boxHalfW + 1.5f * scale, rimY + 0.5f * scale)
-            lineTo(center.x + boxHalfW - 1.0f * scale, rimY + 7.2f * scale)
-            lineTo(center.x - boxHalfW + 1.0f * scale, rimY + 7.2f * scale)
-            close()
-        }
-        drawPath(flap, color = Color(0xFFC99B6D))
-        drawLine(
-            color = Color(0xFF5D3C1E).copy(alpha = 0.55f),
-            start = Offset(center.x - boxHalfW, rimY + 0.5f * scale),
-            end = Offset(center.x + boxHalfW, rimY + 0.5f * scale),
-            strokeWidth = 1.2f * scale
-        )
-    }
-}
-
 private fun DrawScope.drawKneadingCushion(
     center: Offset,
     scale: Float,
@@ -2972,63 +2866,6 @@ private fun DrawScope.drawKneadingCushion(
         topLeft = Offset(center.x - 22f * scale, center.y - 5.2f * scale + squish * 0.5f),
         size = Size(44f * scale, 5.2f * scale),
         style = Stroke(width = 0.9f * scale)
-    )
-}
-
-private fun DrawScope.drawMilkSaucer(
-    center: Offset,
-    scale: Float,
-    ripplePhase: Float
-) {
-    // Porcelain saucer rim + creamy white milk surface
-    drawOval(
-        color = Color(0xFFB7C5D6),
-        topLeft = Offset(center.x - 13.5f * scale, center.y - 3.6f * scale),
-        size = Size(27f * scale, 7.6f * scale)
-    )
-    drawOval(
-        color = Color(0xFFF6F9FC),
-        topLeft = Offset(center.x - 12.6f * scale, center.y - 4.4f * scale),
-        size = Size(25.2f * scale, 6.4f * scale)
-    )
-    drawOval(
-        color = Color(0xFFFFFDF5),
-        topLeft = Offset(center.x - 9.8f * scale, center.y - 3.5f * scale),
-        size = Size(19.6f * scale, 4.4f * scale)
-    )
-    // Tiny lap ripple ring
-    val rr = (2.2f + (sin(ripplePhase * 2f) * 0.5f + 0.5f) * 3.8f) * scale
-    drawOval(
-        color = Color(0xFFCDE2F5).copy(alpha = 0.65f),
-        topLeft = Offset(center.x - rr, center.y - rr * 0.35f - 1.3f * scale),
-        size = Size(rr * 2f, rr * 0.7f),
-        style = Stroke(width = 0.8f * scale)
-    )
-}
-
-private fun DrawScope.drawLaserDotProp(
-    center: Offset,
-    scale: Float,
-    pulse: Float
-) {
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xFFFF2E3B).copy(alpha = 0.75f), Color.Transparent),
-            center = center,
-            radius = 7.5f * scale * pulse
-        ),
-        radius = 7.5f * scale * pulse,
-        center = center
-    )
-    drawCircle(
-        color = Color(0xFFFF4D58),
-        radius = 2.6f * scale * pulse,
-        center = center
-    )
-    drawCircle(
-        color = Color(0xFFFFE5E8),
-        radius = 1.1f * scale,
-        center = center
     )
 }
 
@@ -3234,6 +3071,41 @@ fun MiniButterflyIcon(
             end = Offset(c.x, c.y + s * 0.22f),
             strokeWidth = (s * 0.10f).coerceAtLeast(1.2f),
             cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+fun MiniBubbleIcon(
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val r = minOf(w, h) * 0.36f
+        val c = Offset(w * 0.46f, h * 0.54f)
+        drawCircle(
+            color = tint.copy(alpha = 0.20f),
+            radius = r,
+            center = c
+        )
+        drawCircle(
+            color = tint,
+            radius = r,
+            center = c,
+            style = Stroke(width = (r * 0.28f).coerceAtLeast(1.2f))
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.9f),
+            radius = r * 0.25f,
+            center = Offset(c.x - r * 0.34f, c.y - r * 0.34f)
+        )
+        drawCircle(
+            color = tint.copy(alpha = 0.85f),
+            radius = r * 0.42f,
+            center = Offset(w * 0.80f, h * 0.24f),
+            style = Stroke(width = (r * 0.22f).coerceAtLeast(1.0f))
         )
     }
 }

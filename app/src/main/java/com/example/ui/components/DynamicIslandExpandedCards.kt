@@ -81,6 +81,7 @@ internal fun LargeFocusCatHabitatContent(
     onPet: (Float) -> Unit,
     onFeed: () -> Unit,
     onSendButterflies: () -> Unit = {},
+    onSendBubbles: () -> Unit = {},
     onTouchCat: ((CatTouchZone, Float, Boolean) -> Unit)? = null,
     onReleaseTouch: () -> Unit = {}
 ) {
@@ -91,6 +92,7 @@ internal fun LargeFocusCatHabitatContent(
     val isRefill = catState.bowlActive && catState.foodLevel > 0f
     val feedAccent = if (isDot) Color(0xFFFFB86B) else palette.primary
     val butterflyAccent = Color(0xFF8BE2FF)
+    val bubbleAccent = Color(0xFFE7B6FF)
     val buttonShape = RoundedCornerShape(50)
 
     // Fix wide kerning gap between the double 'l's in "Refill" while keeping the exact accessible string
@@ -165,13 +167,13 @@ internal fun LargeFocusCatHabitatContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 1. Feed / Refill kibble bowl
             Row(
                 modifier = Modifier
-                    .weight(1f)
+                    .weight(0.86f)
                     .heightIn(min = 34.dp)
                     .clip(buttonShape)
                     .background(feedAccent.copy(alpha = if (isRefill) 0.22f else 0.16f), buttonShape)
@@ -187,32 +189,73 @@ internal fun LargeFocusCatHabitatContent(
                         haptics.tap()
                         onFeed()
                     }
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
                     .semantics {
                         contentDescription = if (isRefill) "Refill cat food bowl" else "Feed Focus Cat"
                     }
                     .testTag("focus_cat_feed_button"),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
             ) {
                 MiniFoodBowlIcon(
                     tint = feedAccent,
-                    modifier = Modifier.size(13.5.dp)
+                    modifier = Modifier.size(12.5.dp)
                 )
                 Text(
                     text = refillAnnotatedLabel,
                     fontFamily = if (isDot) DotGothic16 else palette.bodyFont,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = feedAccent,
                     maxLines = 1
                 )
             }
 
-            // 2. Send Butterflies button (non-autonomous butterfly visit + head perch!)
+            // 2. Bubbles button (button-triggered watch -> exact paw tap -> pop!)
             Row(
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 34.dp)
+                    .clip(buttonShape)
+                    .background(bubbleAccent.copy(alpha = if (catState.bubblesActive) 0.24f else 0.15f), buttonShape)
+                    .border(
+                        width = 0.9.dp,
+                        color = bubbleAccent.copy(alpha = if (catState.bubblesActive) 0.66f else 0.44f),
+                        shape = buttonShape
+                    )
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = "Send Bubbles"
+                    ) {
+                        haptics.tap()
+                        onSendBubbles()
+                    }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .semantics {
+                        contentDescription = "Send Bubbles"
+                    }
+                    .testTag("focus_cat_bubble_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
+            ) {
+                MiniBubbleIcon(
+                    tint = bubbleAccent,
+                    modifier = Modifier.size(12.5.dp)
+                )
+                Text(
+                    text = "Bubbles",
+                    fontFamily = if (isDot) DotGothic16 else palette.bodyFont,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = bubbleAccent,
+                    maxLines = 1
+                )
+            }
+
+            // 3. Send Butterflies button (non-autonomous butterfly visit + head perch!)
+            Row(
+                modifier = Modifier
+                    .weight(1.14f)
                     .heightIn(min = 34.dp)
                     .clip(buttonShape)
                     .background(butterflyAccent.copy(alpha = if (catState.mothActive) 0.24f else 0.15f), buttonShape)
@@ -228,22 +271,22 @@ internal fun LargeFocusCatHabitatContent(
                         haptics.tap()
                         onSendButterflies()
                     }
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
                     .semantics {
                         contentDescription = "Send Butterflies"
                     }
                     .testTag("focus_cat_butterfly_button"),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
             ) {
                 MiniButterflyIcon(
                     tint = butterflyAccent,
-                    modifier = Modifier.size(13.5.dp)
+                    modifier = Modifier.size(12.5.dp)
                 )
                 Text(
-                    text = "Send Butterflies",
+                    text = "Butterflies",
                     fontFamily = if (isDot) DotGothic16 else palette.bodyFont,
-                    fontSize = 11.sp,
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = butterflyAccent,
                     maxLines = 1

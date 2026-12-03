@@ -567,6 +567,9 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         onSendButterflies = {
                             FocusCatEngine.sendButterflies(this@DynamicIslandService)
                         },
+                        onSendBubbles = {
+                            FocusCatEngine.sendBubbles(this@DynamicIslandService)
+                        },
                         onTouchCat = { zone, normX, isDrag ->
                             FocusCatEngine.onCatTouched(this@DynamicIslandService, zone, normX, isDrag)
                         },

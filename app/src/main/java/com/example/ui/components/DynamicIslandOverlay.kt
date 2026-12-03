@@ -348,6 +348,7 @@ fun DynamicIslandExpandedOnlyRoot(
     onPetCat: (Float) -> Unit = {},
     onFeedCat: () -> Unit = {},
     onSendButterflies: () -> Unit = {},
+    onSendBubbles: () -> Unit = {},
     onTouchCat: ((CatTouchZone, Float, Boolean) -> Unit)? = null,
     onReleaseCatTouch: () -> Unit = {}
 ) {
@@ -385,6 +386,7 @@ fun DynamicIslandExpandedOnlyRoot(
             onPetCat = onPetCat,
             onFeedCat = onFeedCat,
             onSendButterflies = onSendButterflies,
+            onSendBubbles = onSendBubbles,
             onTouchCat = onTouchCat,
             onReleaseCatTouch = onReleaseCatTouch
         )
@@ -410,6 +412,7 @@ fun DynamicIslandOverlayRoot(
     onPetCat: (Float) -> Unit = {},
     onFeedCat: () -> Unit = {},
     onSendButterflies: () -> Unit = {},
+    onSendBubbles: () -> Unit = {},
     onTouchCat: ((CatTouchZone, Float, Boolean) -> Unit)? = null,
     onReleaseCatTouch: () -> Unit = {}
 ) {
@@ -431,6 +434,7 @@ fun DynamicIslandOverlayRoot(
             onPetCat = onPetCat,
             onFeedCat = onFeedCat,
             onSendButterflies = onSendButterflies,
+            onSendBubbles = onSendBubbles,
             onTouchCat = onTouchCat,
             onReleaseCatTouch = onReleaseCatTouch
         )
@@ -1093,6 +1097,7 @@ private fun ExpandedLargeIslandOverlay(
     onPetCat: (Float) -> Unit,
     onFeedCat: () -> Unit,
     onSendButterflies: () -> Unit = {},
+    onSendBubbles: () -> Unit = {},
     onTouchCat: ((CatTouchZone, Float, Boolean) -> Unit)? = null,
     onReleaseCatTouch: () -> Unit = {}
 ) {
@@ -1388,6 +1393,7 @@ private fun ExpandedLargeIslandOverlay(
                             onPet = onPetCat,
                             onFeed = onFeedCat,
                             onSendButterflies = onSendButterflies,
+                            onSendBubbles = onSendBubbles,
                             onTouchCat = onTouchCat,
                             onReleaseTouch = onReleaseCatTouch
                         )
