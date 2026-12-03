@@ -218,10 +218,10 @@ private object CatFurMaps {
         baseAngleRad = PI.toFloat(), angleSpread = 0.48f, radialFlow = false,
         minLen = 1.6f, maxLen = 3.2f
     )
-    // Sitting body & haunches fur strands
+    // Sitting body & haunches fur strands (full width across both left and right haunches)
     val SITTING_BODY_HAIRS = buildFurField(
-        seed = 404, count = 165, cx = -3.5f, cy = -15.5f, rx = 16.5f, ry = 14.5f,
-        baseAngleRad = PI.toFloat() * 0.62f, angleSpread = 0.35f, radialFlow = false,
+        seed = 404, count = 215, cx = -1.2f, cy = -15.0f, rx = 19.2f, ry = 14.5f,
+        baseAngleRad = PI.toFloat() * 0.56f, angleSpread = 0.34f, radialFlow = false,
         minLen = 1.9f, maxLen = 3.9f
     )
     val SITTING_CHEST_HAIRS = buildFurField(
@@ -230,9 +230,9 @@ private object CatFurMaps {
         minLen = 2.0f, maxLen = 3.8f, isCreamRegion = true
     )
     val SITTING_FORELEG_HAIRS = buildFurField(
-        seed = 454, count = 44, cx = 0f, cy = 0f, rx = 3.6f, ry = 9.5f,
-        baseAngleRad = PI.toFloat() * 0.5f, angleSpread = 0.24f, radialFlow = false,
-        minLen = 1.7f, maxLen = 3.3f
+        seed = 454, count = 48, cx = 0f, cy = 0f, rx = 3.6f, ry = 9.5f,
+        baseAngleRad = PI.toFloat() * 0.5f, angleSpread = 0.22f, radialFlow = false,
+        minLen = 1.8f, maxLen = 3.4f
     )
     // Curled loaf / sleeping dome fur strands
     val CURLED_BODY_HAIRS = buildFurField(
@@ -1243,17 +1243,17 @@ private fun DrawScope.drawVolumetricSittingBody(
             }
             drawFeatheredStripe(p, width = 3.2f * scale, scale = scale)
         }
-        for (i in 0..1) {
-            val sy = (-17.5f + i * 5.6f) * scale
+        for (i in 0..2) {
+            val sy = (-22.0f + i * 5.4f) * scale
             val p = cache.detail.apply {
                 reset()
                 moveTo(18.0f * scale, sy)
-                quadraticTo(14.0f * scale, sy + 1.5f * scale, 10.8f * scale, sy + 0.4f * scale)
+                quadraticTo(13.8f * scale, sy + 1.5f * scale, 9.6f * scale, sy + 0.4f * scale)
             }
-            drawFeatheredStripe(p, width = 2.6f * scale, scale = scale)
+            drawFeatheredStripe(p, width = 2.8f * scale, scale = scale)
         }
 
-        // Soft volumetric folded hind thigh highlight + shadow crease on the left side
+        // Soft volumetric folded hind thigh highlight + shadow crease on BOTH left and right sides
         val thighPath = cache.secondary.apply {
             reset()
             moveTo(-18.5f * scale, -4f * scale)
@@ -1282,6 +1282,36 @@ private fun DrawScope.drawVolumetricSittingBody(
             path = crease,
             color = GingerTabbyPalette.FurDeep.copy(alpha = 0.36f),
             style = Stroke(width = 1.6f * scale, cap = StrokeCap.Round)
+        )
+
+        val rightThighPath = cache.secondary.apply {
+            reset()
+            moveTo(16.6f * scale, -4f * scale)
+            cubicTo(17.8f * scale, -12.0f * scale, 13.8f * scale, -17.5f * scale, 9.2f * scale, -14.0f * scale)
+            cubicTo(7.2f * scale, -12.0f * scale, 8.2f * scale, -3.5f * scale, 11.4f * scale, -1.5f * scale)
+            close()
+        }
+        drawPath(
+            path = rightThighPath,
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    GingerTabbyPalette.FurHighlight.copy(alpha = 0.68f),
+                    GingerTabbyPalette.FurBase.copy(alpha = 0.26f),
+                    GingerTabbyPalette.FurDeep.copy(alpha = 0.26f)
+                ),
+                center = Offset(13.0f * scale, -11.2f * scale),
+                radius = 9.5f * scale
+            )
+        )
+        val rightCrease = cache.detail.apply {
+            reset()
+            moveTo(9.4f * scale, -13.8f * scale)
+            quadraticTo(8.0f * scale, -8.2f * scale, 10.4f * scale, -2.5f * scale)
+        }
+        drawPath(
+            path = rightCrease,
+            color = GingerTabbyPalette.FurDeep.copy(alpha = 0.34f),
+            style = Stroke(width = 1.5f * scale, cap = StrokeCap.Round)
         )
 
         // Plush cream upper chest bib (kept neatly above mid-chest so BOTH forelegs stand out cleanly!)
@@ -1341,20 +1371,30 @@ private fun DrawScope.drawVolumetricSittingBody(
         width = (1.0f * scale).coerceAtLeast(0.7f)
     )
 
-    // Both tucked hind feet visible on left & right sides so sitting cat feels 100% four-legged & grounded
+    // Both tucked hind feet visible on left & right sides with matching size & hairy fur wisps
     drawSoftPlushPaw(
-        center = Offset(-15.0f * scale, -1.7f * scale),
-        rx = 4.6f * scale,
-        ry = 2.6f * scale,
+        center = Offset(-14.6f * scale, -1.7f * scale),
+        rx = 4.4f * scale,
+        ry = 2.5f * scale,
         scale = scale,
         isShaded = true
     )
     drawSoftPlushPaw(
         center = Offset(13.8f * scale, -1.7f * scale),
-        rx = 4.2f * scale,
-        ry = 2.4f * scale,
+        rx = 4.4f * scale,
+        ry = 2.5f * scale,
         scale = scale,
         isShaded = true
+    )
+    drawFurEdgeWisps(
+        points = listOf(
+            Offset(-16.8f * scale, -3.6f * scale) to Offset(-18.2f * scale, -2.1f * scale),
+            Offset(-14.6f * scale, -4.1f * scale) to Offset(-15.2f * scale, -2.4f * scale),
+            Offset(16.0f * scale, -3.6f * scale) to Offset(17.4f * scale, -2.1f * scale),
+            Offset(13.8f * scale, -4.1f * scale) to Offset(14.4f * scale, -2.4f * scale)
+        ),
+        color = GingerTabbyPalette.FurHighlight.copy(alpha = 0.72f),
+        width = (0.75f * scale).coerceAtLeast(0.55f)
     )
 
     // 2. TWO CLEARLY SEPARATED ANATOMICAL FORELEG COLUMNS emerging naturally from chest!
@@ -1476,12 +1516,12 @@ private fun DrawScope.drawIntegratedSeatedForeleg(
         close()
     }
 
-    // Seamless fur gradient blending from upper caramel shoulder fur into soft cream sock/paw!
+    // Seamless fur gradient blending from upper caramel shoulder fur into soft cream sock/paw (matched symmetrically!)
     drawPath(
         path = legPath,
         brush = Brush.verticalGradient(
-            0.0f to (if (isRightSide) GingerTabbyPalette.FurHighlight else GingerTabbyPalette.FurBase).copy(alpha = 0.18f),
-            0.20f to if (isRightSide) GingerTabbyPalette.FurHighlight else GingerTabbyPalette.FurBase,
+            0.0f to GingerTabbyPalette.FurBase.copy(alpha = 0.22f),
+            0.22f to GingerTabbyPalette.FurBase,
             0.64f to GingerTabbyPalette.CreamWarm,
             0.88f to GingerTabbyPalette.CreamLight,
             1.0f to GingerTabbyPalette.CreamShadow,
