@@ -321,10 +321,10 @@ object FocusCatEngine {
         nextSmallExprAtMs = now + 3_200L
         pendingSwatHolds.clear()
         _state.value = FocusCatState(
-            mood = FocusCatMood.CALM,
-            pose = FocusCatPose.LOAFING,
-            expression = FocusCatExpression.NEUTRAL,
-            headTiltDeg = 0f,
+            mood = FocusCatMood.ALERT,
+            pose = FocusCatPose.SITTING,
+            expression = FocusCatExpression.CURIOUS_TILT,
+            headTiltDeg = -5f,
             pupilDilation = 0.64f,
             positionX = 0.50f,
             targetPositionX = 0.50f,

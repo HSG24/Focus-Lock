@@ -272,42 +272,6 @@ fun FocusHomeScreen(
                             color = palette.textPrimary
                         )
                     }
-
-                    // Subtle status readiness badge balancing the top header
-                    val statusColor = if (!permissionsChecked || permissionsReady) palette.success else palette.warning
-                    val statusLabel = when {
-                        !permissionsChecked -> "SYNCING"
-                        permissionsReady -> "READY"
-                        else -> "SETUP"
-                    }
-                    val statusShape = remember { RoundedCornerShape(50) }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .focusGlassPanel(
-                                shape = statusShape,
-                                palette = palette,
-                                elevated = false
-                            )
-                            .padding(horizontal = 11.dp, vertical = 6.dp)
-                            .testTag("home_status_pill")
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(statusColor)
-                        )
-                        Text(
-                            text = statusLabel,
-                            fontFamily = JetBrainsMono,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 1.0.sp,
-                            color = palette.textSecondary
-                        )
-                    }
                 }
 
                 // Centered serene hero sanctuary
