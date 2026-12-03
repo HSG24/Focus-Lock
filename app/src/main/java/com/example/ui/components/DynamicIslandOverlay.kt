@@ -83,6 +83,7 @@ import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
 import com.example.data.NotificationBlockerState
 import com.example.service.ActiveIslandKind
+import com.example.service.CatTouchZone
 import com.example.service.DynamicIslandCelebration
 import com.example.service.DynamicIslandCelebrationType
 import com.example.service.DynamicIslandEssentialApp
@@ -345,7 +346,10 @@ fun DynamicIslandExpandedOnlyRoot(
     onDismissCelebration: () -> Unit,
     onReturnToLock: () -> Unit = {},
     onPetCat: (Float) -> Unit = {},
-    onFeedCat: () -> Unit = {}
+    onFeedCat: () -> Unit = {},
+    onSendButterflies: () -> Unit = {},
+    onTouchCat: ((CatTouchZone, Float, Boolean) -> Unit)? = null,
+    onReleaseCatTouch: () -> Unit = {}
 ) {
     val spec = rememberDynamicIslandVisualSpec(settings.dynamicIslandTheme)
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -379,7 +383,10 @@ fun DynamicIslandExpandedOnlyRoot(
             onDismissCelebration = onDismissCelebration,
             onReturnToLock = onReturnToLock,
             onPetCat = onPetCat,
-            onFeedCat = onFeedCat
+            onFeedCat = onFeedCat,
+            onSendButterflies = onSendButterflies,
+            onTouchCat = onTouchCat,
+            onReleaseCatTouch = onReleaseCatTouch
         )
     }
 }
@@ -401,7 +408,10 @@ fun DynamicIslandOverlayRoot(
     onDismissCelebration: () -> Unit,
     onReturnToLock: () -> Unit,
     onPetCat: (Float) -> Unit = {},
-    onFeedCat: () -> Unit = {}
+    onFeedCat: () -> Unit = {},
+    onSendButterflies: () -> Unit = {},
+    onTouchCat: ((CatTouchZone, Float, Boolean) -> Unit)? = null,
+    onReleaseCatTouch: () -> Unit = {}
 ) {
     if (uiState.isEffectivelyExpanded) {
         DynamicIslandExpandedOnlyRoot(
@@ -419,7 +429,10 @@ fun DynamicIslandOverlayRoot(
             onDismissCelebration = onDismissCelebration,
             onReturnToLock = onReturnToLock,
             onPetCat = onPetCat,
-            onFeedCat = onFeedCat
+            onFeedCat = onFeedCat,
+            onSendButterflies = onSendButterflies,
+            onTouchCat = onTouchCat,
+            onReleaseCatTouch = onReleaseCatTouch
         )
     } else {
         DynamicIslandSmallOnlyRoot(
@@ -1078,7 +1091,10 @@ private fun ExpandedLargeIslandOverlay(
     onDismissCelebration: () -> Unit,
     onReturnToLock: () -> Unit,
     onPetCat: (Float) -> Unit,
-    onFeedCat: () -> Unit
+    onFeedCat: () -> Unit,
+    onSendButterflies: () -> Unit = {},
+    onTouchCat: ((CatTouchZone, Float, Boolean) -> Unit)? = null,
+    onReleaseCatTouch: () -> Unit = {}
 ) {
     val palette = spec.palette
     val haptics = rememberFocusHaptics()
@@ -1370,7 +1386,10 @@ private fun ExpandedLargeIslandOverlay(
                             catState = catState,
                             spec = spec,
                             onPet = onPetCat,
-                            onFeed = onFeedCat
+                            onFeed = onFeedCat,
+                            onSendButterflies = onSendButterflies,
+                            onTouchCat = onTouchCat,
+                            onReleaseTouch = onReleaseCatTouch
                         )
                     }
                     ActiveIslandKind.QUIZ_CAT -> {

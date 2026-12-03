@@ -563,6 +563,15 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         },
                         onFeedCat = {
                             FocusCatEngine.dropFoodBowl(this@DynamicIslandService)
+                        },
+                        onSendButterflies = {
+                            FocusCatEngine.sendButterflies(this@DynamicIslandService)
+                        },
+                        onTouchCat = { zone, normX, isDrag ->
+                            FocusCatEngine.onCatTouched(this@DynamicIslandService, zone, normX, isDrag)
+                        },
+                        onReleaseCatTouch = {
+                            FocusCatEngine.onTouchReleased()
                         }
                     )
                 }

@@ -36,15 +36,30 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 27
+    const val CURRENT_RELEASE_ID = 28
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 27,
+            releaseId = 28,
             versionLabel = "Latest Update",
-            headline = "Focus Cat Update",
-            summary = "Fixed cat's AI and looks.",
+            headline = "Real-Cat Interactive Additions",
+            summary = "Realistic body-part touch reactions, Send Butterflies button, accurate bubble tap-and-pop, and cute new props.",
             items = listOf(
+                WhatsNewItem(
+                    title = "Send Butterflies & head perch",
+                    description = "Added a Send Butterflies button in the expanded cat island so fluttering butterflies visit on command and perch gently on the cat's head.",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Real-cat touch & head petting",
+                    description = "Purring now responds only to touching the cat itself: stroking the head bends it down with flowing hearts and purr vibrations, while touching the tail, belly, or paws triggers realistic cat reactions.",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Accurate bubble pop & cozy props",
+                    description = "Replaced yarn play with accurate paw-to-bubble tapping and pop animations, calm caption pacing, and equal-chance behaviors including sunbeam basking, cardboard box hide, feather wand, milk saucer, laser dot, and catnip fish.",
+                    category = WhatsNewCategory.NEW
+                ),
                 WhatsNewItem(
                     title = "Fixed cat's AI and looks",
                     description = "Improved the sitting and walking cat poses, removed distracting head and paw movements, slowed down behavior pacing, and added interactive butterfly and bubble play.",

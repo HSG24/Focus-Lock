@@ -34,9 +34,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.sp
+import com.example.service.CatTouchZone
 import com.example.service.FocusCatExpression
 import com.example.service.FocusCatMood
 import com.example.service.FocusCatPose
+import com.example.service.FocusCatProp
 import com.example.service.FocusCatState
 import com.example.service.FocusCatSwatPhase
 import kotlin.math.PI
@@ -470,13 +472,16 @@ fun CatMoodAndPurrWaveBadge(
     )
 
     val activityColor = when {
-        catState.swatPhase != FocusCatSwatPhase.NONE -> Color(0xFFFF645C)
+        catState.swatPhase != FocusCatSwatPhase.NONE || catState.isTailIrritated || catState.isBellyGuarded -> Color(0xFFFF645C)
         catState.isPurring -> GingerTabbyPalette.HeartCoral
-        catState.pose == FocusCatPose.PLAYING_YARN || catState.yarnActive -> Color(0xFFFF8BA7)
-        catState.pose == FocusCatPose.EATING || catState.pose == FocusCatPose.RUNNING_TO_FOOD -> Color(0xFFFFBA6B)
+        catState.bubblesActive -> Color(0xFF8BE2FF)
+        catState.activeProp == FocusCatProp.LASER_DOT -> Color(0xFFFF5A5F)
+        catState.activeProp == FocusCatProp.CATNIP_FISH -> Color(0xFF7BE3B5)
+        catState.activeProp == FocusCatProp.SUNBEAM -> GingerTabbyPalette.StarGold
+        catState.pose == FocusCatPose.EATING || catState.pose == FocusCatPose.RUNNING_TO_FOOD || catState.activeProp == FocusCatProp.MILK_SAUCER -> Color(0xFFFFBA6B)
         catState.mood == FocusCatMood.CELEBRATING || catState.mood == FocusCatMood.PROUD -> GingerTabbyPalette.StarGold
         catState.isSleeping -> Color(0xFF9AC5FF)
-        catState.pose == FocusCatPose.WATCHING_MOTH || catState.expression == FocusCatExpression.CHIRP -> Color(0xFFFFE078)
+        catState.pose == FocusCatPose.WATCHING_MOTH || catState.mothActive || catState.expression == FocusCatExpression.CHIRP -> Color(0xFFFFE078)
         else -> accentColor
     }
 
@@ -517,17 +522,17 @@ fun CatMoodAndPurrWaveBadge(
                         path = cache.detail
                     )
                 }
-                catState.pose == FocusCatPose.PLAYING_YARN || catState.yarnActive -> {
+                catState.bubblesActive -> {
                     drawCircle(
                         color = activityColor,
                         radius = s * 0.34f * pulse,
-                        center = center
+                        center = center,
+                        style = Stroke(width = 1.4f)
                     )
                     drawCircle(
-                        color = Color.Black.copy(alpha = 0.35f),
-                        radius = s * 0.20f,
-                        center = Offset(center.x - s * 0.06f, center.y - s * 0.04f),
-                        style = Stroke(width = 1.1f)
+                        color = Color.White.copy(alpha = 0.85f),
+                        radius = s * 0.10f,
+                        center = Offset(center.x - s * 0.10f, center.y - s * 0.10f)
                     )
                 }
                 catState.pose == FocusCatPose.EATING || catState.pose == FocusCatPose.RUNNING_TO_FOOD -> {
@@ -580,8 +585,9 @@ fun CatMoodAndPurrWaveBadge(
 /**
  * Interactive Full-Body Soft-Fur Volumetric Ginger Tabby Habitat Stage for:
  * - Expanded Focus Lock Cat Island (hair-by-hair fur realism, anatomical 4-beat walking gait,
- *   plush curled sleeping & loafing, grooming paw-wash, biscuit kneading, yarn-ball play,
- *   firefly watching, stretching, ceramic food bowl + eating, tap/drag petting, notification swatting)
+ *   plush curled sleeping & loafing, grooming paw-wash, biscuit kneading, box peek, sunbeam bask,
+ *   button-triggered butterfly perch, accurate soap bubble tap & pop, body-part touch physics,
+ *   ceramic food bowl + eating, notification swatting)
  * - Expanded Essential App Return Card (watchful cat keeping an eye on you)
  * - Compact Symmetrical Cat-Only Unlock Quiz Judge Island
  */
@@ -591,9 +597,12 @@ fun GingerTabbyFullBodyStage(
     isQuizJudgeMode: Boolean = false,
     isEssentialReturnMode: Boolean = false,
     onPet: (Float) -> Unit = {},
+    onTouchZone: ((CatTouchZone, Float, Boolean) -> Unit)? = null,
+    onReleaseTouch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val cache = remember { CatPathCache() }
+    val latestCatState = androidx.compose.runtime.rememberUpdatedState(catState)
 
     // ONE unified battery-friendly 36-second animation clock read ONLY inside Canvas DrawScope!
     val infinite = rememberInfiniteTransition(label = "cat_full_body_clock")
@@ -626,8 +635,25 @@ fun GingerTabbyFullBodyStage(
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { pos ->
-                        val normX = (pos.x / size.width.coerceAtLeast(1)).coerceIn(0.1f, 0.9f)
-                        onPet(normX)
+                        val w = size.width.toFloat()
+                        val h = size.height.toFloat()
+                        val zone = detectCatTouchZone(
+                            px = pos.x,
+                            py = pos.y,
+                            w = w,
+                            h = h,
+                            catState = latestCatState.value,
+                            isQuizJudgeMode = isQuizJudgeMode,
+                            isEssentialReturnMode = isEssentialReturnMode
+                        )
+                        if (zone != CatTouchZone.NONE) {
+                            val normX = (pos.x / w.coerceAtLeast(1f)).coerceIn(0.1f, 0.9f)
+                            if (onTouchZone != null) {
+                                onTouchZone.invoke(zone, normX, false)
+                            } else {
+                                onPet(normX)
+                            }
+                        }
                     }
                 )
             }
@@ -637,19 +663,74 @@ fun GingerTabbyFullBodyStage(
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { pos ->
-                        val normX = (pos.x / size.width.coerceAtLeast(1)).coerceIn(0.1f, 0.9f)
-                        onPet(normX)
+                        val w = size.width.toFloat()
+                        val h = size.height.toFloat()
+                        val zone = detectCatTouchZone(
+                            px = pos.x,
+                            py = pos.y,
+                            w = w,
+                            h = h,
+                            catState = latestCatState.value,
+                            isQuizJudgeMode = false,
+                            isEssentialReturnMode = false
+                        )
+                        if (zone != CatTouchZone.NONE) {
+                            val normX = (pos.x / w.coerceAtLeast(1f)).coerceIn(0.1f, 0.9f)
+                            if (onTouchZone != null) {
+                                onTouchZone.invoke(zone, normX, false)
+                            } else {
+                                onPet(normX)
+                            }
+                        }
                     }
                 )
             }
             .pointerInput(Unit) {
                 detectDragGestures(
-                    onDrag = { change, _ ->
-                        val normX = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0.10f, 0.90f)
-                        if (abs(change.position.x - change.previousPosition.x) > 1.8f) {
-                            onPet(normX)
+                    onDragStart = { startPos ->
+                        val w = size.width.toFloat()
+                        val h = size.height.toFloat()
+                        val zone = detectCatTouchZone(
+                            px = startPos.x,
+                            py = startPos.y,
+                            w = w,
+                            h = h,
+                            catState = latestCatState.value,
+                            isQuizJudgeMode = false,
+                            isEssentialReturnMode = false
+                        )
+                        if (zone != CatTouchZone.NONE) {
+                            val normX = (startPos.x / w.coerceAtLeast(1f)).coerceIn(0.10f, 0.90f)
+                            if (onTouchZone != null) {
+                                onTouchZone.invoke(zone, normX, true)
+                            } else {
+                                onPet(normX)
+                            }
                         }
-                    }
+                    },
+                    onDrag = { change, _ ->
+                        val w = size.width.toFloat()
+                        val h = size.height.toFloat()
+                        val zone = detectCatTouchZone(
+                            px = change.position.x,
+                            py = change.position.y,
+                            w = w,
+                            h = h,
+                            catState = latestCatState.value,
+                            isQuizJudgeMode = false,
+                            isEssentialReturnMode = false
+                        )
+                        if (zone != CatTouchZone.NONE && abs(change.position.x - change.previousPosition.x) + abs(change.position.y - change.previousPosition.y) > 1.5f) {
+                            val normX = (change.position.x / w.coerceAtLeast(1f)).coerceIn(0.10f, 0.90f)
+                            if (onTouchZone != null) {
+                                onTouchZone.invoke(zone, normX, true)
+                            } else {
+                                onPet(normX)
+                            }
+                        }
+                    },
+                    onDragEnd = { onReleaseTouch() },
+                    onDragCancel = { onReleaseTouch() }
                 )
             }
     }
@@ -669,7 +750,6 @@ fun GingerTabbyFullBodyStage(
             val exprPhase = ((t * 16f) % 1f + 1f) % 1f
             val stridePhase = t * TWO_PI * when (catState.pose) {
                 FocusCatPose.RUNNING_TO_FOOD -> 54f
-                FocusCatPose.PLAYING_YARN -> 44f
                 FocusCatPose.EATING -> 64f
                 FocusCatPose.KNEADING -> 32f
                 FocusCatPose.GROOMING -> 28f
@@ -679,11 +759,13 @@ fun GingerTabbyFullBodyStage(
             }
 
             val tailSway = when {
+                catState.isTailIrritated -> sin(t * TWO_PI * 74f) * 1.25f
+                catState.isBellyGuarded -> sin(t * TWO_PI * 56f) * 0.85f
                 catState.pose == FocusCatPose.QUIZ_HAPPY || catState.mood == FocusCatMood.CELEBRATING ->
                     sin(t * TWO_PI * 52f)
                 catState.pose == FocusCatPose.QUIZ_WRONG ->
                     sin(t * TWO_PI * 64f) * 0.45f
-                catState.pose == FocusCatPose.RUNNING_TO_FOOD || catState.pose == FocusCatPose.PLAYING_YARN ->
+                catState.pose == FocusCatPose.RUNNING_TO_FOOD ->
                     sin(t * TWO_PI * 44f) * 0.85f
                 catState.pose == FocusCatPose.WATCHING_MOTH ->
                     sin(t * TWO_PI * 36f) * 0.65f
@@ -720,6 +802,17 @@ fun GingerTabbyFullBodyStage(
                 normToStageX(catState.positionX)
             }
 
+            // Warm sunbeam cone behind the basking cat
+            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.activeProp == FocusCatProp.SUNBEAM) {
+                drawSunbeamGlow(
+                    catCenter = Offset(catX, floorY),
+                    stageH = h,
+                    scale = catScale,
+                    phase = catState.propPhase,
+                    path = cache.detail
+                )
+            }
+
             // Soft warm ambient studio glow on the dark floor
             val spotRadius = (58f * catScale).coerceAtMost(w * 0.50f)
             drawOval(
@@ -735,6 +828,25 @@ fun GingerTabbyFullBodyStage(
                 topLeft = Offset(catX - spotRadius, floorY - spotRadius * 0.28f),
                 size = Size(spotRadius * 2f, spotRadius * 0.54f)
             )
+
+            // Back rim of cardboard box behind cat when peeking inside a box
+            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.activeProp == FocusCatProp.BOX_HIDE) {
+                drawCardboardBoxLayer(
+                    center = Offset(catX + (if (catState.facingRight) 2f else -2f) * catScale, floorY),
+                    scale = catScale,
+                    drawFrontWall = false,
+                    cache = cache
+                )
+            }
+
+            // Soft plush cushion beneath cat when kneading biscuits
+            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.activeProp == FocusCatProp.CUSHION_KNEAD) {
+                drawKneadingCushion(
+                    center = Offset(catX + (if (catState.facingRight) 6f else -6f) * catScale, floorY + 0.8f * catScale),
+                    scale = catScale,
+                    pressPhase = stridePhase
+                )
+            }
 
             // Realistic ceramic food bowl
             val showBowl = !isQuizJudgeMode && !isEssentialReturnMode && catState.bowlActive && catState.bowlAlpha > 0.01f
@@ -760,15 +872,28 @@ fun GingerTabbyFullBodyStage(
                 )
             }
 
-            // Interactive rolling yarn ball toy!
-            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.yarnActive) {
-                val yarnCanvasX = normToStageX(catState.yarnX).coerceIn(18f * catScale, w - 18f * catScale)
-                drawRealisticYarnBall(
-                    center = Offset(yarnCanvasX, floorY - 7.8f * catScale),
-                    radius = 8.4f * catScale,
-                    spinDeg = catState.yarnSpinDeg,
-                    cache = cache
-                )
+            // Milk saucer & catnip fish props next to cat on the stage floor
+            if (!isQuizJudgeMode && !isEssentialReturnMode) {
+                when (catState.activeProp) {
+                    FocusCatProp.MILK_SAUCER -> {
+                        val saucerX = normToStageX(catState.propX).coerceIn(24f * catScale, w - 24f * catScale)
+                        drawMilkSaucer(
+                            center = Offset(saucerX, floorY + 0.5f * catScale),
+                            scale = catScale,
+                            ripplePhase = stridePhase
+                        )
+                    }
+                    FocusCatProp.CATNIP_FISH -> {
+                        val fishX = normToStageX(catState.propX).coerceIn(22f * catScale, w - 22f * catScale)
+                        drawCatnipFishToy(
+                            center = Offset(fishX, floorY - 3.6f * catScale),
+                            scale = catScale,
+                            wiggleDeg = sin(catState.propPhase * TWO_PI * 1.4f) * 9f,
+                            cache = cache
+                        )
+                    }
+                    else -> Unit
+                }
             }
 
             // Blocked notification bubble if swatting
@@ -783,6 +908,28 @@ fun GingerTabbyFullBodyStage(
                 )
             }
 
+            // Exact local paw targets in cat coordinates for Bubble Tap & Feather Bat!
+            val flipX = if (catState.facingRight) 1f else -1f
+            val bubblePxX = normToStageX(catState.bubbleX)
+            val bubblePxY = h * catState.bubbleY.coerceIn(0.18f, 0.62f)
+            val bubbleLocalTarget = if (!isQuizJudgeMode &&
+                !isEssentialReturnMode &&
+                catState.bubblesActive &&
+                !catState.bubblePopped &&
+                catState.bubbleTapProgress > 0.01f
+            ) {
+                Offset(((bubblePxX - catX) / catScale) * flipX, (bubblePxY - floorY) / catScale)
+            } else null
+
+            val featherPxX = normToStageX(catState.propX).coerceIn(20f * catScale, w - 20f * catScale)
+            val featherPxY = (h * catState.propY + sin(catState.propPhase * TWO_PI * 2f) * 5f * catScale).coerceIn(18f * catScale, floorY - 12f * catScale)
+            val featherLocalTarget = if (!isQuizJudgeMode &&
+                !isEssentialReturnMode &&
+                catState.activeProp == FocusCatProp.FEATHER_TOY
+            ) {
+                Offset(((featherPxX - catX) / catScale) * flipX, (featherPxY - floorY) / catScale)
+            } else null
+
             // Draw soft-fur hair-by-hair volumetric full-body Ginger Tabby
             drawVolumetricGingerTabby(
                 anchor = Offset(catX, floorY),
@@ -793,30 +940,90 @@ fun GingerTabbyFullBodyStage(
                 motionPhase = stridePhase,
                 exprPhase = exprPhase,
                 tailSway = tailSway,
+                bubbleLocalTarget = bubbleLocalTarget,
+                featherLocalTarget = featherLocalTarget,
                 cache = cache
             )
 
-            // Autonomous fluttering colorful butterfly
-            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.mothActive) {
-                val mothPxX = normToStageX(catState.mothX)
-                val mothPxY = h * catState.mothY.coerceIn(0.14f, 0.58f)
-                drawFlutteringFirefly(
-                    center = Offset(mothPxX, mothPxY),
+            // Front cardboard box wall drawn OVER lower torso so only fluffy head & ears peek out!
+            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.activeProp == FocusCatProp.BOX_HIDE) {
+                drawCardboardBoxLayer(
+                    center = Offset(catX + (if (catState.facingRight) 2f else -2f) * catScale, floorY),
                     scale = catScale,
-                    wingPhase = stridePhase * 1.9f,
-                    path = cache.detail
+                    drawFrontWall = true,
+                    cache = cache
                 )
             }
 
-            // Autonomous floating iridescent soap bubbles
-            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.bubblesActive) {
-                val bubblePxX = normToStageX(catState.bubbleX)
-                val bubblePxY = h * catState.bubbleY.coerceIn(0.16f, 0.58f)
-                drawFloatingSoapBubbles(
-                    primaryCenter = Offset(bubblePxX, bubblePxY),
+            // Glowing red laser dot & dangly feather toy in foreground
+            if (!isQuizJudgeMode && !isEssentialReturnMode) {
+                when (catState.activeProp) {
+                    FocusCatProp.LASER_DOT -> {
+                        val dotX = normToStageX(catState.propX).coerceIn(14f * catScale, w - 14f * catScale)
+                        drawLaserDotProp(
+                            center = Offset(dotX, floorY - 1.5f * catScale),
+                            scale = catScale,
+                            pulse = 0.85f + 0.15f * sin(stridePhase * 2f)
+                        )
+                    }
+                    FocusCatProp.FEATHER_TOY -> {
+                        drawFeatherWandProp(
+                            tipCenter = Offset(featherPxX, featherPxY),
+                            topAnchorX = featherPxX - 8f * catScale,
+                            scale = catScale,
+                            cache = cache
+                        )
+                    }
+                    else -> Unit
+                }
+            }
+
+            // Button-triggered colorful butterflies (including gentle perching right on the cat's head crown!)
+            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.mothActive) {
+                val mothCenter = if (catState.butterflyPerched) {
+                    val crownLocal = catCrownAnchorLocal(catState)
+                    Offset(
+                        x = catX + crownLocal.x * flipX * catScale,
+                        y = floorY + (crownLocal.y + catState.headBendAmount * 4.5f) * catScale - 1.6f * catScale
+                    )
+                } else {
+                    Offset(normToStageX(catState.mothX), h * catState.mothY.coerceIn(0.14f, 0.58f))
+                }
+                val wingPhase = if (catState.butterflyPerched) stridePhase * 0.42f else stridePhase * 1.9f
+                drawFlutteringFirefly(
+                    center = mothCenter,
                     scale = catScale,
-                    phase = stridePhase * 0.45f
+                    wingPhase = wingPhase,
+                    path = cache.detail
                 )
+                val secondCenter = Offset(
+                    normToStageX(catState.butterflySecondX),
+                    h * catState.butterflySecondY.coerceIn(0.14f, 0.56f)
+                )
+                drawFlutteringFirefly(
+                    center = secondCenter,
+                    scale = catScale * 0.78f,
+                    wingPhase = stridePhase * 2.15f + 1.1f,
+                    path = cache.detail,
+                    usePastelLavenderTint = true
+                )
+            }
+
+            // Autonomous floating iridescent soap bubble + accurate pop burst animation!
+            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.bubblesActive) {
+                if (catState.bubblePopped) {
+                    drawBubblePopBurst(
+                        center = Offset(bubblePxX, bubblePxY),
+                        progress = catState.bubblePopProgress,
+                        scale = catScale
+                    )
+                } else {
+                    drawFloatingSoapBubbles(
+                        primaryCenter = Offset(bubblePxX, bubblePxY),
+                        scale = catScale,
+                        phase = stridePhase * 0.45f
+                    )
+                }
             }
 
             // Front lip overlay of the bowl + tiny crunch crumbs when actively eating!
@@ -925,19 +1132,44 @@ fun GingerTabbyFullBodyStage(
             }
 
             // Grounded wrong-answer reaction marks (sweat drop + coral `!` pop)
-            if (catState.pose == FocusCatPose.QUIZ_WRONG) {
+            if (catState.pose == FocusCatPose.QUIZ_WRONG || catState.isTailIrritated || catState.isBellyGuarded) {
                 val popPulse = 0.90f + 0.14f * sin(stridePhase * 1.5f)
-                drawSweatDrop(
-                    center = Offset(catX + 26f * catScale, floorY - 48f * catScale + sin(stridePhase) * 1.8f * catScale),
-                    sizePx = 7.4f * catScale * popPulse,
-                    path = cache.detail
-                )
+                if (catState.pose == FocusCatPose.QUIZ_WRONG) {
+                    drawSweatDrop(
+                        center = Offset(catX + 26f * catScale, floorY - 48f * catScale + sin(stridePhase) * 1.8f * catScale),
+                        sizePx = 7.4f * catScale * popPulse,
+                        path = cache.detail
+                    )
+                }
+                if (catState.isTailIrritated) {
+                    drawAngryVeinMark(
+                        center = Offset(catX + 22f * catScale, floorY - 52f * catScale),
+                        scale = catScale * popPulse,
+                        path = cache.detail
+                    )
+                }
                 drawExclamationPop(
-                    center = Offset(catX - 26f * catScale, floorY - 51f * catScale),
+                    center = Offset(catX - 24f * catScale, floorY - 50f * catScale),
                     scale = catScale * popPulse
                 )
             }
         }
+    }
+}
+
+private fun catCrownAnchorLocal(catState: FocusCatState): Offset {
+    return when (catState.pose) {
+        FocusCatPose.SLEEPING, FocusCatPose.FLOPPED_NAP -> Offset(14.5f, -18.0f - 15.8f * 0.96f)
+        FocusCatPose.LOAFING, FocusCatPose.KNEADING -> Offset(13.8f, -27.2f - 16.4f * 0.96f)
+        FocusCatPose.BELLY_LOUNGE -> Offset(17.5f, -18.8f - 15.8f * 0.96f)
+        FocusCatPose.STRETCHING -> Offset(22.0f, -25.0f - 14.8f * 0.96f)
+        FocusCatPose.EATING -> Offset(23.5f, -21.0f - 14.5f * 0.96f)
+        FocusCatPose.WALKING, FocusCatPose.RUNNING_TO_FOOD, FocusCatPose.CROUCHING -> Offset(
+            if (catState.pose == FocusCatPose.RUNNING_TO_FOOD) 20.4f else 19.4f,
+            (if (catState.pose == FocusCatPose.CROUCHING) -21.8f else -28.8f) - 15.2f * 0.96f
+        )
+        FocusCatPose.GROOMING -> Offset(2.2f, -38.5f - 16.5f * 0.96f)
+        else -> Offset(0f, -39.5f - 16.8f * 0.96f)
     }
 }
 
@@ -950,18 +1182,22 @@ private fun DrawScope.drawVolumetricGingerTabby(
     motionPhase: Float,
     exprPhase: Float,
     tailSway: Float,
+    bubbleLocalTarget: Offset? = null,
+    featherLocalTarget: Offset? = null,
     cache: CatPathCache
 ) {
     val flipX = if (catState.facingRight) 1f else -1f
     val breath = sin(breathPhase)
     val pose = catState.pose
+    val headBendY = catState.headBendAmount.coerceIn(0f, 1f) * 4.5f * scale
+    val backArch = catState.backArchAmount.coerceIn(0f, 1f) * 3.8f * scale
 
     // Soft grounded ambient occlusion shadow directly beneath body/paws
     val shadowW = when (pose) {
         FocusCatPose.SLEEPING, FocusCatPose.FLOPPED_NAP, FocusCatPose.LOAFING, FocusCatPose.KNEADING -> 66f * scale
         FocusCatPose.BELLY_LOUNGE -> 72f * scale
         FocusCatPose.STRETCHING -> 74f * scale
-        FocusCatPose.WALKING, FocusCatPose.RUNNING_TO_FOOD, FocusCatPose.CROUCHING, FocusCatPose.PLAYING_YARN -> 62f * scale
+        FocusCatPose.WALKING, FocusCatPose.RUNNING_TO_FOOD, FocusCatPose.CROUCHING -> 62f * scale
         FocusCatPose.EATING -> 56f * scale
         else -> 52f * scale
     }
@@ -988,6 +1224,7 @@ private fun DrawScope.drawVolumetricGingerTabby(
                 pose = pose,
                 scale = scale,
                 tailSway = tailSway,
+                isPuffed = pose == FocusCatPose.QUIZ_WRONG || catState.isTailIrritated,
                 cache = cache
             )
         }
@@ -1002,7 +1239,7 @@ private fun DrawScope.drawVolumetricGingerTabby(
                     cache = cache
                 )
                 drawVolumetricFrontHead(
-                    center = Offset(14.5f * scale, -18.0f * scale),
+                    center = Offset(14.5f * scale, -18.0f * scale + headBendY * 0.7f),
                     radius = 15.8f * scale,
                     catState = catState,
                     isSuspiciousMode = false,
@@ -1016,13 +1253,13 @@ private fun DrawScope.drawVolumetricGingerTabby(
             FocusCatPose.LOAFING -> {
                 drawVolumetricCurledBody(
                     scale = scale,
-                    breath = breath * 0.55f,
+                    breath = breath * 0.55f + backArch * 0.4f,
                     isLoafAwake = true,
                     tailSway = tailSway,
                     cache = cache
                 )
                 drawVolumetricFrontHead(
-                    center = Offset(13.8f * scale, -27.2f * scale),
+                    center = Offset(13.8f * scale, -27.2f * scale + headBendY),
                     radius = 16.4f * scale,
                     catState = catState,
                     isSuspiciousMode = isSuspiciousMode,
@@ -1075,7 +1312,7 @@ private fun DrawScope.drawVolumetricGingerTabby(
                 )
             }
 
-            FocusCatPose.WALKING, FocusCatPose.RUNNING_TO_FOOD, FocusCatPose.CROUCHING, FocusCatPose.PLAYING_YARN -> {
+            FocusCatPose.WALKING, FocusCatPose.RUNNING_TO_FOOD, FocusCatPose.CROUCHING -> {
                 drawVolumetricQuadrupedPose(
                     pose = pose,
                     scale = scale,
@@ -1126,7 +1363,7 @@ private fun DrawScope.drawVolumetricGingerTabby(
                     showPinkPads = true
                 )
                 drawVolumetricFrontHead(
-                    center = Offset(4f * scale, -39f * scale),
+                    center = Offset(4f * scale, -39f * scale + headBendY),
                     radius = 16.4f * scale,
                     catState = catState,
                     isSuspiciousMode = false,
@@ -1156,21 +1393,115 @@ private fun DrawScope.drawVolumetricGingerTabby(
             }
 
             else -> {
-                // SITTING, SUSPICIOUS, WATCHING_MOTH, YAWNING, or QUIZ_HAPPY (both paws still in essential apps; head still!)
+                // SITTING, SUSPICIOUS, WATCHING_MOTH, YAWNING, QUIZ_HAPPY, BUBBLE_TAP, FEATHER_BAT
                 val isHappy = pose == FocusCatPose.QUIZ_HAPPY || catState.mood == FocusCatMood.CELEBRATING
                 val hopY = if (isHappy) abs(sin(motionPhase)) * -5.2f * scale else 0f
-                val tapPaw = 0f
                 val lickWave = if (catState.isLickingLips || catState.expression == FocusCatExpression.LICK_NOSE) {
                     sin(motionPhase * 1.6f) * 0.5f + 0.5f
                 } else 0f
-                val headCenter = Offset(0f, -39.5f * scale)
+
+                // Accurate paw kinematics for Bubble Tap, Feather Bat, or Paw Pull reaction!
+                val reachTargetLocal = when {
+                    bubbleLocalTarget != null -> bubbleLocalTarget
+                    featherLocalTarget != null -> featherLocalTarget
+                    else -> null
+                }
+                val reachAmt = when {
+                    bubbleLocalTarget != null -> catState.bubbleTapProgress.coerceIn(0f, 1f)
+                    featherLocalTarget != null -> (sin(catState.propPhase * TWO_PI * 2.2f) * 0.5f + 0.5f).coerceIn(0.15f, 1f)
+                    else -> 0f
+                }
+                val pullRightPaw = catState.isPawPulled && !catState.pulledLeftPaw
+                val pullLeftPaw = catState.isPawPulled && catState.pulledLeftPaw
+                val useAnimatedRightArm = reachTargetLocal != null || pullRightPaw
+
+                val headCenter = Offset(0f, -39.5f * scale + headBendY)
                 withTransform({ translate(top = hopY) }) {
                     drawVolumetricSittingBody(
                         scale = scale,
                         breath = breath * 0.5f,
-                        rightPawLiftY = tapPaw,
+                        backArchY = backArch,
+                        hideLeftFrontLeg = pullLeftPaw,
+                        hideRightFrontLeg = useAnimatedRightArm,
                         cache = cache
                     )
+
+                    if (pullLeftPaw) {
+                        val tucked = Offset(-7.2f * scale, -12.8f * scale)
+                        drawTaperedLimbPath(
+                            p0 = Offset(-5.8f * scale, -22.0f * scale),
+                            ctrl = Offset(-10.5f * scale, -17.0f * scale),
+                            p1 = tucked,
+                            startHalfW = 4.1f * scale,
+                            endHalfW = 2.9f * scale,
+                            topColor = GingerTabbyPalette.FurHighlight,
+                            midColor = GingerTabbyPalette.FurBase,
+                            shadowColor = GingerTabbyPalette.CreamLight,
+                            path = cache.leg
+                        )
+                        drawSoftPlushPaw(
+                            center = tucked,
+                            rx = 4.2f * scale,
+                            ry = 3.4f * scale,
+                            scale = scale,
+                            showPinkPads = true
+                        )
+                    }
+
+                    if (pullRightPaw) {
+                        val tucked = Offset(7.2f * scale, -12.8f * scale)
+                        drawTaperedLimbPath(
+                            p0 = Offset(5.8f * scale, -22.0f * scale),
+                            ctrl = Offset(10.5f * scale, -17.0f * scale),
+                            p1 = tucked,
+                            startHalfW = 4.1f * scale,
+                            endHalfW = 2.9f * scale,
+                            topColor = GingerTabbyPalette.FurHighlight,
+                            midColor = GingerTabbyPalette.FurBase,
+                            shadowColor = GingerTabbyPalette.CreamLight,
+                            path = cache.leg
+                        )
+                        drawSoftPlushPaw(
+                            center = tucked,
+                            rx = 4.2f * scale,
+                            ry = 3.4f * scale,
+                            scale = scale,
+                            showPinkPads = true
+                        )
+                    } else if (reachTargetLocal != null && reachAmt > 0.01f) {
+                        val shoulder = Offset(5.8f * scale, -22.0f * scale)
+                        val restingPaw = Offset(5.5f * scale, -1.7f * scale)
+                        val goalPaw = Offset(reachTargetLocal.x * scale, reachTargetLocal.y * scale)
+                        // Smooth ease-out curve so the paw reaches the EXACT bubble center at reachAmt == 1f!
+                        val eased = 1f - (1f - reachAmt).pow(2)
+                        val pawTip = Offset(
+                            x = restingPaw.x + (goalPaw.x - restingPaw.x) * eased,
+                            y = restingPaw.y + (goalPaw.y - restingPaw.y) * eased
+                        )
+                        val elbowCtrl = Offset(
+                            x = (shoulder.x + pawTip.x) * 0.5f - 2.5f * scale * (1f - eased),
+                            y = (shoulder.y + pawTip.y) * 0.5f + 5.5f * scale * (1f - eased)
+                        )
+                        drawTaperedLimbPath(
+                            p0 = shoulder,
+                            ctrl = elbowCtrl,
+                            p1 = pawTip,
+                            startHalfW = 4.2f * scale,
+                            endHalfW = 2.9f * scale,
+                            topColor = GingerTabbyPalette.FurSunlit,
+                            midColor = GingerTabbyPalette.FurBase,
+                            shadowColor = GingerTabbyPalette.CreamLight,
+                            path = cache.leg
+                        )
+                        drawSoftPlushPaw(
+                            center = pawTip,
+                            rx = 4.3f * scale,
+                            ry = 3.8f * scale,
+                            scale = scale,
+                            showPinkPads = true
+                        )
+                    }
+
                     drawVolumetricFrontHead(
                         center = headCenter,
                         radius = 16.8f * scale,
@@ -1194,20 +1525,22 @@ private fun DrawScope.drawVolumetricGingerTabby(
 private fun DrawScope.drawVolumetricSittingBody(
     scale: Float,
     breath: Float,
+    backArchY: Float = 0f,
     rightPawLiftY: Float = 0f,
+    hideLeftFrontLeg: Boolean = false,
     hideRightFrontLeg: Boolean = false,
     cache: CatPathCache
 ) {
-    val expand = breath * 0.42f * scale
+    val expand = breath * 0.42f * scale + backArchY * 0.25f
 
     // 1. Symmetric Back / Haunches / Seated Torso centered cleanly on x = 0f
     val bodyPath = cache.body.apply {
         reset()
-        moveTo(-8.2f * scale, -32.5f * scale)
-        cubicTo(-16.2f * scale - expand, -27.5f * scale, -20.6f * scale - expand, -14.5f * scale, -18.5f * scale, -3.5f * scale)
+        moveTo(-8.2f * scale, -32.5f * scale - backArchY)
+        cubicTo(-16.2f * scale - expand, -27.5f * scale - backArchY, -20.6f * scale - expand, -14.5f * scale, -18.5f * scale, -3.5f * scale)
         cubicTo(-16.5f * scale, 0.4f * scale, -7f * scale, 0.6f * scale, 0f, -0.4f * scale)
         cubicTo(7f * scale, 0.6f * scale, 16.5f * scale, 0.4f * scale, 18.5f * scale, -3.5f * scale)
-        cubicTo(20.6f * scale + expand, -14.5f * scale, 16.2f * scale + expand, -27.5f * scale, 8.2f * scale, -32.5f * scale)
+        cubicTo(20.6f * scale + expand, -14.5f * scale, 16.2f * scale + expand, -27.5f * scale - backArchY, 8.2f * scale, -32.5f * scale - backArchY)
         close()
     }
 
@@ -1400,28 +1733,32 @@ private fun DrawScope.drawVolumetricSittingBody(
     )
 
     // Left foreground foreleg (mirrored around x = 0f)
-    drawIntegratedSeatedForeleg(
-        topCenter = Offset(-5.8f * scale, -22.0f * scale),
-        pawCenter = Offset(-5.5f * scale, -1.7f * scale),
-        topHalfW = 4.2f * scale,
-        wristHalfW = 2.95f * scale,
-        scale = scale,
-        isRightSide = false,
-        cache = cache
-    )
+    if (!hideLeftFrontLeg) {
+        drawIntegratedSeatedForeleg(
+            topCenter = Offset(-5.8f * scale, -22.0f * scale),
+            pawCenter = Offset(-5.5f * scale, -1.7f * scale),
+            topHalfW = 4.2f * scale,
+            wristHalfW = 2.95f * scale,
+            scale = scale,
+            isRightSide = false,
+            cache = cache
+        )
+    }
 
     // Right foreground foreleg (mirrored around x = 0f)
-    val rightTopY = if (hideRightFrontLeg) -21.5f else (-22.0f + rightPawLiftY * 0.35f)
-    val rightPawY = if (hideRightFrontLeg) -1.7f else (-1.7f + rightPawLiftY)
-    drawIntegratedSeatedForeleg(
-        topCenter = Offset(5.8f * scale, rightTopY * scale),
-        pawCenter = Offset(5.5f * scale, rightPawY * scale),
-        topHalfW = 4.2f * scale,
-        wristHalfW = 2.95f * scale,
-        scale = scale,
-        isRightSide = true,
-        cache = cache
-    )
+    if (!hideRightFrontLeg) {
+        val rightTopY = -22.0f + rightPawLiftY * 0.35f
+        val rightPawY = -1.7f + rightPawLiftY
+        drawIntegratedSeatedForeleg(
+            topCenter = Offset(5.8f * scale, rightTopY * scale),
+            pawCenter = Offset(5.5f * scale, rightPawY * scale),
+            topHalfW = 4.2f * scale,
+            wristHalfW = 2.95f * scale,
+            scale = scale,
+            isRightSide = true,
+            cache = cache
+        )
+    }
 
     // Centered, symmetric dainty cream collar/chest ruff high under the chin
     val ruffCenter = Offset(0f, -24.8f * scale)
@@ -1799,16 +2136,15 @@ private fun DrawScope.drawVolumetricQuadrupedPose(
 ) {
     val isRun = pose == FocusCatPose.RUNNING_TO_FOOD
     val isCrouch = pose == FocusCatPose.CROUCHING
-    val isYarn = pose == FocusCatPose.PLAYING_YARN
+    val headBendY = catState.headBendAmount.coerceIn(0f, 1f) * 3.8f * scale
+    val backArch = catState.backArchAmount.coerceIn(0f, 1f) * 3.4f * scale
     val strideAmp = when {
         isCrouch -> 0f
-        isYarn -> 3.6f * scale
         isRun -> 8.8f * scale
         else -> 6.4f * scale
     }
     val liftAmp = when {
         isCrouch -> 0f
-        isYarn -> 3.2f * scale
         isRun -> 4.6f * scale
         else -> 2.9f * scale
     }
@@ -1819,9 +2155,9 @@ private fun DrawScope.drawVolumetricQuadrupedPose(
     val nearHindGait = if (isCrouch) Triple(0f, 0f, false) else felineGaitSample(motionPhase, strideAmp, liftAmp)
     val nearFrontGait = if (isCrouch) Triple(0f, 0f, false) else felineGaitSample(motionPhase + PI.toFloat() * 0.48f, strideAmp, liftAmp)
 
-    // Subtle spinal undulation (hip & shoulder counter-bob, head stays smoothly poised)
-    val hipBobY = if (isCrouch) 4.5f * scale else -abs(sin(motionPhase)) * (if (isRun) 2.2f else 0.9f) * scale
-    val shoulderBobY = if (isCrouch) 5.2f * scale else -abs(sin(motionPhase + 1.3f)) * (if (isRun) 2.0f else 0.7f) * scale
+    // Subtle spinal undulation (hip & shoulder counter-bob, plus gentle arch when back is stroked!)
+    val hipBobY = (if (isCrouch) 4.5f * scale else -abs(sin(motionPhase)) * (if (isRun) 2.2f else 0.9f) * scale) - backArch
+    val shoulderBobY = (if (isCrouch) 5.2f * scale else -abs(sin(motionPhase + 1.3f)) * (if (isRun) 2.0f else 0.7f) * scale) - backArch * 0.45f
     val torsoY = (if (isCrouch) -16.2f else -21.8f) * scale + (hipBobY + shoulderBobY) * 0.5f
 
     // 1. Far-side anatomical hind & front legs (shaded deeper for 3D depth separation)
@@ -1959,13 +2295,12 @@ private fun DrawScope.drawVolumetricQuadrupedPose(
         cache = cache
     )
 
-    val yarnBatReach = if (isYarn) abs(sin(motionPhase * 1.4f)) * 5.2f * scale else 0f
     drawAnatomicalFrontLeg(
         shoulder = Offset(13.6f * scale, torsoY + 3.4f * scale + shoulderBobY * 0.35f),
-        paw = Offset(14.4f * scale + nearFrontGait.first + yarnBatReach, -1.6f * scale - nearFrontGait.second - yarnBatReach * 0.5f),
+        paw = Offset(14.4f * scale + nearFrontGait.first, -1.6f * scale - nearFrontGait.second),
         scale = scale,
         isFarLeg = false,
-        isSwinging = nearFrontGait.third || yarnBatReach > 0.6f * scale,
+        isSwinging = nearFrontGait.third,
         cache = cache
     )
 
@@ -1980,10 +2315,10 @@ private fun DrawScope.drawVolumetricQuadrupedPose(
         width = (1.05f * scale).coerceAtLeast(0.75f)
     )
 
-    // 5. Adorable ROUND 3/4 side-profile head kept completely steady during stride!
+    // 5. Adorable ROUND 3/4 side-profile head kept completely steady during stride (lowers slightly when petted!)
     val headCenter = Offset(
         (if (isRun) 20.4f else 19.4f) * scale,
-        (if (isCrouch) -21.8f else -28.8f) * scale
+        (if (isCrouch) -21.8f else -28.8f) * scale + headBendY
     )
     drawVolumetricProfileHead(
         center = headCenter,
@@ -2317,33 +2652,43 @@ private fun DrawScope.drawVolumetricBellyLoungePose(
         drawDistinctFurStrands(CatFurMaps.BELLY_LOUNGE_HAIRS, originX = 0f, originY = 0f, scale = scale)
     }
 
-    // Playful curled air-paws hovering blissfully above the exposed warm cream tummy
+    // Playful curled air-paws hovering above tummy — or clamped firmly over belly when belly-trapped!
     val wiggle = sin(exprPhase * 2f) * 1.4f * scale
+    val rightBellyPaw = if (catState.isBellyGuarded) {
+        Offset(2.5f * scale, -13.2f * scale)
+    } else {
+        Offset(6.5f * scale, -19.5f * scale + wiggle)
+    }
+    val leftBellyPaw = if (catState.isBellyGuarded) {
+        Offset(-4.5f * scale, -13.0f * scale)
+    } else {
+        Offset(-9.5f * scale, -17.5f * scale - wiggle)
+    }
     drawSoftPlushPaw(
-        center = Offset(6.5f * scale, -19.5f * scale + wiggle),
+        center = rightBellyPaw,
         rx = 4.4f * scale,
         ry = 3.2f * scale,
         scale = scale,
-        showPinkPads = true
+        showPinkPads = !catState.isBellyGuarded
     )
     drawSoftPlushPaw(
-        center = Offset(-9.5f * scale, -17.5f * scale - wiggle),
+        center = leftBellyPaw,
         rx = 4.6f * scale,
         ry = 3.2f * scale,
         scale = scale,
-        showPinkPads = true
+        showPinkPads = !catState.isBellyGuarded
     )
 
-    // Lazy curled tail swishing near back haunch
+    // Lazy curled tail swishing near back haunch (or whipping when belly-guarded/irritated)
     val tailPath = cache.tail.apply {
         reset()
         moveTo(-23.5f * scale, -6.5f * scale)
         cubicTo(-28.5f * scale, -1.0f * scale, -18.5f * scale, 1.5f * scale, -6.5f * scale + tailSway * 3f * scale, -0.5f * scale)
     }
-    drawPath(tailPath, color = GingerTabbyPalette.FurBase, style = Stroke(width = 6.2f * scale, cap = StrokeCap.Round))
+    drawPath(tailPath, color = GingerTabbyPalette.FurBase, style = Stroke(width = if (catState.isTailIrritated) 8.6f * scale else 6.2f * scale, cap = StrokeCap.Round))
 
-    // Still upright lounged head (no head rotation)
-    val headCenter = Offset(17.5f * scale, -18.8f * scale)
+    // Still upright lounged head (reacts slightly to head bend!)
+    val headCenter = Offset(17.5f * scale, -18.8f * scale + catState.headBendAmount.coerceIn(0f, 1f) * 3.4f * scale)
     drawVolumetricFrontHead(
         center = headCenter,
         radius = 15.8f * scale,
@@ -2356,90 +2701,34 @@ private fun DrawScope.drawVolumetricBellyLoungePose(
     )
 }
 
-private fun DrawScope.drawRealisticYarnBall(
-    center: Offset,
-    radius: Float,
-    spinDeg: Float,
-    cache: CatPathCache
-) {
-    // Ground contact shadow
-    drawOval(
-        color = Color.Black.copy(alpha = 0.42f),
-        topLeft = Offset(center.x - radius * 0.92f, center.y + radius * 0.65f),
-        size = Size(radius * 1.84f, radius * 0.48f)
-    )
-    // Soft trailing loose yarn tail onto floor
-    val strand = cache.detail.apply {
-        reset()
-        moveTo(center.x - radius * 0.6f, center.y + radius * 0.65f)
-        cubicTo(
-            center.x - radius * 1.6f, center.y + radius * 1.1f,
-            center.x - radius * 2.2f, center.y + radius * 0.55f,
-            center.x - radius * 2.8f, center.y + radius * 0.95f
-        )
-    }
-    drawPath(strand, color = GingerTabbyPalette.YarnBase, style = Stroke(width = (radius * 0.20f).coerceAtLeast(1.4f), cap = StrokeCap.Round))
-
-    val ballPath = cache.secondary.apply {
-        reset()
-        addOval(androidx.compose.ui.geometry.Rect(center.x - radius, center.y - radius, center.x + radius, center.y + radius))
-    }
-    drawPath(
-        path = ballPath,
-        brush = Brush.radialGradient(
-            colors = listOf(
-                GingerTabbyPalette.YarnHighlight,
-                GingerTabbyPalette.YarnBase,
-                GingerTabbyPalette.YarnShadow,
-                GingerTabbyPalette.YarnDeep
-            ),
-            center = Offset(center.x - radius * 0.30f, center.y - radius * 0.30f),
-            radius = radius * 1.35f
-        )
-    )
-    clipPath(ballPath) {
-        withTransform({
-            rotate(degrees = spinDeg, pivot = center)
-        }) {
-            val wStroke = (radius * 0.16f).coerceAtLeast(1.1f)
-            for (a in -1..1) {
-                val shift = a * radius * 0.38f
-                val wrapA = cache.detail.apply {
-                    reset()
-                    moveTo(center.x - radius, center.y + shift - radius * 0.25f)
-                    quadraticTo(center.x, center.y + shift + radius * 0.28f, center.x + radius, center.y + shift - radius * 0.18f)
-                }
-                drawPath(wrapA, color = GingerTabbyPalette.YarnHighlight.copy(alpha = 0.55f), style = Stroke(width = wStroke, cap = StrokeCap.Round))
-                val wrapB = cache.detail.apply {
-                    reset()
-                    moveTo(center.x + shift - radius * 0.22f, center.y - radius)
-                    quadraticTo(center.x + shift + radius * 0.25f, center.y, center.x + shift - radius * 0.15f, center.y + radius)
-                }
-                drawPath(wrapB, color = GingerTabbyPalette.YarnDeep.copy(alpha = 0.45f), style = Stroke(width = wStroke * 0.9f, cap = StrokeCap.Round))
-            }
-        }
-    }
-}
-
 private fun DrawScope.drawFlutteringFirefly(
     center: Offset,
     scale: Float,
     wingPhase: Float,
-    path: Path
+    path: Path,
+    usePastelLavenderTint: Boolean = false
 ) {
     val wingFlap = sin(wingPhase) * 2.8f * scale
     val flapScale = (0.68f + 0.32f * cos(wingPhase)).coerceIn(0.42f, 1.0f)
     // Soft warm glow halo behind the butterfly
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(GingerTabbyPalette.FireflyGlow.copy(alpha = 0.36f), Color.Transparent),
+            colors = listOf(
+                (if (usePastelLavenderTint) Color(0xFFE7B6FF) else GingerTabbyPalette.FireflyGlow).copy(alpha = 0.34f),
+                Color.Transparent
+            ),
             center = center,
             radius = 10.5f * scale
         ),
         radius = 10.5f * scale,
         center = center
     )
-    // Colorful upper & lower butterfly wings (sky-cyan + warm monarch gold!)
+    // Colorful upper & lower butterfly wings
+    val wingColors = if (usePastelLavenderTint) {
+        listOf(Color(0xFFFFE0F0), Color(0xFFD5A6FF), Color(0xFF9DE6FF))
+    } else {
+        listOf(Color(0xFFFFD875), Color(0xFFFF9A5C), Color(0xFF7AD8FF))
+    }
     for (side in intArrayOf(-1, 1)) {
         val upperWing = path.apply {
             reset()
@@ -2454,7 +2743,7 @@ private fun DrawScope.drawFlutteringFirefly(
         drawPath(
             upperWing,
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFD875), Color(0xFFFF9A5C), Color(0xFF7AD8FF)),
+                colors = wingColors,
                 center = Offset(center.x + side * 3.8f * scale * flapScale, center.y - 2.4f * scale),
                 radius = 7.2f * scale
             )
@@ -2469,7 +2758,10 @@ private fun DrawScope.drawFlutteringFirefly(
             )
             close()
         }
-        drawPath(lowerWing, color = Color(0xFF8BE2FF).copy(alpha = 0.84f))
+        drawPath(
+            lowerWing,
+            color = (if (usePastelLavenderTint) Color(0xFFE7B6FF) else Color(0xFF8BE2FF)).copy(alpha = 0.84f)
+        )
     }
     // Delicate butterfly body & antennae
     drawOval(
@@ -2494,9 +2786,9 @@ private fun DrawScope.drawFloatingSoapBubbles(
     phase: Float
 ) {
     val specs = arrayOf(
-        Triple(primaryCenter.x, primaryCenter.y + sin(phase) * 3.2f * scale, 5.4f * scale),
-        Triple(primaryCenter.x - 14.5f * scale, primaryCenter.y + 7.5f * scale + cos(phase * 1.3f) * 2.5f * scale, 3.6f * scale),
-        Triple(primaryCenter.x + 12.0f * scale, primaryCenter.y - 8.0f * scale + sin(phase * 1.5f + 1.2f) * 2.8f * scale, 3.1f * scale)
+        Triple(primaryCenter.x, primaryCenter.y, 5.4f * scale),
+        Triple(primaryCenter.x - 15.0f * scale, primaryCenter.y + 8.0f * scale + cos(phase * 1.3f) * 2.4f * scale, 3.4f * scale),
+        Triple(primaryCenter.x + 12.5f * scale, primaryCenter.y - 8.5f * scale + sin(phase * 1.5f + 1.2f) * 2.5f * scale, 2.9f * scale)
     )
     for ((bx, by, r) in specs) {
         val c = Offset(bx, by)
@@ -2523,6 +2815,425 @@ private fun DrawScope.drawFloatingSoapBubbles(
             color = Color.White.copy(alpha = 0.86f),
             radius = r * 0.24f,
             center = Offset(bx - r * 0.36f, by - r * 0.36f)
+        )
+    }
+}
+
+private fun DrawScope.drawBubblePopBurst(
+    center: Offset,
+    progress: Float,
+    scale: Float
+) {
+    val p = progress.coerceIn(0f, 1f)
+    val fade = (1f - p).coerceIn(0f, 1f)
+    // Expanding translucent pop shockwave ring
+    drawCircle(
+        color = Color(0xFFDDF6FF).copy(alpha = fade * 0.72f),
+        radius = (5.4f + p * 12.5f) * scale,
+        center = center,
+        style = Stroke(width = (1.6f * (1f - p * 0.6f) * scale).coerceAtLeast(0.6f))
+    )
+    // 8 flying iridescent micro-droplets + radial burst lines
+    for (i in 0..7) {
+        val ang = i * (PI.toFloat() / 4f) + 0.22f
+        val d0 = (3.5f + p * 8.5f) * scale
+        val d1 = (6.2f + p * 14.5f) * scale
+        val pStart = Offset(center.x + cos(ang) * d0, center.y + sin(ang) * d0)
+        val pEnd = Offset(center.x + cos(ang) * d1, center.y + sin(ang) * d1)
+        drawLine(
+            color = Color(0xFFE6FAFF).copy(alpha = fade * 0.9f),
+            start = pStart,
+            end = pEnd,
+            strokeWidth = (1.15f * scale).coerceAtLeast(0.6f),
+            cap = StrokeCap.Round
+        )
+        drawCircle(
+            color = (if (i % 2 == 0) Color(0xFF9BE8FF) else Color(0xFFF5A8FF)).copy(alpha = fade * 0.92f),
+            radius = (1.35f * (1f - p * 0.45f) * scale).coerceAtLeast(0.4f),
+            center = pEnd
+        )
+    }
+}
+
+private fun DrawScope.drawSunbeamGlow(
+    catCenter: Offset,
+    stageH: Float,
+    scale: Float,
+    phase: Float,
+    path: Path
+) {
+    val beam = path.apply {
+        reset()
+        moveTo(catCenter.x - 16f * scale, 0f)
+        lineTo(catCenter.x + 12f * scale, 0f)
+        lineTo(catCenter.x + 42f * scale, catCenter.y + 2f * scale)
+        lineTo(catCenter.x - 28f * scale, catCenter.y + 2f * scale)
+        close()
+    }
+    drawPath(
+        path = beam,
+        brush = Brush.verticalGradient(
+            0f to Color(0x28FFE79E),
+            0.7f to Color(0x18FFCA64),
+            1f to Color(0x04FFCA64),
+            startY = 0f,
+            endY = catCenter.y
+        )
+    )
+    // Floating sunlit dust motes
+    for (i in 0..4) {
+        val u = ((phase * 0.5f + i * 0.21f) % 1f + 1f) % 1f
+        val mx = catCenter.x + (-14f + i * 8f) * scale + sin(u * TWO_PI) * 3f * scale
+        val my = stageH * (0.18f + u * 0.62f)
+        drawCircle(
+            color = Color(0xFFFFF2C2).copy(alpha = sin(u * PI.toFloat()) * 0.55f),
+            radius = 1.15f * scale,
+            center = Offset(mx, my)
+        )
+    }
+}
+
+private fun DrawScope.drawCardboardBoxLayer(
+    center: Offset,
+    scale: Float,
+    drawFrontWall: Boolean,
+    cache: CatPathCache
+) {
+    val boxHalfW = 24.5f * scale
+    val rimY = center.y - 19.5f * scale
+    val baseY = center.y + 1.5f * scale
+    if (!drawFrontWall) {
+        // Dark cozy cardboard interior + rear open flap
+        drawRect(
+            color = Color(0xFF47301C),
+            topLeft = Offset(center.x - boxHalfW, rimY),
+            size = Size(boxHalfW * 2f, baseY - rimY)
+        )
+        drawRect(
+            color = Color(0xFF7B5736),
+            topLeft = Offset(center.x - boxHalfW, rimY - 5.5f * scale),
+            size = Size(boxHalfW * 2f, 5.5f * scale)
+        )
+    } else {
+        // Textured Kraft brown box front wall + folded front flap covering cat's lower loaf body
+        val wall = cache.detail.apply {
+            reset()
+            moveTo(center.x - boxHalfW, rimY)
+            lineTo(center.x + boxHalfW, rimY)
+            lineTo(center.x + boxHalfW - 2.2f * scale, baseY)
+            lineTo(center.x - boxHalfW + 2.2f * scale, baseY)
+            close()
+        }
+        drawPath(
+            wall,
+            brush = Brush.verticalGradient(
+                0f to Color(0xFFB88758),
+                0.5f to Color(0xFF9B6D42),
+                1f to Color(0xFF734D2A),
+                startY = rimY,
+                endY = baseY
+            )
+        )
+        val flap = cache.detail.apply {
+            reset()
+            moveTo(center.x - boxHalfW - 1.5f * scale, rimY + 0.5f * scale)
+            lineTo(center.x + boxHalfW + 1.5f * scale, rimY + 0.5f * scale)
+            lineTo(center.x + boxHalfW - 1.0f * scale, rimY + 7.2f * scale)
+            lineTo(center.x - boxHalfW + 1.0f * scale, rimY + 7.2f * scale)
+            close()
+        }
+        drawPath(flap, color = Color(0xFFC99B6D))
+        drawLine(
+            color = Color(0xFF5D3C1E).copy(alpha = 0.55f),
+            start = Offset(center.x - boxHalfW, rimY + 0.5f * scale),
+            end = Offset(center.x + boxHalfW, rimY + 0.5f * scale),
+            strokeWidth = 1.2f * scale
+        )
+    }
+}
+
+private fun DrawScope.drawKneadingCushion(
+    center: Offset,
+    scale: Float,
+    pressPhase: Float
+) {
+    val squish = abs(sin(pressPhase * 1.4f)) * 0.9f * scale
+    drawOval(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFE07A8B), Color(0xFFB54D60), Color(0xFF7C2E3D)),
+            center = Offset(center.x, center.y - 3f * scale + squish),
+            radius = 30f * scale
+        ),
+        topLeft = Offset(center.x - 28f * scale, center.y - 6.8f * scale + squish * 0.5f),
+        size = Size(56f * scale, 10.2f * scale - squish * 0.5f)
+    )
+    drawOval(
+        color = Color(0xFFFFD8DE).copy(alpha = 0.35f),
+        topLeft = Offset(center.x - 22f * scale, center.y - 5.2f * scale + squish * 0.5f),
+        size = Size(44f * scale, 5.2f * scale),
+        style = Stroke(width = 0.9f * scale)
+    )
+}
+
+private fun DrawScope.drawMilkSaucer(
+    center: Offset,
+    scale: Float,
+    ripplePhase: Float
+) {
+    // Porcelain saucer rim + creamy white milk surface
+    drawOval(
+        color = Color(0xFFB7C5D6),
+        topLeft = Offset(center.x - 13.5f * scale, center.y - 3.6f * scale),
+        size = Size(27f * scale, 7.6f * scale)
+    )
+    drawOval(
+        color = Color(0xFFF6F9FC),
+        topLeft = Offset(center.x - 12.6f * scale, center.y - 4.4f * scale),
+        size = Size(25.2f * scale, 6.4f * scale)
+    )
+    drawOval(
+        color = Color(0xFFFFFDF5),
+        topLeft = Offset(center.x - 9.8f * scale, center.y - 3.5f * scale),
+        size = Size(19.6f * scale, 4.4f * scale)
+    )
+    // Tiny lap ripple ring
+    val rr = (2.2f + (sin(ripplePhase * 2f) * 0.5f + 0.5f) * 3.8f) * scale
+    drawOval(
+        color = Color(0xFFCDE2F5).copy(alpha = 0.65f),
+        topLeft = Offset(center.x - rr, center.y - rr * 0.35f - 1.3f * scale),
+        size = Size(rr * 2f, rr * 0.7f),
+        style = Stroke(width = 0.8f * scale)
+    )
+}
+
+private fun DrawScope.drawLaserDotProp(
+    center: Offset,
+    scale: Float,
+    pulse: Float
+) {
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(Color(0xFFFF2E3B).copy(alpha = 0.75f), Color.Transparent),
+            center = center,
+            radius = 7.5f * scale * pulse
+        ),
+        radius = 7.5f * scale * pulse,
+        center = center
+    )
+    drawCircle(
+        color = Color(0xFFFF4D58),
+        radius = 2.6f * scale * pulse,
+        center = center
+    )
+    drawCircle(
+        color = Color(0xFFFFE5E8),
+        radius = 1.1f * scale,
+        center = center
+    )
+}
+
+private fun DrawScope.drawFeatherWandProp(
+    tipCenter: Offset,
+    topAnchorX: Float,
+    scale: Float,
+    cache: CatPathCache
+) {
+    // Slender string from top of frame down to colorful feather lure
+    drawLine(
+        color = Color(0xFFDDE6F0).copy(alpha = 0.62f),
+        start = Offset(topAnchorX, 0f),
+        end = tipCenter,
+        strokeWidth = (0.85f * scale).coerceAtLeast(0.6f),
+        cap = StrokeCap.Round
+    )
+    // Crisp teal + coral + gold cat wand feathers
+    val colors = arrayOf(Color(0xFF47D7CE), Color(0xFFFF7A93), Color(0xFFFFC95C))
+    for (i in 0..2) {
+        val ang = (-22f + i * 24f)
+        withTransform({ rotate(degrees = ang, pivot = tipCenter) }) {
+            val feather = cache.detail.apply {
+                reset()
+                moveTo(tipCenter.x, tipCenter.y)
+                cubicTo(tipCenter.x - 3f * scale, tipCenter.y + 4f * scale, tipCenter.x - 1.5f * scale, tipCenter.y + 10f * scale, tipCenter.x + 1.2f * scale, tipCenter.y + 12f * scale)
+                cubicTo(tipCenter.x + 3.6f * scale, tipCenter.y + 9f * scale, tipCenter.x + 2.5f * scale, tipCenter.y + 3f * scale, tipCenter.x, tipCenter.y)
+                close()
+            }
+            drawPath(feather, color = colors[i])
+        }
+    }
+    drawCircle(color = Color(0xFFFFE7A3), radius = 2.1f * scale, center = tipCenter)
+}
+
+private fun DrawScope.drawCatnipFishToy(
+    center: Offset,
+    scale: Float,
+    wiggleDeg: Float,
+    cache: CatPathCache
+) {
+    withTransform({ rotate(degrees = wiggleDeg, pivot = center) }) {
+        val fishBody = cache.detail.apply {
+            reset()
+            moveTo(center.x - 6.8f * scale, center.y)
+            cubicTo(center.x - 3.5f * scale, center.y - 4.4f * scale, center.x + 3.8f * scale, center.y - 4.2f * scale, center.x + 7.2f * scale, center.y)
+            cubicTo(center.x + 3.8f * scale, center.y + 4.2f * scale, center.x - 3.5f * scale, center.y + 4.4f * scale, center.x - 6.8f * scale, center.y)
+            close()
+        }
+        drawPath(
+            fishBody,
+            brush = Brush.linearGradient(
+                colors = listOf(Color(0xFF8FF2C5), Color(0xFF47B889)),
+                start = Offset(center.x - 6f * scale, center.y - 4f * scale),
+                end = Offset(center.x + 6f * scale, center.y + 4f * scale)
+            )
+        )
+        // Little fishtail fin
+        val fin = cache.secondary.apply {
+            reset()
+            moveTo(center.x - 6.5f * scale, center.y)
+            lineTo(center.x - 10.5f * scale, center.y - 3.6f * scale)
+            lineTo(center.x - 10.5f * scale, center.y + 3.6f * scale)
+            close()
+        }
+        drawPath(fin, color = Color(0xFF3DA377))
+        // Cute stitched X eye
+        val ex = center.x + 3.6f * scale
+        val ey = center.y - 0.6f * scale
+        drawLine(Color(0xFF1D4D39), Offset(ex - 0.9f * scale, ey - 0.9f * scale), Offset(ex + 0.9f * scale, ey + 0.9f * scale), strokeWidth = 0.85f * scale)
+        drawLine(Color(0xFF1D4D39), Offset(ex - 0.9f * scale, ey + 0.9f * scale), Offset(ex + 0.9f * scale, ey - 0.9f * scale), strokeWidth = 0.85f * scale)
+    }
+}
+
+private fun DrawScope.drawAngryVeinMark(
+    center: Offset,
+    scale: Float,
+    path: Path
+) {
+    val s = 3.2f * scale
+    val stroke = (1.35f * scale).coerceAtLeast(0.8f)
+    val c = Color(0xFFFF645C)
+    for (rot in floatArrayOf(0f, 90f, 180f, 270f)) {
+        withTransform({ rotate(degrees = rot, pivot = center) }) {
+            val p = path.apply {
+                reset()
+                moveTo(center.x - s * 0.9f, center.y - s * 0.35f)
+                quadraticTo(center.x - s * 0.35f, center.y - s * 0.35f, center.x - s * 0.35f, center.y - s * 0.9f)
+            }
+            drawPath(p, color = c, style = Stroke(width = stroke, cap = StrokeCap.Round))
+        }
+    }
+}
+
+private fun detectCatTouchZone(
+    px: Float,
+    py: Float,
+    w: Float,
+    h: Float,
+    catState: FocusCatState,
+    isQuizJudgeMode: Boolean,
+    isEssentialReturnMode: Boolean
+): CatTouchZone {
+    if (w <= 1f || h <= 1f) return CatTouchZone.NONE
+    val floorY = if (isQuizJudgeMode) h * 0.82f else h * 0.86f
+    val catScale = when {
+        isQuizJudgeMode -> minOf(h / 92f, w / 118f)
+        isEssentialReturnMode -> minOf(h / 96f, w / 156f)
+        else -> minOf(h / 100f, w / 162f)
+    }
+    val safeMarginX = (44f * catScale).coerceAtMost(w * 0.26f)
+    val n = ((catState.positionX - 0.18f) / 0.64f).coerceIn(0f, 1f)
+    val catX = if (isQuizJudgeMode || isEssentialReturnMode) w * 0.50f else safeMarginX + (w - safeMarginX * 2f) * n
+    val flipX = if (catState.facingRight) 1f else -1f
+    val lx = ((px - catX) / catScale) * flipX
+    val ly = (py - floorY) / catScale
+
+    val pose = catState.pose
+    val isQuad = pose == FocusCatPose.WALKING || pose == FocusCatPose.RUNNING_TO_FOOD || pose == FocusCatPose.CROUCHING
+    val isEat = pose == FocusCatPose.EATING
+    val isStretch = pose == FocusCatPose.STRETCHING
+    val isBelly = pose == FocusCatPose.BELLY_LOUNGE
+    val isLoaf = pose == FocusCatPose.LOAFING || pose == FocusCatPose.KNEADING ||
+        pose == FocusCatPose.SLEEPING || pose == FocusCatPose.FLOPPED_NAP
+
+    // 1. Tail zone (checked first so touching the tail triggers real irritated puff & whip)
+    val inTail = when {
+        isBelly -> lx in -33f..-14f && ly in -14f..5f
+        isQuad -> lx in -42f..-19f && ly in -52f..-14f
+        isStretch -> lx in -40f..-21f && ly in -62f..-22f
+        isEat -> lx in -42f..-22f && ly in -44f..-10f
+        isLoaf -> lx in -34f..-18f && ly in -22f..-1f
+        else -> lx in -36f..-16f && ly in -44f..-7f
+    }
+    if (inTail) return CatTouchZone.TAIL
+
+    // 2. Head & Chin zones
+    val headOffset = when {
+        pose == FocusCatPose.SLEEPING || pose == FocusCatPose.FLOPPED_NAP -> Offset(14.5f, -18.0f)
+        pose == FocusCatPose.LOAFING || pose == FocusCatPose.KNEADING -> Offset(13.8f, -27.2f)
+        isBelly -> Offset(17.5f, -18.8f)
+        isStretch -> Offset(22.0f, -25.0f)
+        isEat -> Offset(23.5f, -21.0f)
+        isQuad -> Offset(
+            if (pose == FocusCatPose.RUNNING_TO_FOOD) 20.4f else 19.4f,
+            if (pose == FocusCatPose.CROUCHING) -21.8f else -28.8f
+        )
+        else -> Offset(0f, -39.5f)
+    }
+    val hx = lx - headOffset.x
+    val hy = ly - headOffset.y
+    if (hx * hx + hy * hy <= 23f * 23f) {
+        return if (hy > 7.5f) CatTouchZone.CHIN else CatTouchZone.HEAD
+    }
+
+    // 3. Belly, Paws & Back
+    if (isBelly) {
+        if (lx in -18f..15f && ly in -26f..-4f) return CatTouchZone.BELLY
+        if (lx in -29f..25f && ly in -24f..2f) return CatTouchZone.BACK
+        return CatTouchZone.NONE
+    }
+    if (isQuad || isEat || isStretch) {
+        if (ly in -11f..3.5f && lx in -24f..36f) return CatTouchZone.PAW
+        if (ly in -19f..-8f && lx in -18f..18f) return CatTouchZone.BELLY
+        if (ly in -38f..-17f && lx in -26f..22f) return CatTouchZone.BACK
+        return CatTouchZone.NONE
+    }
+    if (isLoaf) {
+        if (ly in -9f..3f && lx in 4f..26f && pose == FocusCatPose.KNEADING) return CatTouchZone.PAW
+        if (lx in -26f..24f && ly in -30f..3f) return CatTouchZone.BACK
+        return CatTouchZone.NONE
+    }
+    if (ly in -10f..4f && lx in -19f..20f) return CatTouchZone.PAW
+    if (lx in -9f..9f && ly in -24f..-8f) return CatTouchZone.BELLY
+    if (lx in -21f..21f && ly in -35f..2f) return CatTouchZone.BACK
+    return CatTouchZone.NONE
+}
+
+@Composable
+fun MiniButterflyIcon(
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    val cache = remember { CatPathCache() }
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val s = minOf(w, h)
+        val c = Offset(w * 0.5f, h * 0.52f)
+        for (side in intArrayOf(-1, 1)) {
+            val wing = cache.detail.apply {
+                reset()
+                moveTo(c.x, c.y - s * 0.04f)
+                cubicTo(c.x + side * s * 0.24f, c.y - s * 0.42f, c.x + side * s * 0.48f, c.y - s * 0.26f, c.x + side * s * 0.34f, c.y + s * 0.08f)
+                cubicTo(c.x + side * s * 0.30f, c.y + s * 0.34f, c.x + side * s * 0.08f, c.y + s * 0.30f, c.x, c.y + s * 0.12f)
+                close()
+            }
+            drawPath(wing, color = tint)
+        }
+        drawLine(
+            color = Color(0xFF2B1C10),
+            start = Offset(c.x, c.y - s * 0.20f),
+            end = Offset(c.x, c.y + s * 0.22f),
+            strokeWidth = (s * 0.10f).coerceAtLeast(1.2f),
+            cap = StrokeCap.Round
         )
     }
 }
@@ -2983,9 +3694,10 @@ private fun DrawScope.drawPlushFurryTail(
     pose: FocusCatPose,
     scale: Float,
     tailSway: Float,
+    isPuffed: Boolean = false,
     cache: CatPathCache
 ) {
-    val isPuffedWrong = pose == FocusCatPose.QUIZ_WRONG
+    val isPuffedWrong = isPuffed || pose == FocusCatPose.QUIZ_WRONG
     val isWalk = pose == FocusCatPose.WALKING || pose == FocusCatPose.RUNNING_TO_FOOD || pose == FocusCatPose.CROUCHING
     val isStretch = pose == FocusCatPose.STRETCHING
     val isEat = pose == FocusCatPose.EATING
@@ -3126,29 +3838,38 @@ private fun DrawScope.drawVolumetricFrontHead(
     val rx = radius * 1.15f
     val ry = radius * 0.96f
     val expr = catState.expression
+    val isTailMad = catState.isTailIrritated
+    val isBellyGuard = catState.isBellyGuarded
     val isWrong = catState.pose == FocusCatPose.QUIZ_WRONG || expr == FocusCatExpression.CRINGE
-    val isHappy = catState.pose == FocusCatPose.QUIZ_HAPPY ||
-        catState.mood == FocusCatMood.CELEBRATING ||
-        expr == FocusCatExpression.HAPPY_SQUINT
+    val isHappy = !isTailMad && !isBellyGuard && (
+        catState.pose == FocusCatPose.QUIZ_HAPPY ||
+            catState.mood == FocusCatMood.CELEBRATING ||
+            expr == FocusCatExpression.HAPPY_SQUINT ||
+            catState.headBendAmount > 0.14f
+        )
     val isYawn = catState.pose == FocusCatPose.YAWNING || expr == FocusCatExpression.YAWNING
     val isBlep = expr == FocusCatExpression.BLEP
     val isLick = catState.isLickingLips || expr == FocusCatExpression.LICK_NOSE
     val isChirp = expr == FocusCatExpression.CHIRP || catState.pose == FocusCatPose.WATCHING_MOTH
-    val isWide = expr == FocusCatExpression.WIDE_PUPILS || expr == FocusCatExpression.STARTLED
-    val isDrowsy = !isWrong && !isHappy && (expr == FocusCatExpression.DROWSY || catState.mood == FocusCatMood.SLEEPY)
+    val isWide = expr == FocusCatExpression.WIDE_PUPILS || expr == FocusCatExpression.STARTLED || isBellyGuard
+    val isDrowsy = !isWrong && !isHappy && !isTailMad && (expr == FocusCatExpression.DROWSY || catState.mood == FocusCatMood.SLEEPY)
+    val headPetRelaxDeg = catState.headBendAmount.coerceIn(0f, 1f) * 11f
 
     // 1. Plush volumetric ears (soft fur outside, dusty-rose interior, wispy cream ear tufts)
+    // Airplane ears flatten sharply when tail/belly annoyed; relax softly outward when petted on head!
     val leftEarAngle = when {
-        isWrong -> -36f
+        isTailMad -> -44f
+        isBellyGuard || isWrong -> -36f
         isYawn -> -24f
         isWide -> -8f - catState.earTwitch * 8f
-        else -> -14f - catState.earTwitch * 9f
+        else -> -14f - headPetRelaxDeg - catState.earTwitch * 9f
     }
     val rightEarAngle = when {
-        isWrong -> 36f
+        isTailMad -> 44f
+        isBellyGuard || isWrong -> 36f
         isYawn -> 24f
         isWide -> 8f + catState.earTwitch * 6f
-        else -> 14f + catState.earTwitch * 6f
+        else -> 14f + headPetRelaxDeg + catState.earTwitch * 6f
     }
     drawVolumetricEar(
         base = Offset(center.x - rx * 0.56f, center.y - ry * 0.66f),
@@ -3452,9 +4173,9 @@ private fun DrawScope.drawVolumetricFrontHead(
                     )
                 }
 
-                // Suspicious narrowed hooded eyelid in Essential App mode
-                if (isSuspiciousMode) {
-                    val anger = catState.essentialAngerLevel.coerceIn(0.18f, 1f)
+                // Suspicious or irritated narrowed hooded eyelid (Essential App mode OR tail/paw touch)
+                if (isSuspiciousMode || isTailMad || catState.isPawPulled) {
+                    val anger = if (isTailMad) 0.92f else if (catState.isPawPulled) 0.56f else catState.essentialAngerLevel.coerceIn(0.18f, 1f)
                     val hoodH = eyeR * (0.72f + anger * 0.56f)
                     val lidPath = cache.secondary.apply {
                         reset()
@@ -3509,7 +4230,7 @@ private fun DrawScope.drawVolumetricFrontHead(
     val mouthStroke = (1.15f * scale).coerceAtLeast(0.95f)
     val mouthColor = GingerTabbyPalette.LashDark.copy(alpha = 0.86f)
     when {
-        isWrong -> {
+        isWrong || isTailMad -> {
             val frown = cache.secondary.apply {
                 reset()
                 moveTo(center.x - 3.6f * scale, noseY + 4.4f * scale)
@@ -3755,11 +4476,16 @@ private fun DrawScope.drawVolumetricProfileHead(
             width = (0.95f * scale).coerceAtLeast(0.7f)
         )
 
-        // 3. Near ear (placed nicely over round temple)
+        // 3. Near ear (placed nicely over round temple; flattens backward if tail-irritated)
+        val earAng = when {
+            catState.isTailIrritated -> -38f
+            catState.headBendAmount > 0.14f -> -24f
+            else -> -16f
+        }
         drawVolumetricEar(
             base = Offset(center.x - rx * 0.30f, center.y - ry * 0.64f),
             radius = radius * 1.00f,
-            angleDeg = -16f,
+            angleDeg = earAng,
             isLeft = true,
             isFar = false,
             cache = cache
@@ -3768,11 +4494,11 @@ private fun DrawScope.drawVolumetricProfileHead(
         // 4. Clean, super-cute expressive side-profile EYE (large glossy amber eye, NO squished overlapping far eye!)
         val isWide = catState.expression == FocusCatExpression.WIDE_PUPILS ||
             catState.expression == FocusCatExpression.STARTLED ||
-            catState.pose == FocusCatPose.PLAYING_YARN
+            catState.isBellyGuarded
         val eyeCenter = Offset(center.x + rx * 0.30f, center.y + ry * 0.02f)
         val eyeR = radius * (if (isWide) 0.275f else 0.255f)
 
-        if (catState.blinkAmount > 0.72f || catState.isSleeping || catState.isLickingLips) {
+        if (catState.blinkAmount > 0.72f || catState.isSleeping || catState.isLickingLips || (!catState.isTailIrritated && catState.headBendAmount > 0.14f)) {
             val happyCurve = cache.detail.apply {
                 reset()
                 moveTo(eyeCenter.x - eyeR * 0.92f, eyeCenter.y + eyeR * 0.14f)

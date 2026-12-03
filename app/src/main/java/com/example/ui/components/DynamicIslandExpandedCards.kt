@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.DynamicIslandTheme
 import com.example.data.NotificationBlockerState
+import com.example.service.CatTouchZone
 import com.example.service.DynamicIslandCelebration
 import com.example.service.DynamicIslandCelebrationType
 import com.example.service.DynamicIslandEssentialApp
@@ -78,7 +79,10 @@ internal fun LargeFocusCatHabitatContent(
     catState: FocusCatState,
     spec: DynamicIslandVisualSpec,
     onPet: (Float) -> Unit,
-    onFeed: () -> Unit
+    onFeed: () -> Unit,
+    onSendButterflies: () -> Unit = {},
+    onTouchCat: ((CatTouchZone, Float, Boolean) -> Unit)? = null,
+    onReleaseTouch: () -> Unit = {}
 ) {
     val palette = spec.palette
     val haptics = rememberFocusHaptics()
@@ -86,6 +90,7 @@ internal fun LargeFocusCatHabitatContent(
     val captionFont = if (isDot) DotGothic16 else palette.bodyFont
     val isRefill = catState.bowlActive && catState.foodLevel > 0f
     val feedAccent = if (isDot) Color(0xFFFFB86B) else palette.primary
+    val butterflyAccent = Color(0xFF8BE2FF)
     val buttonShape = RoundedCornerShape(50)
 
     // Fix wide kerning gap between the double 'l's in "Refill" while keeping the exact accessible string
@@ -112,6 +117,8 @@ internal fun LargeFocusCatHabitatContent(
             catState = catState,
             isQuizJudgeMode = false,
             onPet = onPet,
+            onTouchZone = onTouchCat,
+            onReleaseTouch = onReleaseTouch,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(150.dp)
@@ -198,6 +205,47 @@ internal fun LargeFocusCatHabitatContent(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = feedAccent,
+                    maxLines = 1
+                )
+            }
+
+            // 2. Send Butterflies button (non-autonomous butterfly visit + head perch!)
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 34.dp)
+                    .clip(buttonShape)
+                    .background(butterflyAccent.copy(alpha = if (catState.mothActive) 0.24f else 0.15f), buttonShape)
+                    .border(
+                        width = 0.9.dp,
+                        color = butterflyAccent.copy(alpha = if (catState.mothActive) 0.66f else 0.44f),
+                        shape = buttonShape
+                    )
+                    .clickable(
+                        role = Role.Button,
+                        onClickLabel = "Send Butterflies"
+                    ) {
+                        haptics.tap()
+                        onSendButterflies()
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .semantics {
+                        contentDescription = "Send Butterflies"
+                    }
+                    .testTag("focus_cat_butterfly_button"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
+            ) {
+                MiniButterflyIcon(
+                    tint = butterflyAccent,
+                    modifier = Modifier.size(13.5.dp)
+                )
+                Text(
+                    text = "Send Butterflies",
+                    fontFamily = if (isDot) DotGothic16 else palette.bodyFont,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = butterflyAccent,
                     maxLines = 1
                 )
             }
