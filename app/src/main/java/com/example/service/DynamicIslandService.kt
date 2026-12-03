@@ -563,12 +563,6 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         },
                         onFeedCat = {
                             FocusCatEngine.dropFoodBowl(this@DynamicIslandService)
-                        },
-                        onPlayYarn = {
-                            FocusCatEngine.playWithYarn(this@DynamicIslandService)
-                        },
-                        onBrushCat = {
-                            FocusCatEngine.groomOrBrush(this@DynamicIslandService)
                         }
                     )
                 }

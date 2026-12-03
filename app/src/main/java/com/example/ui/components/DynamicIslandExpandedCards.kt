@@ -78,9 +78,7 @@ internal fun LargeFocusCatHabitatContent(
     catState: FocusCatState,
     spec: DynamicIslandVisualSpec,
     onPet: (Float) -> Unit,
-    onFeed: () -> Unit,
-    onPlayYarn: () -> Unit = {},
-    onBrushCat: () -> Unit = {}
+    onFeed: () -> Unit
 ) {
     val palette = spec.palette
     val haptics = rememberFocusHaptics()
@@ -88,8 +86,6 @@ internal fun LargeFocusCatHabitatContent(
     val captionFont = if (isDot) DotGothic16 else palette.bodyFont
     val isRefill = catState.bowlActive && catState.foodLevel > 0f
     val feedAccent = if (isDot) Color(0xFFFFB86B) else palette.primary
-    val yarnAccent = if (isDot) Color(0xFFFF8BA7) else Color(0xFFF06A8A)
-    val brushAccent = if (isDot) Color(0xFF84E6C5) else Color(0xFF4CC69E)
     val buttonShape = RoundedCornerShape(50)
 
     // Fix wide kerning gap between the double 'l's in "Refill" while keeping the exact accessible string
@@ -205,147 +201,7 @@ internal fun LargeFocusCatHabitatContent(
                     maxLines = 1
                 )
             }
-
-            // 2. Toss / Bat Yarn Ball
-            val yarnActive = catState.yarnActive
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 34.dp)
-                    .clip(buttonShape)
-                    .background(yarnAccent.copy(alpha = if (yarnActive) 0.24f else 0.14f), buttonShape)
-                    .border(
-                        width = 0.9.dp,
-                        color = yarnAccent.copy(alpha = if (yarnActive) 0.68f else 0.40f),
-                        shape = buttonShape
-                    )
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = "Play with yarn ball"
-                    ) {
-                        haptics.tap()
-                        onPlayYarn()
-                    }
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                    .semantics {
-                        contentDescription = "Play with yarn ball"
-                    }
-                    .testTag("focus_cat_yarn_button"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
-            ) {
-                MiniYarnBallIcon(
-                    tint = yarnAccent,
-                    modifier = Modifier.size(13.5.dp)
-                )
-                Text(
-                    text = "Play",
-                    fontFamily = if (isDot) DotGothic16 else palette.bodyFont,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = yarnAccent,
-                    maxLines = 1
-                )
-            }
-
-            // 3. Brush / Groom & Knead
-            val brushing = catState.isBrushing
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 34.dp)
-                    .clip(buttonShape)
-                    .background(brushAccent.copy(alpha = if (brushing) 0.24f else 0.14f), buttonShape)
-                    .border(
-                        width = 0.9.dp,
-                        color = brushAccent.copy(alpha = if (brushing) 0.68f else 0.40f),
-                        shape = buttonShape
-                    )
-                    .clickable(
-                        role = Role.Button,
-                        onClickLabel = "Brush Focus Cat fur"
-                    ) {
-                        haptics.tap()
-                        onBrushCat()
-                    }
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                    .semantics {
-                        contentDescription = "Brush Focus Cat fur"
-                    }
-                    .testTag("focus_cat_brush_button"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally)
-            ) {
-                MiniGroomSparkIcon(
-                    tint = brushAccent,
-                    modifier = Modifier.size(13.5.dp)
-                )
-                Text(
-                    text = "Brush",
-                    fontFamily = if (isDot) DotGothic16 else palette.bodyFont,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = brushAccent,
-                    maxLines = 1
-                )
-            }
         }
-    }
-}
-
-@Composable
-private fun MiniYarnBallIcon(
-    tint: Color,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val r = size.minDimension * 0.42f
-        val c = Offset(size.width * 0.5f, size.height * 0.5f)
-        drawCircle(
-            color = tint.copy(alpha = 0.28f),
-            radius = r,
-            center = c
-        )
-        drawCircle(
-            color = tint,
-            radius = r,
-            center = c,
-            style = Stroke(width = 1.35.dp.toPx())
-        )
-        drawLine(
-            color = tint,
-            start = Offset(c.x - r * 0.72f, c.y - r * 0.25f),
-            end = Offset(c.x + r * 0.72f, c.y + r * 0.35f),
-            strokeWidth = 1.15.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = tint,
-            start = Offset(c.x - r * 0.22f, c.y - r * 0.78f),
-            end = Offset(c.x + r * 0.26f, c.y + r * 0.78f),
-            strokeWidth = 1.15.dp.toPx(),
-            cap = StrokeCap.Round
-        )
-    }
-}
-
-@Composable
-private fun MiniGroomSparkIcon(
-    tint: Color,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val p = Path().apply {
-            moveTo(w * 0.50f, h * 0.10f)
-            quadraticTo(w * 0.54f, h * 0.44f, w * 0.88f, h * 0.50f)
-            quadraticTo(w * 0.54f, h * 0.56f, w * 0.50f, h * 0.90f)
-            quadraticTo(w * 0.46f, h * 0.56f, w * 0.12f, h * 0.50f)
-            quadraticTo(w * 0.46f, h * 0.44f, w * 0.50f, h * 0.10f)
-            close()
-        }
-        drawPath(p, color = tint)
     }
 }
 

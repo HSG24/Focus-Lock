@@ -345,9 +345,7 @@ fun DynamicIslandExpandedOnlyRoot(
     onDismissCelebration: () -> Unit,
     onReturnToLock: () -> Unit = {},
     onPetCat: (Float) -> Unit = {},
-    onFeedCat: () -> Unit = {},
-    onPlayYarn: () -> Unit = {},
-    onBrushCat: () -> Unit = {}
+    onFeedCat: () -> Unit = {}
 ) {
     val spec = rememberDynamicIslandVisualSpec(settings.dynamicIslandTheme)
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -381,9 +379,7 @@ fun DynamicIslandExpandedOnlyRoot(
             onDismissCelebration = onDismissCelebration,
             onReturnToLock = onReturnToLock,
             onPetCat = onPetCat,
-            onFeedCat = onFeedCat,
-            onPlayYarn = onPlayYarn,
-            onBrushCat = onBrushCat
+            onFeedCat = onFeedCat
         )
     }
 }
@@ -405,9 +401,7 @@ fun DynamicIslandOverlayRoot(
     onDismissCelebration: () -> Unit,
     onReturnToLock: () -> Unit,
     onPetCat: (Float) -> Unit = {},
-    onFeedCat: () -> Unit = {},
-    onPlayYarn: () -> Unit = {},
-    onBrushCat: () -> Unit = {}
+    onFeedCat: () -> Unit = {}
 ) {
     if (uiState.isEffectivelyExpanded) {
         DynamicIslandExpandedOnlyRoot(
@@ -425,9 +419,7 @@ fun DynamicIslandOverlayRoot(
             onDismissCelebration = onDismissCelebration,
             onReturnToLock = onReturnToLock,
             onPetCat = onPetCat,
-            onFeedCat = onFeedCat,
-            onPlayYarn = onPlayYarn,
-            onBrushCat = onBrushCat
+            onFeedCat = onFeedCat
         )
     } else {
         DynamicIslandSmallOnlyRoot(
@@ -1086,9 +1078,7 @@ private fun ExpandedLargeIslandOverlay(
     onDismissCelebration: () -> Unit,
     onReturnToLock: () -> Unit,
     onPetCat: (Float) -> Unit,
-    onFeedCat: () -> Unit,
-    onPlayYarn: () -> Unit,
-    onBrushCat: () -> Unit
+    onFeedCat: () -> Unit
 ) {
     val palette = spec.palette
     val haptics = rememberFocusHaptics()
@@ -1380,9 +1370,7 @@ private fun ExpandedLargeIslandOverlay(
                             catState = catState,
                             spec = spec,
                             onPet = onPetCat,
-                            onFeed = onFeedCat,
-                            onPlayYarn = onPlayYarn,
-                            onBrushCat = onBrushCat
+                            onFeed = onFeedCat
                         )
                     }
                     ActiveIslandKind.QUIZ_CAT -> {
