@@ -367,6 +367,39 @@
       }
     }
 
+    @media (max-width: 640px) {
+      .container {
+        padding: 0 18px;
+      }
+      .nav-wrap {
+        top: 10px;
+        padding: 0 12px;
+      }
+      .nav {
+        padding: 8px 10px 8px 14px;
+        gap: 10px;
+      }
+      .brand {
+        font-size: 0.96rem;
+        gap: 8px;
+      }
+      .brand img {
+        width: 28px;
+        height: 28px;
+      }
+      .nav-cta {
+        padding: 8px 12px;
+        font-size: 0.8rem;
+      }
+      .dl-popover {
+        position: fixed;
+        top: 66px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+      }
+    }
+
     /* Hero Section */
     .hero {
       position: relative;
@@ -423,20 +456,56 @@
 
     @media (max-width: 900px) {
       .hero {
-        padding: 46px 0 40px;
+        padding: 42px 0 36px;
       }
       .hero-grid {
         grid-template-columns: 1fr;
-        gap: 36px;
+        gap: 32px;
         text-align: center;
       }
       .cta-row,
       .hero-meta {
         justify-content: center;
       }
-      .hero-copy {
-        margin-left: auto;
-        margin-right: auto;
+    }
+
+    @media (max-width: 640px) {
+      .hero {
+        padding: 32px 0 28px;
+      }
+      .hero-grid {
+        gap: 28px;
+      }
+      .eyebrow {
+        font-size: 0.68rem;
+        margin-bottom: 14px;
+      }
+      .hero h1 {
+        font-size: clamp(1.62rem, 6.2vw, 2.05rem);
+        line-height: 1.12;
+        margin-bottom: 20px;
+      }
+      .cta-row {
+        flex-direction: column;
+        width: 100%;
+        max-width: 320px;
+        margin: 0 auto 16px;
+        gap: 10px;
+      }
+      .cta-row a {
+        width: 100%;
+      }
+      .hero-meta {
+        font-size: 0.78rem;
+        gap: 10px;
+      }
+      .phone-frame {
+        max-width: 236px;
+        padding: 8px;
+        border-radius: 30px;
+      }
+      .phone-frame img {
+        border-radius: 22px;
       }
     }
 
@@ -456,7 +525,7 @@
     }
 
     .hero h1 {
-      margin: 0 0 18px;
+      margin: 0 0 24px;
       font-size: clamp(2.1rem, 3.55vw, 3.05rem);
       font-weight: 700;
       line-height: 1.08;
@@ -472,13 +541,6 @@
       -webkit-background-clip: text;
       background-clip: text;
       color: transparent;
-    }
-
-    .hero-copy {
-      margin: 0 0 28px;
-      font-size: 1.06rem;
-      color: var(--text-muted);
-      max-width: 46ch;
     }
 
     .cta-row {
@@ -677,9 +739,40 @@
       }
     }
 
-    @media (max-width: 500px) {
+    @media (max-width: 640px) {
+      section.block {
+        padding: 40px 0;
+      }
+      .section-head {
+        margin-bottom: 22px;
+      }
+      .bento-card {
+        padding: 18px;
+        border-radius: 20px;
+      }
       .screens-grid {
-        grid-template-columns: 1fr;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+      .screen-card {
+        padding: 8px;
+        border-radius: 16px;
+      }
+      .screen-card img {
+        border-radius: 11px;
+        margin-bottom: 8px;
+      }
+      .screen-card strong {
+        font-size: 0.8rem;
+      }
+      .dl-card {
+        padding: 20px;
+        border-radius: 22px;
+        gap: 16px;
+      }
+      .footer-inner {
+        flex-direction: column;
+        text-align: center;
       }
     }
 
@@ -863,14 +956,10 @@
 
       <div class="container hero-grid">
         <div>
-          <div class="eyebrow mono hero-stagger">Android 7 – 16 · Open Source</div>
           <h1 class="hero-stagger">
             <span class="hero-line">Put your phone down.</span>
             <span class="hero-line gradient-text">Get real work done.</span>
           </h1>
-          <p class="hero-copy hero-stagger">
-            Block distracting apps, swap easy passcodes for quick brain teasers, and see your focus timer right at the top of your screen.
-          </p>
 
           <div class="cta-row hero-stagger">
             <a href="#download" class="btn-magnetic">
