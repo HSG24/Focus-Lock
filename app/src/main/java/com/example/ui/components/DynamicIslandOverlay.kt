@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import android.content.Context
 import android.os.Build
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -77,6 +78,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -586,8 +588,26 @@ fun SmallDynamicIslandPill(
         return
     }
 
+    val hostView = LocalView.current
+    val density = LocalDensity.current
+    val centerStartDp = (screenWidthDp - pillWidthDp) * 0.5f
+    val availableShiftDp = (centerStartDp - 8f).coerceAtLeast(0f)
+    val expectedScreenLeftDp = (centerStartDp + settings.dynamicIslandOffsetXFraction.coerceIn(-1f, 1f) * availableShiftDp)
+        .coerceIn(8f, (screenWidthDp - pillWidthDp - 8f).coerceAtLeast(8f))
+    val expectedScreenTopDp = settings.dynamicIslandTopOffsetDp.toFloat()
+
     Box(
         modifier = modifier
+            .offset {
+                val lp = hostView.rootView.layoutParams as? WindowManager.LayoutParams
+                if (lp != null && lp.width == WindowManager.LayoutParams.MATCH_PARENT) {
+                    val xOff = ((expectedScreenLeftDp - DynamicIslandDimensions.SMALL_TOUCH_APRON_H_DP) * density.density - lp.x).roundToInt()
+                    val yOff = (expectedScreenTopDp * density.density - lp.y).roundToInt()
+                    IntOffset(xOff, yOff)
+                } else {
+                    IntOffset.Zero
+                }
+            }
             .testTag("small_dynamic_island_pill")
             .clickable(
                 interactionSource = interactionSource,
@@ -1113,6 +1133,7 @@ private fun ExpandedLargeIslandOverlay(
     val palette = spec.palette
     val haptics = rememberFocusHaptics()
     val scope = rememberCoroutineScope()
+    val hostView = LocalView.current
     val density = LocalDensity.current
     val outsideInteraction = remember { MutableInteractionSource() }
     val cardInteraction = remember { MutableInteractionSource() }
@@ -1381,11 +1402,25 @@ private fun ExpandedLargeIslandOverlay(
             Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = currentTopDp.dp)
-        } else {
+        } else if (isPassThroughTopWindow) {
             Modifier
                 .align(Alignment.TopStart)
                 .padding(top = currentTopDp.dp)
                 .offset { IntOffset(with(density) { curLeftDp.dp.roundToPx() }, 0) }
+        } else {
+            // Subtract live host WindowManager (x, y) during placement so shrinking to smallParams
+            // never double-offsets the pill to the right on the frame WindowManager updates layout.
+            Modifier
+                .align(Alignment.TopStart)
+                .offset {
+                    val lp = hostView.rootView.layoutParams as? WindowManager.LayoutParams
+                    val hx = lp?.x ?: 0
+                    val hy = lp?.y ?: 0
+                    IntOffset(
+                        x = with(density) { curLeftDp.dp.roundToPx() } - hx,
+                        y = with(density) { currentTopDp.dp.roundToPx() } - hy
+                    )
+                }
         }
 
         Box(
