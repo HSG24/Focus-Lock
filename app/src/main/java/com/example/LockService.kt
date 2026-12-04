@@ -818,7 +818,8 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
             }
         }
 
-        val layoutParams = if (minimized && useDynamicIsland) {
+        val hideMinimizedOverlay = minimized && (useDynamicIsland || !BuildConfig.ENABLE_DYNAMIC_ISLAND)
+        val layoutParams = if (hideMinimizedOverlay) {
             currentMinimizedParams = null
             WindowManager.LayoutParams(
                 1,
@@ -962,7 +963,9 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                             onDismiss = { stopLock() }
                         )
                     } else if (minimized) {
-                        if (!(settingsState.dynamicIslandEnabled && settingsState.dynamicIslandEssentialAppEnabled)) {
+                        if (BuildConfig.ENABLE_DYNAMIC_ISLAND &&
+                            !(settingsState.dynamicIslandEnabled && settingsState.dynamicIslandEssentialAppEnabled)
+                        ) {
                             val palette = LocalFocusTheme.current
                             Surface(
                                 onClick = {
