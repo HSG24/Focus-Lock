@@ -3,48 +3,48 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Focus Lock — Put Your Phone Down &amp; Focus</title>
+  <title>Focus Lock — Put Your Phone Down. Get Real Work Done.</title>
   <meta
     name="description"
-    content="A minimal Android focus app that blocks distractions, uses 10 quick puzzles instead of passcodes, and tracks your daily focus habits privately on your phone."
+    content="Focus Lock blocks distracting apps on Android behind a 10-question quiz, runs daily schedules, and keeps live timers in Dynamic Island or Android 16 Live Pill."
   />
   <meta
     name="keywords"
-    content="Focus Lock, Android app blocker, focus timer, study app, digital detox, Android 16 Live Pill, Dynamic Island"
+    content="Focus Lock, Android app blocker, focus timer, digital detox, Android 16 Live Pill, Dynamic Island"
   />
-  <meta name="theme-color" content="#05060A" />
+  <meta name="theme-color" content="#050507" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <link rel="apple-touch-icon" href="assets/favicon.png" />
   <link rel="canonical" href="https://hsg24.github.io/Focus-Lock/" />
 
-  <!-- Open Graph / Social Meta Tags -->
+  <!-- Open Graph -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Focus Lock" />
-  <meta property="og:title" content="Focus Lock — Put Your Phone Down &amp; Focus" />
+  <meta property="og:title" content="Focus Lock — Put Your Phone Down. Get Real Work Done." />
   <meta
     property="og:description"
-    content="Block distracting apps, unlock with 10 quick brain teasers, and keep focus timers in Dynamic Island or Android 16 Live Pill."
+    content="Lock distractions, solve 10 quick puzzles instead of passcodes, and track focus time privately on Android."
   />
   <meta property="og:url" content="https://github.com/HSG24/Focus-Lock/releases/latest" />
   <meta
     property="og:image"
     content="https://raw.githubusercontent.com/HSG24/Focus-Lock/main/docs/images/hero_banner.jpg"
   />
-  <meta property="og:image:alt" content="Focus Lock Android app preview" />
+  <meta property="og:image:alt" content="Focus Lock Android app showcase" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Focus Lock — Put Your Phone Down &amp; Focus" />
+  <meta name="twitter:title" content="Focus Lock — Put Your Phone Down. Get Real Work Done." />
   <meta
     name="twitter:description"
-    content="Block distractions on Android with quick unlock quizzes, automatic schedules, and clean focus stats."
+    content="Block distracting apps on Android with quick unlock quizzes, schedules, and clean stats."
   />
   <meta
     name="twitter:image"
     content="https://raw.githubusercontent.com/HSG24/Focus-Lock/main/docs/images/hero_banner.jpg"
   />
 
-  <!-- SoftwareApplication JSON-LD Schema -->
+  <!-- SoftwareApplication JSON-LD -->
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -52,7 +52,7 @@
       "name": "Focus Lock",
       "operatingSystem": "Android 7.0+",
       "applicationCategory": "ProductivityApplication",
-      "description": "A simple, private Android focus app that locks distracting apps behind a 10-question quiz, runs daily schedules, and tracks focus time.",
+      "description": "An offline-first Android focus app that blocks distracting apps behind a 10-question quiz, runs daily schedules, and tracks focus time.",
       "downloadUrl": "https://github.com/HSG24/Focus-Lock/releases/latest",
       "installUrl": "https://github.com/HSG24/Focus-Lock/releases/latest",
       "softwareRequirements": "Android 7.0 (API 24) or higher",
@@ -72,32 +72,28 @@
     }
   </script>
 
-  <!-- Fonts: Space Grotesk + Plus Jakarta Sans + JetBrains Mono -->
+  <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
-    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap"
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
     rel="stylesheet"
   />
 
   <style>
     :root {
-      --bg: #05060a;
-      --card: #0c0f17;
-      --card-hover: #111622;
+      --bg: #050507;
+      --surface: #0b0c10;
+      --surface-2: #101218;
       --border: rgba(255, 255, 255, 0.08);
       --border-strong: rgba(255, 255, 255, 0.16);
-      --text: #f5f7fc;
-      --text-muted: #98a2b3;
+      --text: #f7f8f8;
+      --text-muted: rgba(255, 255, 255, 0.56);
+      --text-dim: rgba(255, 255, 255, 0.38);
       --amber: #ffb830;
-      --orange: #e04e12;
-      --crimson: #ef4444;
-      --teal: #14b8a6;
-      --blue: #60a5fa;
-      --radius-xl: 26px;
-      --radius-lg: 20px;
-      --radius-pill: 999px;
-      --max-w: 1080px;
+      --teal: #2dd4bf;
+      --max-w: 1100px;
+      --pill: 9999px;
     }
 
     *,
@@ -111,66 +107,37 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      html {
-        scroll-behavior: auto;
-      }
-      .aurora-blob {
-        animation: none !important;
-      }
-      *,
-      *::before,
-      *::after {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
         transition-duration: 0.01ms !important;
       }
     }
 
     body {
       margin: 0;
-      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
       background-color: var(--bg);
       color: var(--text);
-      line-height: 1.6;
+      line-height: 1.55;
       -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
     }
 
-    h1, h2, h3, .font-display {
+    h1, h2, h3 {
       font-family: "Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+      margin: 0;
     }
 
     .mono {
-      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
     }
 
-    a {
-      color: inherit;
-      text-decoration: none;
-    }
-
-    button {
-      font-family: inherit;
-      color: inherit;
-      border: 0;
-      background: none;
-      cursor: pointer;
-    }
-
-    a:focus-visible,
-    button:focus-visible {
-      outline: 2px solid var(--amber);
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+    a:focus-visible, button:focus-visible {
+      outline: 2px solid rgba(255, 255, 255, 0.65);
       outline-offset: 3px;
-    }
-
-    /* Subtle Dot Grid */
-    .dot-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: -2;
-      pointer-events: none;
-      background-image: radial-gradient(rgba(255, 255, 255, 0.055) 1px, transparent 1px);
-      background-size: 24px 24px;
-      mask-image: radial-gradient(ellipse 80% 70% at 50% 15%, #000 35%, transparent 100%);
-      -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 15%, #000 35%, transparent 100%);
     }
 
     .container {
@@ -180,22 +147,37 @@
       padding: 0 24px;
     }
 
-    /* Glassmorphic Top Navbar */
+    /* Subtle Dot Backdrop */
+    .dot-grid {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 28px 28px;
+      mask-image: radial-gradient(ellipse 75% 60% at 50% 10%, #000 25%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 75% 60% at 50% 10%, #000 25%, transparent 100%);
+    }
+
+    /* Floating Pill Navigation (Opal / Raycast Style) */
     .nav-wrap {
-      position: sticky;
-      top: 14px;
+      position: fixed;
+      top: 16px;
+      left: 0;
+      right: 0;
       z-index: 60;
       padding: 0 16px;
       pointer-events: none;
     }
 
     .nav {
-      max-width: var(--max-w);
+      max-width: 980px;
       margin: 0 auto;
-      padding: 9px 12px 9px 16px;
-      border-radius: var(--radius-pill);
-      background: rgba(11, 13, 20, 0.78);
-      border: 1px solid var(--border-strong);
+      height: 56px;
+      padding: 0 10px 0 14px;
+      border-radius: var(--pill);
+      background: rgba(12, 13, 17, 0.75);
+      border: 1px solid var(--border);
       backdrop-filter: blur(18px) saturate(140%);
       -webkit-backdrop-filter: blur(18px) saturate(140%);
       display: flex;
@@ -203,7 +185,6 @@
       justify-content: space-between;
       gap: 16px;
       pointer-events: auto;
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
       position: relative;
     }
 
@@ -212,14 +193,14 @@
       align-items: center;
       gap: 10px;
       font-family: "Space Grotesk", sans-serif;
-      font-weight: 700;
-      font-size: 1.02rem;
+      font-weight: 600;
+      font-size: 0.96rem;
       letter-spacing: -0.02em;
     }
 
     .brand img {
-      width: 30px;
-      height: 30px;
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
       display: block;
       border: 1px solid rgba(255, 255, 255, 0.14);
@@ -229,7 +210,7 @@
       display: flex;
       align-items: center;
       gap: 26px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 500;
       color: var(--text-muted);
     }
@@ -242,622 +223,463 @@
       color: var(--text);
     }
 
-    .nav-dl-container {
+    .nav-dl-wrap {
       position: relative;
     }
 
-    .nav-cta {
+    .nav-btn {
       display: inline-flex;
       align-items: center;
       gap: 7px;
-      padding: 9px 15px;
-      border-radius: var(--radius-pill);
-      background: #f5f7fc;
-      color: #06070b;
-      font-size: 0.85rem;
-      font-weight: 700;
-      transition: transform 160ms ease, opacity 160ms ease;
+      height: 38px;
+      padding: 0 16px;
+      border-radius: var(--pill);
+      background: #ffffff;
+      color: #050507;
+      font-size: 0.84rem;
+      font-weight: 600;
+      transition: opacity 160ms ease;
+      white-space: nowrap;
     }
 
-    .nav-cta:hover {
-      opacity: 0.92;
+    .nav-btn:hover {
+      opacity: 0.9;
     }
 
-    .nav-cta svg.chevron {
+    .nav-btn svg.chev {
       transition: transform 180ms ease;
     }
 
-    .nav-cta[aria-expanded="true"] svg.chevron {
+    .nav-btn[aria-expanded="true"] svg.chev {
       transform: rotate(180deg);
     }
 
-    /* Clean, Symmetrical Dropdown Menu */
-    .dl-popover {
+    /* Symmetrical Dropdown */
+    .dl-menu {
       position: absolute;
       top: calc(100% + 12px);
       right: 0;
-      width: min(332px, calc(100vw - 32px));
-      padding: 10px;
-      border-radius: 20px;
-      background: rgba(13, 16, 25, 0.98);
+      width: 320px;
+      padding: 8px;
+      border-radius: 18px;
+      background: #101116;
       border: 1px solid var(--border-strong);
-      backdrop-filter: blur(22px);
-      -webkit-backdrop-filter: blur(22px);
-      box-shadow: 0 24px 56px rgba(0, 0, 0, 0.72);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.78);
       display: none;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
       z-index: 80;
     }
 
-    .dl-popover.open {
+    .dl-menu.open {
       display: flex;
     }
 
-    .dl-option {
+    .dl-item {
       display: flex;
       flex-direction: column;
-      gap: 5px;
-      padding: 13px 14px;
-      border-radius: 14px;
-      background: rgba(255, 255, 255, 0.03);
+      gap: 4px;
+      padding: 12px 13px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.025);
       border: 1px solid var(--border);
-      transition: background-color 160ms ease, border-color 160ms ease;
+      transition: background-color 150ms ease, border-color 150ms ease;
     }
 
-    .dl-option:hover {
-      background: rgba(255, 255, 255, 0.07);
-      border-color: rgba(255, 255, 255, 0.2);
+    .dl-item:hover {
+      background: rgba(255, 255, 255, 0.06);
+      border-color: var(--border-strong);
     }
 
-    .dl-option.recommended {
-      border-color: rgba(255, 184, 48, 0.36);
-      background: rgba(255, 184, 48, 0.06);
+    .dl-item.rec {
+      background: rgba(255, 184, 48, 0.05);
+      border-color: rgba(255, 184, 48, 0.28);
     }
 
-    .dl-option.recommended:hover {
-      background: rgba(255, 184, 48, 0.11);
+    .dl-item.rec:hover {
+      background: rgba(255, 184, 48, 0.09);
     }
 
-    .dl-option-top {
+    .dl-item-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
     }
 
-    .dl-option-title {
+    .dl-item-name {
       font-family: "Space Grotesk", sans-serif;
-      font-size: 0.94rem;
-      font-weight: 700;
+      font-size: 0.92rem;
+      font-weight: 600;
       white-space: nowrap;
     }
 
-    .pill-badge {
-      display: inline-block;
-      padding: 3px 9px;
-      border-radius: var(--radius-pill);
-      font-size: 0.67rem;
-      font-weight: 700;
+    .tag {
+      padding: 2px 8px;
+      border-radius: var(--pill);
+      font-size: 0.65rem;
+      font-weight: 600;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       white-space: nowrap;
-      flex-shrink: 0;
     }
 
-    .pill-rec {
-      background: rgba(255, 184, 48, 0.18);
+    .tag-amber {
+      background: rgba(255, 184, 48, 0.16);
       color: var(--amber);
     }
 
-    .pill-clean {
-      background: rgba(20, 184, 166, 0.16);
+    .tag-teal {
+      background: rgba(45, 212, 191, 0.14);
       color: var(--teal);
     }
 
-    .dl-option small {
+    .dl-item small {
       color: var(--text-muted);
-      font-size: 0.78rem;
-      line-height: 1.45;
+      font-size: 0.77rem;
+      line-height: 1.4;
     }
 
-    @media (max-width: 740px) {
-      .nav-links {
-        display: none;
-      }
-    }
-
-    @media (max-width: 640px) {
-      .container {
-        padding: 0 18px;
-      }
-      .nav-wrap {
-        top: 10px;
-        padding: 0 12px;
-      }
-      .nav {
-        padding: 8px 10px 8px 14px;
-        gap: 10px;
-      }
-      .brand {
-        font-size: 0.96rem;
-        gap: 8px;
-      }
-      .brand img {
-        width: 28px;
-        height: 28px;
-      }
-      .nav-cta {
-        padding: 8px 12px;
-        font-size: 0.8rem;
-      }
-      .dl-popover {
-        position: fixed;
-        top: 66px;
-        left: 12px;
-        right: 12px;
-        width: auto;
-      }
-    }
-
-    /* Hero Section */
+    /* Centered Editorial Hero */
     .hero {
       position: relative;
-      padding: 76px 0 64px;
-      overflow: hidden;
+      padding: 136px 0 40px;
+      text-align: center;
     }
 
-    .aurora-layer {
+    .hero-glow {
       position: absolute;
-      inset: -120px 0 auto 0;
-      height: 620px;
+      top: 120px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(760px, 92vw);
+      height: 420px;
+      background: radial-gradient(
+        ellipse at 50% 55%,
+        rgba(255, 184, 48, 0.14) 0%,
+        rgba(239, 68, 68, 0.08) 38%,
+        transparent 72%
+      );
+      filter: blur(48px);
       z-index: -1;
       pointer-events: none;
-      overflow: hidden;
-    }
-
-    .aurora-blob {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(100px);
-      opacity: 0.36;
-      will-change: transform;
-      animation: auroraDrift 14s ease-in-out infinite alternate;
-    }
-
-    .blob-amber {
-      width: 440px;
-      height: 440px;
-      top: -80px;
-      left: 14%;
-      background: radial-gradient(circle, rgba(255, 184, 48, 0.42), rgba(224, 78, 18, 0.12));
-    }
-
-    .blob-crimson {
-      width: 390px;
-      height: 390px;
-      top: 40px;
-      right: 12%;
-      background: radial-gradient(circle, rgba(239, 68, 68, 0.32), rgba(96, 165, 250, 0.08));
-      animation-delay: -5s;
-    }
-
-    @keyframes auroraDrift {
-      0% { transform: translate3d(0, 0, 0) scale(1); }
-      100% { transform: translate3d(32px, 24px, 0) scale(1.07); }
-    }
-
-    .hero-grid {
-      display: grid;
-      grid-template-columns: 1.12fr 0.88fr;
-      gap: 48px;
-      align-items: center;
-    }
-
-    @media (max-width: 900px) {
-      .hero {
-        padding: 42px 0 36px;
-      }
-      .hero-grid {
-        grid-template-columns: 1fr;
-        gap: 32px;
-        text-align: center;
-      }
-      .cta-row,
-      .hero-meta {
-        justify-content: center;
-      }
-    }
-
-    @media (max-width: 640px) {
-      .hero {
-        padding: 32px 0 28px;
-      }
-      .hero-grid {
-        gap: 28px;
-      }
-      .eyebrow {
-        font-size: 0.68rem;
-        margin-bottom: 14px;
-      }
-      .hero h1 {
-        font-size: clamp(1.62rem, 6.2vw, 2.05rem);
-        line-height: 1.12;
-        margin-bottom: 20px;
-      }
-      .cta-row {
-        flex-direction: column;
-        width: 100%;
-        max-width: 320px;
-        margin: 0 auto 16px;
-        gap: 10px;
-      }
-      .cta-row a {
-        width: 100%;
-      }
-      .hero-meta {
-        font-size: 0.78rem;
-        gap: 10px;
-      }
-      .phone-frame {
-        max-width: 236px;
-        padding: 8px;
-        border-radius: 30px;
-      }
-      .phone-frame img {
-        border-radius: 22px;
-      }
-    }
-
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      padding: 6px 12px;
-      border-radius: var(--radius-pill);
-      background: rgba(255, 184, 48, 0.08);
-      border: 1px solid rgba(255, 184, 48, 0.24);
-      color: var(--amber);
-      font-size: 0.73rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      margin-bottom: 20px;
     }
 
     .hero h1 {
-      margin: 0 0 24px;
-      font-size: clamp(2.1rem, 3.55vw, 3.05rem);
+      font-size: clamp(2.25rem, 5.4vw, 4.15rem);
       font-weight: 700;
-      line-height: 1.08;
-      letter-spacing: -0.032em;
+      line-height: 1.04;
+      letter-spacing: -0.038em;
+      max-width: 16ch;
+      margin: 0 auto 28px;
     }
 
-    .hero-line {
-      display: block;
+    .hero h1 .muted-line {
+      color: var(--text-muted);
     }
 
-    .gradient-text {
-      background: linear-gradient(120deg, #fff4ea 15%, #ffb830 58%, #ef4444 96%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-
-    .cta-row {
-      display: flex;
+    .hero-actions {
+      display: inline-flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-
-    /* Magnetic CTA */
-    .btn-magnetic {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
       justify-content: center;
-      gap: 9px;
-      padding: 14px 24px;
-      border-radius: var(--radius-pill);
-      background: linear-gradient(135deg, #ffb830, #e04e12);
-      color: #090a0f;
-      font-weight: 700;
-      font-size: 0.95rem;
-      overflow: hidden;
-      box-shadow: 0 10px 28px rgba(224, 78, 18, 0.32);
-      will-change: transform;
+      gap: 12px;
+      margin-bottom: 16px;
     }
 
-    .btn-magnetic::before {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background: radial-gradient(
-        100px circle at var(--mx, 50%) var(--my, 50%),
-        rgba(255, 255, 255, 0.42),
-        transparent 70%
-      );
-      opacity: 0;
-      transition: opacity 200ms ease;
-      pointer-events: none;
-    }
-
-    .btn-magnetic:hover::before {
-      opacity: 1;
-    }
-
-    .btn-ghost {
+    .btn-white {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      padding: 14px 22px;
-      border-radius: var(--radius-pill);
+      height: 46px;
+      padding: 0 24px;
+      border-radius: var(--pill);
+      background: #ffffff;
+      color: #050507;
+      font-size: 0.92rem;
+      font-weight: 600;
+      transition: transform 160ms ease, opacity 160ms ease;
+    }
+
+    .btn-white:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+    }
+
+    .btn-outline {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 46px;
+      padding: 0 22px;
+      border-radius: var(--pill);
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid var(--border-strong);
-      font-weight: 600;
-      font-size: 0.94rem;
+      color: var(--text);
+      font-size: 0.92rem;
+      font-weight: 500;
       transition: background-color 160ms ease, border-color 160ms ease;
     }
 
-    .btn-ghost:hover {
+    .btn-outline:hover {
       background: rgba(255, 255, 255, 0.09);
       border-color: rgba(255, 255, 255, 0.28);
     }
 
     .hero-meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      font-size: 0.84rem;
-      color: var(--text-muted);
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      margin-bottom: 52px;
     }
 
-    /* Static Phone Frame with 3D Tilt */
-    .phone-stage {
-      display: flex;
-      justify-content: center;
-      perspective: 1100px;
+    /* Double-Bezel Hero Showcase Stage (Linear / Opal Pattern) */
+    .stage-bezel {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 28px 28px 0;
+      border-radius: 28px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.01) 100%);
+      border: 1px solid var(--border);
+      overflow: hidden;
+      position: relative;
+      mask-image: linear-gradient(to bottom, #000 76%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, #000 76%, transparent 100%);
     }
 
-    .phone-frame {
-      width: 100%;
-      max-width: 296px;
-      padding: 10px;
-      border-radius: 36px;
-      background: linear-gradient(160deg, #222836, #0d1018 50%, #171c28);
+    .stage-phones {
+      display: grid;
+      grid-template-columns: 0.86fr 1fr 0.86fr;
+      gap: 20px;
+      align-items: end;
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    .showcase-phone {
+      border-radius: 28px 28px 0 0;
+      padding: 8px 8px 0;
+      background: #0d0f15;
       border: 1px solid var(--border-strong);
-      box-shadow: 0 30px 75px rgba(0, 0, 0, 0.68);
-      will-change: transform;
+      border-bottom: 0;
     }
 
-    .phone-frame img {
+    .showcase-phone.side {
+      opacity: 0.72;
+      transform: translateY(24px);
+    }
+
+    .showcase-phone.center {
+      box-shadow: 0 -10px 50px rgba(0, 0, 0, 0.75);
+      z-index: 2;
+    }
+
+    .showcase-phone img {
       display: block;
       width: 100%;
-      height: auto;
-      border-radius: 26px;
+      aspect-ratio: 9 / 19.5;
+      object-fit: cover;
+      object-position: top;
+      border-radius: 21px 21px 0 0;
     }
 
-    /* Minimal Sections */
+    /* 2-Tone Editorial Statement */
+    .statement-sec {
+      padding: 76px 0 40px;
+    }
+
+    .statement {
+      max-width: 760px;
+      margin: 0 auto;
+      font-family: "Space Grotesk", sans-serif;
+      font-size: clamp(1.45rem, 2.9vw, 2.15rem);
+      font-weight: 600;
+      line-height: 1.28;
+      letter-spacing: -0.025em;
+      text-align: center;
+    }
+
+    .statement .muted {
+      color: var(--text-dim);
+    }
+
+    /* Raycast-style Minimal 2x2 Feature Grid */
     section.block {
       padding: 64px 0;
     }
 
-    .section-head {
-      max-width: 560px;
-      margin-bottom: 32px;
+    .sec-head {
+      margin-bottom: 28px;
     }
 
-    .section-eyebrow {
-      display: block;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--amber);
-      margin-bottom: 8px;
-    }
-
-    .section-head h2 {
-      margin: 0 0 8px;
-      font-size: clamp(1.65rem, 3vw, 2.2rem);
-      font-weight: 700;
+    .sec-head h2 {
+      font-size: clamp(1.55rem, 2.8vw, 2.05rem);
+      font-weight: 600;
       letter-spacing: -0.028em;
-      line-height: 1.15;
     }
 
-    .section-head p {
-      margin: 0;
-      color: var(--text-muted);
-      font-size: 0.96rem;
-    }
-
-    /* Clean 2x2 Minimal Bento Grid */
-    .bento-grid {
+    .feature-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
+      gap: 12px;
     }
 
-    @media (max-width: 720px) {
-      .bento-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .bento-card {
+    .feature-card {
       padding: 24px;
-      border-radius: var(--radius-xl);
-      background: var(--card);
+      border-radius: 18px;
+      background: var(--surface);
       border: 1px solid var(--border);
-      transition: background-color 180ms ease, border-color 180ms ease;
+      transition: border-color 180ms ease, background-color 180ms ease;
     }
 
-    .bento-card:hover {
-      background: var(--card-hover);
+    .feature-card:hover {
+      background: var(--surface-2);
       border-color: var(--border-strong);
     }
 
-    .feature-icon {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
+    .feature-card-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .f-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 14px;
+      color: #ffffff;
+      flex-shrink: 0;
     }
 
-    .fi-amber { background: rgba(255, 184, 48, 0.14); color: var(--amber); }
-    .fi-red { background: rgba(239, 68, 68, 0.14); color: var(--crimson); }
-    .fi-teal { background: rgba(20, 184, 166, 0.14); color: var(--teal); }
-    .fi-blue { background: rgba(96, 165, 250, 0.14); color: var(--blue); }
-
-    .bento-card h3 {
-      margin: 0 0 6px;
-      font-size: 1.12rem;
-      font-weight: 700;
+    .feature-card h3 {
+      font-size: 1.04rem;
+      font-weight: 600;
+      letter-spacing: -0.015em;
     }
 
-    .bento-card p {
+    .feature-card p {
       margin: 0;
+      font-size: 0.9rem;
       color: var(--text-muted);
-      font-size: 0.92rem;
+      line-height: 1.55;
     }
 
-    /* Screens Gallery */
+    /* Screens Strip */
     .screens-grid {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 14px;
+      gap: 12px;
     }
 
-    @media (max-width: 900px) {
-      .screens-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    @media (max-width: 640px) {
-      section.block {
-        padding: 40px 0;
-      }
-      .section-head {
-        margin-bottom: 22px;
-      }
-      .bento-card {
-        padding: 18px;
-        border-radius: 20px;
-      }
-      .screens-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
-      }
-      .screen-card {
-        padding: 8px;
-        border-radius: 16px;
-      }
-      .screen-card img {
-        border-radius: 11px;
-        margin-bottom: 8px;
-      }
-      .screen-card strong {
-        font-size: 0.8rem;
-      }
-      .dl-card {
-        padding: 20px;
-        border-radius: 22px;
-        gap: 16px;
-      }
-      .footer-inner {
-        flex-direction: column;
-        text-align: center;
-      }
-    }
-
-    .screen-card {
-      padding: 12px;
-      border-radius: var(--radius-lg);
-      background: var(--card);
+    .screen-item {
+      padding: 10px;
+      border-radius: 18px;
+      background: var(--surface);
       border: 1px solid var(--border);
       text-align: center;
     }
 
-    .screen-card img {
+    .screen-item img {
       display: block;
       width: 100%;
-      height: auto;
-      border-radius: 14px;
+      aspect-ratio: 9 / 19.5;
+      object-fit: cover;
+      object-position: top;
+      border-radius: 12px;
       margin-bottom: 10px;
     }
 
-    .screen-card strong {
+    .screen-item span {
       display: block;
-      font-size: 0.9rem;
+      font-size: 0.84rem;
+      font-weight: 500;
+      color: var(--text-muted);
     }
 
-    /* Symmetrical Download Cards */
-    .download-grid {
+    /* Download Section */
+    .dl-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-    }
-
-    @media (max-width: 760px) {
-      .download-grid {
-        grid-template-columns: 1fr;
-      }
+      gap: 14px;
     }
 
     .dl-card {
+      padding: 26px;
+      border-radius: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      gap: 20px;
-      padding: 26px;
-      border-radius: var(--radius-xl);
-      background: var(--card);
-      border: 1px solid var(--border);
+      gap: 22px;
     }
 
-    .dl-card.recommended-card {
-      background: radial-gradient(circle at top right, rgba(255, 184, 48, 0.1), var(--card) 60%);
-      border-color: rgba(255, 184, 48, 0.4);
+    .dl-card.featured {
+      border-color: rgba(255, 184, 48, 0.34);
+      background: radial-gradient(circle at top right, rgba(255, 184, 48, 0.07), var(--surface) 60%);
     }
 
     .dl-card-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       margin-bottom: 10px;
     }
 
     .dl-card h3 {
-      margin: 0;
-      font-size: 1.24rem;
+      font-size: 1.2rem;
+      font-weight: 600;
     }
 
     .dl-card p {
       margin: 0 0 10px;
+      font-size: 0.91rem;
       color: var(--text-muted);
-      font-size: 0.93rem;
     }
 
-    .dl-subnote {
-      font-size: 0.82rem;
-      color: var(--text-muted);
-      opacity: 0.9;
+    .dl-note {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      line-height: 1.45;
+    }
+
+    /* Identical Static Download Buttons */
+    .dl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      height: 44px;
+      border-radius: var(--pill);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-strong);
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+      transition: background-color 160ms ease, border-color 160ms ease;
+    }
+
+    .dl-btn:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.32);
     }
 
     /* Footer */
     footer {
-      margin-top: 24px;
       border-top: 1px solid var(--border);
-      padding: 28px 0 40px;
-      color: var(--text-muted);
+      padding: 28px 0 42px;
+      margin-top: 28px;
       font-size: 0.84rem;
+      color: var(--text-dim);
     }
 
     .footer-inner {
@@ -871,75 +693,164 @@
     .footer-links {
       display: flex;
       gap: 20px;
-      flex-wrap: wrap;
     }
 
     .footer-links a:hover {
       color: var(--text);
     }
+
+    /* Tablet & Mobile Responsive */
+    @media (max-width: 860px) {
+      .stage-phones {
+        grid-template-columns: 1fr;
+        max-width: 270px;
+      }
+      .showcase-phone.side {
+        display: none;
+      }
+      .screens-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 720px) {
+      .nav-links {
+        display: none;
+      }
+      .feature-grid,
+      .dl-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .container {
+        padding: 0 18px;
+      }
+      .nav-wrap {
+        top: 10px;
+        padding: 0 12px;
+      }
+      .nav {
+        height: 50px;
+        padding: 0 8px 0 12px;
+      }
+      .nav-btn {
+        height: 34px;
+        padding: 0 12px;
+        font-size: 0.8rem;
+      }
+      .dl-menu {
+        position: fixed;
+        top: 68px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+      }
+      .hero {
+        padding: 96px 0 24px;
+      }
+      .hero h1 {
+        font-size: 2.05rem;
+        margin-bottom: 22px;
+      }
+      .hero-actions {
+        flex-direction: column;
+        width: 100%;
+        max-width: 300px;
+      }
+      .hero-actions a {
+        width: 100%;
+      }
+      .hero-meta {
+        margin-bottom: 36px;
+      }
+      .stage-bezel {
+        padding: 16px 16px 0;
+        border-radius: 22px;
+      }
+      .stage-phones {
+        max-width: 220px;
+      }
+      .statement-sec {
+        padding: 48px 0 20px;
+      }
+      section.block {
+        padding: 42px 0;
+      }
+      .screens-grid {
+        gap: 10px;
+      }
+      .screen-item {
+        padding: 8px;
+        border-radius: 14px;
+      }
+      .dl-card {
+        padding: 20px;
+      }
+      .footer-inner {
+        flex-direction: column;
+        text-align: center;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="dot-backdrop" aria-hidden="true"></div>
+  <div class="dot-grid" aria-hidden="true"></div>
 
-  <!-- Glassmorphic Navbar -->
+  <!-- Floating Pill Navbar -->
   <div class="nav-wrap">
     <header class="nav">
       <a href="#" class="brand" aria-label="Focus Lock Home">
-        <img src="assets/favicon.png" alt="Focus Lock app icon" width="30" height="30" />
+        <img src="assets/favicon.png" alt="Focus Lock" width="28" height="28" />
         <span>Focus Lock</span>
       </a>
 
-      <nav class="nav-links" aria-label="Primary navigation">
+      <nav class="nav-links" aria-label="Primary">
         <a href="#features">Features</a>
         <a href="#screens">Screens</a>
         <a href="#download">Download</a>
         <a href="https://github.com/HSG24/Focus-Lock" target="_blank" rel="noopener">GitHub</a>
       </nav>
 
-      <div class="nav-dl-container">
+      <div class="nav-dl-wrap">
         <button
           type="button"
           id="navDownloadBtn"
-          class="nav-cta"
+          class="nav-btn"
           aria-haspopup="true"
           aria-expanded="false"
           aria-controls="navDownloadMenu"
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
           Download APK
-          <svg class="chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="6 9 12 15 18 9" />
           </svg>
         </button>
 
-        <div id="navDownloadMenu" class="dl-popover" role="menu" aria-label="Choose APK version">
+        <div id="navDownloadMenu" class="dl-menu" role="menu" aria-label="Choose APK build">
           <a
-            class="dl-option recommended"
+            class="dl-item rec"
             role="menuitem"
             href="https://github.com/HSG24/Focus-Lock/releases/latest/download/Focus-Lock-Extra.apk"
           >
-            <div class="dl-option-top">
-              <span class="dl-option-title">Extra Features</span>
-              <span class="pill-badge pill-rec mono">Recommended</span>
+            <div class="dl-item-row">
+              <span class="dl-item-name">Extra Features</span>
+              <span class="tag tag-amber mono">Recommended</span>
             </div>
             <small>Dynamic Island, Focus Cat &amp; alerts · Needs ADB or Play Protect off</small>
           </a>
 
           <a
-            class="dl-option"
+            class="dl-item"
             role="menuitem"
             href="https://github.com/HSG24/Focus-Lock/releases/latest/download/Focus-Lock-Standard.apk"
           >
-            <div class="dl-option-top">
-              <span class="dl-option-title">Standard</span>
-              <span class="pill-badge pill-clean mono">Easy Install</span>
+            <div class="dl-item-row">
+              <span class="dl-item-name">Standard</span>
+              <span class="tag tag-teal mono">Easy Install</span>
             </div>
-            <small>No ADB needed · Uses Android 16 Live Pill instead of Dynamic Island</small>
+            <small>No ADB needed · Uses Android 16 Live Pill instead</small>
           </a>
         </div>
       </div>
@@ -947,120 +858,133 @@
   </div>
 
   <main>
-    <!-- Hero -->
+    <!-- Centered Editorial Hero -->
     <section class="hero">
-      <div class="aurora-layer" aria-hidden="true">
-        <div class="aurora-blob blob-amber"></div>
-        <div class="aurora-blob blob-crimson"></div>
-      </div>
+      <div class="hero-glow" aria-hidden="true"></div>
 
-      <div class="container hero-grid">
-        <div>
-          <h1 class="hero-stagger">
-            <span class="hero-line">Put your phone down.</span>
-            <span class="hero-line gradient-text">Get real work done.</span>
-          </h1>
+      <div class="container">
+        <h1 class="hero-reveal">
+          Put your phone down.<br />
+          <span class="muted-line">Get real work done.</span>
+        </h1>
 
-          <div class="cta-row hero-stagger">
-            <a href="#download" class="btn-magnetic">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="7 10 12 15 17 10" />
-                <line x1="12" y1="15" x2="12" y2="3" />
-              </svg>
-              Download APK
-            </a>
-            <a
-              href="https://github.com/HSG24/Focus-Lock/releases/latest"
-              target="_blank"
-              rel="noopener"
-              class="btn-ghost"
-            >
-              Releases
-            </a>
-          </div>
-
-          <div class="hero-meta hero-stagger">
-            <span>No account needed</span>
-            <span>·</span>
-            <span>All data stays on your phone</span>
-          </div>
+        <div class="hero-actions hero-reveal">
+          <a href="#download" class="btn-white">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            Download APK
+          </a>
+          <a
+            href="https://github.com/HSG24/Focus-Lock/releases/latest"
+            target="_blank"
+            rel="noopener"
+            class="btn-outline"
+          >
+            GitHub Releases →
+          </a>
         </div>
 
-        <!-- Static Hero Screenshot with 3D Cursor Tilt -->
-        <div class="phone-stage hero-stagger" id="phoneStage">
-          <div class="phone-frame" id="phoneTilt">
-            <img
-              src="images/Screenshot_home.png"
-              alt="Focus Lock home dashboard"
-              width="296"
-              height="640"
-            />
+        <div class="hero-meta hero-reveal mono">
+          Android 7–16 · Free &amp; Open Source · No Account Needed
+        </div>
+
+        <!-- Framed 3-Screen Showcase (1-screen clean on mobile) -->
+        <div class="stage-bezel hero-reveal">
+          <div class="stage-phones">
+            <div class="showcase-phone side">
+              <img src="images/Screenshot_lock.png" alt="Focus Lock Active Screen" width="240" height="520" />
+            </div>
+            <div class="showcase-phone center">
+              <img src="images/Screenshot_home.png" alt="Focus Lock Home Dashboard" width="280" height="606" />
+            </div>
+            <div class="showcase-phone side">
+              <img src="images/Screenshot_stats.png" alt="Focus Lock Stats Screen" width="240" height="520" />
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Minimal Features -->
+    <!-- 2-Tone Editorial Statement -->
+    <section class="statement-sec">
+      <div class="container">
+        <p class="statement scroll-fade">
+          Willpower runs out. Focus Lock doesn't.
+          <span class="muted">It locks distractions, quizzes your impulse, and keeps everything private on your phone.</span>
+        </p>
+      </div>
+    </section>
+
+    <!-- Minimal Features Grid -->
     <section id="features" class="block">
       <div class="container">
-        <div class="section-head">
-          <span class="section-eyebrow mono">What It Does</span>
-          <h2>Simple tools to keep you focused.</h2>
+        <div class="sec-head scroll-fade">
+          <h2>Built for quiet focus.</h2>
         </div>
 
-        <div class="bento-grid">
-          <article class="bento-card gsap-bento">
-            <div class="feature-icon fi-amber" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="2" y="7" width="20" height="10" rx="5" />
-                <circle cx="8" cy="12" r="2" />
-                <line x1="13" y1="12" x2="18" y2="12" />
-              </svg>
+        <div class="feature-grid">
+          <article class="feature-card scroll-fade">
+            <div class="feature-card-top">
+              <div class="f-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="7" width="20" height="10" rx="5" />
+                  <circle cx="8" cy="12" r="2" />
+                  <line x1="13" y1="12" x2="18" y2="12" />
+                </svg>
+              </div>
+              <h3>Dynamic Island &amp; Live Pill</h3>
             </div>
-            <h3>Dynamic Island &amp; Live Pill</h3>
             <p>
-              Extra APK puts a cutout Dynamic Island and cute Focus Cat at the top. Standard APK uses Android 16's Live Pill in the status bar.
+              Extra APK adds a cutout Dynamic Island and Focus Cat. Standard APK uses Android 16's built-in Live Pill in the status bar.
             </p>
           </article>
 
-          <article class="bento-card gsap-bento">
-            <div class="feature-icon fi-teal" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="12" r="9" />
-                <polyline points="12 7 12 12 15 15" />
-              </svg>
+          <article class="feature-card scroll-fade">
+            <div class="feature-card-top">
+              <div class="f-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="11" width="18" height="10" rx="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+              </div>
+              <h3>10-Question Unlock Quiz</h3>
             </div>
-            <h3>Focus Timer &amp; Schedules</h3>
             <p>
-              Start a focus session in one tap, or set daily schedules that lock distracting apps and unlock right on time.
+              No PINs you can type on autopilot. Leaving early takes 10 quick puzzles so you actually think before unlocking.
             </p>
           </article>
 
-          <article class="bento-card gsap-bento">
-            <div class="feature-icon fi-red" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="11" width="18" height="10" rx="2" />
-                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-              </svg>
+          <article class="feature-card scroll-fade">
+            <div class="feature-card-top">
+              <div class="f-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9" />
+                  <polyline points="12 7 12 12 15 15" />
+                </svg>
+              </div>
+              <h3>Timers &amp; Daily Schedules</h3>
             </div>
-            <h3>10-Question Unlock Quiz</h3>
             <p>
-              No PINs you can type without thinking. To quit early, answer 10 fresh puzzles like quick math or odd-one-out.
+              Start a focus block in one tap or set daily study windows that lock and unlock on time automatically.
             </p>
           </article>
 
-          <article class="bento-card gsap-bento">
-            <div class="feature-icon fi-blue" aria-hidden="true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="20" x2="18" y2="10" />
-                <line x1="12" y1="20" x2="12" y2="4" />
-                <line x1="6" y1="20" x2="6" y2="14" />
-              </svg>
+          <article class="feature-card scroll-fade">
+            <div class="feature-card-top">
+              <div class="f-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="20" x2="18" y2="10" />
+                  <line x1="12" y1="20" x2="12" y2="4" />
+                  <line x1="6" y1="20" x2="6" y2="14" />
+                </svg>
+              </div>
+              <h3>Stats, Streaks &amp; Widgets</h3>
             </div>
-            <h3>Stats, Streaks &amp; Widgets</h3>
             <p>
-              Check your daily hours, build streaks, add clean home-screen widgets, and back up everything offline.
+              Check your focus hours, keep streaks going, add home-screen widgets, and back up your data offline anytime.
             </p>
           </article>
         </div>
@@ -1070,82 +994,75 @@
     <!-- Screenshots -->
     <section id="screens" class="block">
       <div class="container">
-        <div class="section-head">
-          <span class="section-eyebrow mono">Screenshots</span>
-          <h2>Clean dark design on every screen.</h2>
+        <div class="sec-head scroll-fade">
+          <h2>Inside the app.</h2>
         </div>
 
         <div class="screens-grid">
-          <div class="screen-card gsap-bento">
-            <img src="images/Screenshot_home.png" alt="Focus Lock Dashboard" loading="lazy" width="240" height="520" />
-            <strong>Dashboard</strong>
+          <div class="screen-item scroll-fade">
+            <img src="images/Screenshot_home.png" alt="Dashboard" loading="lazy" width="240" height="520" />
+            <span>Dashboard</span>
           </div>
-          <div class="screen-card gsap-bento">
-            <img src="images/Screenshot_lock.png" alt="Focus Lock Active Screen" loading="lazy" width="240" height="520" />
-            <strong>Lock Screen</strong>
+          <div class="screen-item scroll-fade">
+            <img src="images/Screenshot_lock.png" alt="Lock Screen" loading="lazy" width="240" height="520" />
+            <span>Lock Screen</span>
           </div>
-          <div class="screen-card gsap-bento">
-            <img src="images/Screenshot_quiz.png" alt="Focus Lock Unlock Quiz" loading="lazy" width="240" height="520" />
-            <strong>Unlock Quiz</strong>
+          <div class="screen-item scroll-fade">
+            <img src="images/Screenshot_quiz.png" alt="Unlock Quiz" loading="lazy" width="240" height="520" />
+            <span>Unlock Quiz</span>
           </div>
-          <div class="screen-card gsap-bento">
-            <img src="images/Screenshot_stats.png" alt="Focus Lock Stats" loading="lazy" width="240" height="520" />
-            <strong>Stats</strong>
+          <div class="screen-item scroll-fade">
+            <img src="images/Screenshot_stats.png" alt="Stats" loading="lazy" width="240" height="520" />
+            <span>Stats</span>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Download Section -->
+    <!-- Download -->
     <section id="download" class="block">
       <div class="container">
-        <div class="section-head">
-          <span class="section-eyebrow mono">Download</span>
-          <h2>Pick your version.</h2>
-          <p>Both APKs share the exact same version number.</p>
+        <div class="sec-head scroll-fade">
+          <h2>Download Focus Lock.</h2>
         </div>
 
-        <div class="download-grid">
-          <!-- Recommended: Extra Features -->
-          <div class="dl-card recommended-card gsap-bento">
+        <div class="dl-grid">
+          <div class="dl-card featured scroll-fade">
             <div>
               <div class="dl-card-head">
                 <h3>Extra Features</h3>
-                <span class="pill-badge pill-rec mono">Recommended</span>
+                <span class="tag tag-amber mono">Recommended</span>
               </div>
               <p>
-                Has everything: Dynamic Island, Focus Cat, missed notification summary, and power button protection.
+                Everything included: Dynamic Island, Focus Cat, notification summary, and power button guard.
               </p>
-              <div class="dl-subnote">
-                Needs <strong>ADB</strong> or Play Protect turned off to install. Notification access is only used for Notification Summary.
+              <div class="dl-note">
+                Needs ADB or Play Protect turned off to install. Notification access is only used for Notification Summary.
               </div>
             </div>
             <a
-              class="btn-ghost"
-              style="width:100%;"
+              class="dl-btn"
               href="https://github.com/HSG24/Focus-Lock/releases/latest/download/Focus-Lock-Extra.apk"
             >
               Download Extra Features APK
             </a>
           </div>
 
-          <!-- Standard -->
-          <div class="dl-card gsap-bento">
+          <div class="dl-card scroll-fade">
             <div>
               <div class="dl-card-head">
                 <h3>Standard</h3>
-                <span class="pill-badge pill-clean mono">Easy Install</span>
+                <span class="tag tag-teal mono">Easy Install</span>
               </div>
               <p>
-                Includes the core lock screen, schedules, quiz unlock, stats, and Android 16 Live Pill timer.
+                Core lock screen, schedules, unlock quiz, stats, and Android 16 Live Pill timer.
               </p>
-              <div class="dl-subnote">
-                Installs directly in one tap — <strong>no ADB</strong> and no Play Protect warning. No Dynamic Island or notification blocker.
+              <div class="dl-note">
+                Installs directly in one tap — no ADB and no Play Protect warning.
               </div>
             </div>
             <a
-              class="btn-ghost"
-              style="width:100%;"
+              class="dl-btn"
               href="https://github.com/HSG24/Focus-Lock/releases/latest/download/Focus-Lock-Standard.apk"
             >
               Download Standard APK
@@ -1167,113 +1084,62 @@
     </div>
   </footer>
 
-  <!-- GSAP & ScrollTrigger via jsDelivr CDN -->
+  <!-- GSAP + ScrollTrigger -->
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/gsap.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.7/dist/ScrollTrigger.min.js" defer></script>
 
   <script>
     document.addEventListener("DOMContentLoaded", () => {
-      const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
       // Top Navbar Download Dropdown (never auto-downloads)
       const navBtn = document.getElementById("navDownloadBtn");
       const navMenu = document.getElementById("navDownloadMenu");
 
-      function setMenuOpen(open) {
+      function setOpen(open) {
         navBtn.setAttribute("aria-expanded", String(open));
         navMenu.classList.toggle("open", open);
       }
 
       navBtn.addEventListener("click", (e) => {
         e.stopPropagation();
-        const isOpen = navBtn.getAttribute("aria-expanded") === "true";
-        setMenuOpen(!isOpen);
+        setOpen(navBtn.getAttribute("aria-expanded") !== "true");
       });
 
       document.addEventListener("click", (e) => {
-        if (!navMenu.contains(e.target) && e.target !== navBtn) {
-          setMenuOpen(false);
-        }
+        if (!navMenu.contains(e.target) && e.target !== navBtn) setOpen(false);
       });
 
       document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") setMenuOpen(false);
+        if (e.key === "Escape") setOpen(false);
       });
 
-      // GSAP Animations, Magnetic CTA Glow & 3D Tilt
-      if (!reducedMotion && window.gsap) {
-        if (window.ScrollTrigger) {
-          gsap.registerPlugin(ScrollTrigger);
-        }
+      // Subtle GSAP Entrance & Scroll Reveals
+      if (!reduced && window.gsap) {
+        if (window.ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
 
-        gsap.from(".hero-stagger", {
-          y: 22,
+        gsap.from(".hero-reveal", {
+          y: 18,
           opacity: 0,
-          duration: 0.72,
-          stagger: 0.09,
+          duration: 0.7,
+          stagger: 0.08,
           ease: "power3.out",
           clearProps: "transform,opacity"
         });
 
-        gsap.utils.toArray(".gsap-bento").forEach((card, index) => {
-          gsap.from(card, {
+        gsap.utils.toArray(".scroll-fade").forEach((el, idx) => {
+          gsap.from(el, {
             scrollTrigger: window.ScrollTrigger
-              ? { trigger: card, start: "top 88%", once: true }
+              ? { trigger: el, start: "top 90%", once: true }
               : undefined,
-            y: 24,
+            y: 18,
             opacity: 0,
-            duration: 0.6,
-            delay: (index % 4) * 0.06,
+            duration: 0.55,
+            delay: (idx % 4) * 0.05,
             ease: "power2.out",
             clearProps: "transform,opacity"
           });
         });
-
-        document.querySelectorAll(".btn-magnetic").forEach((btn) => {
-          btn.addEventListener("mousemove", (e) => {
-            const rect = btn.getBoundingClientRect();
-            const relX = e.clientX - rect.left;
-            const relY = e.clientY - rect.top;
-            btn.style.setProperty("--mx", `${relX}px`);
-            btn.style.setProperty("--my", `${relY}px`);
-            gsap.to(btn, {
-              x: (relX - rect.width / 2) * 0.14,
-              y: (relY - rect.height / 2) * 0.2,
-              duration: 0.26,
-              ease: "power2.out"
-            });
-          });
-
-          btn.addEventListener("mouseleave", () => {
-            gsap.to(btn, { x: 0, y: 0, duration: 0.42, ease: "elastic.out(1, 0.5)" });
-          });
-        });
-
-        const phoneStage = document.getElementById("phoneStage");
-        const phoneTilt = document.getElementById("phoneTilt");
-        if (phoneStage && phoneTilt) {
-          phoneStage.addEventListener("mousemove", (e) => {
-            const rect = phoneTilt.getBoundingClientRect();
-            const xNorm = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-            const yNorm = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-            gsap.to(phoneTilt, {
-              rotateY: xNorm * 8,
-              rotateX: -yNorm * 6,
-              duration: 0.35,
-              ease: "power2.out",
-              transformPerspective: 1100
-            });
-          });
-
-          phoneStage.addEventListener("mouseleave", () => {
-            gsap.to(phoneTilt, {
-              rotateY: 0,
-              rotateX: 0,
-              duration: 0.55,
-              ease: "power3.out"
-            });
-          });
-        }
       }
     });
   </script>
