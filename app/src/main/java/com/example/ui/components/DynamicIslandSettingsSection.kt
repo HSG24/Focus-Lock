@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -194,7 +195,11 @@ fun DynamicIslandStudioSubPage(
 
             ExpandableInfoTip(
                 visible = expandedTipKey == "master",
-                text = "Turn off to disable all Focus Lock islands at once. Missed alerts fall back to the in-app popup and essential apps use the floating return button."
+                text = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                    "Turn off to disable all Focus Lock islands at once. Missed alerts fall back to the in-app popup and essential apps use the floating return button."
+                } else {
+                    "Turn off to disable all Focus Lock islands at once. Essential apps fall back to the floating return button."
+                }
             )
         }
 
@@ -522,22 +527,24 @@ fun DynamicIslandStudioSubPage(
                     }
                 }
 
-                ThemedDivider(palette = palette)
+                if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                    ThemedDivider(palette = palette)
 
-                // Island 5: Missed Alerts (formerly Notification Summary)
-                MinimalModuleToggleRow(
-                    title = "Missed Alerts",
-                    checked = settingsState.dynamicIslandNotificationSummaryEnabled,
-                    enabled = masterEnabled,
-                    tipExpanded = expandedTipKey == "mod_notif",
-                    tipText = "Holds your silenced notifications in the island after a session instead of popping up in-app. Swipe down to review and tap OK to clear.",
-                    onToggleTip = { toggleTip("mod_notif") },
-                    onCheckedChange = { enabled ->
-                        FocusSettingsRepository.setDynamicIslandNotificationSummaryEnabled(context, enabled)
-                        DynamicIslandManager.onNotificationSummarySettingChanged(context, enabled)
-                    },
-                    testTag = "switch_di_notif_summary"
-                )
+                    // Island 5: Missed Alerts (formerly Notification Summary)
+                    MinimalModuleToggleRow(
+                        title = "Missed Alerts",
+                        checked = settingsState.dynamicIslandNotificationSummaryEnabled,
+                        enabled = masterEnabled,
+                        tipExpanded = expandedTipKey == "mod_notif",
+                        tipText = "Holds your silenced notifications in the island after a session instead of popping up in-app. Swipe down to review and tap OK to clear.",
+                        onToggleTip = { toggleTip("mod_notif") },
+                        onCheckedChange = { enabled ->
+                            FocusSettingsRepository.setDynamicIslandNotificationSummaryEnabled(context, enabled)
+                            DynamicIslandManager.onNotificationSummarySettingChanged(context, enabled)
+                        },
+                        testTag = "switch_di_notif_summary"
+                    )
+                }
             }
         }
     }

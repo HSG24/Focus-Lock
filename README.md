@@ -17,12 +17,22 @@
 
 <br />
 
-**Focus Lock** helps you put your phone down when you need to concentrate by locking distractions behind a calm focus screen, silencing tempting notifications, keeping only essential apps within reach, and rewarding steady habits with XP, streaks, and ranks.
+**Focus Lock** helps you put your phone down when you need to concentrate by locking distractions behind a calm focus screen, keeping only essential apps within reach, and rewarding steady habits with XP, streaks, and ranks.
+
+## Download
+
+| | Download | Needs |
+| --- | --- | --- |
+| **Android** *(Standard — No Notification Blocker)* | [**Download APK**](https://github.com/HSG24/Focus-Lock/releases/latest/download/Focus-Lock-Standard.apk) | Android 7.0+ (`API 24+`). Installs cleanly **without ADB or turning off Google Play Protect** (does not include `NotificationListenerService`, Notification Blocker, or Notification Summary). |
+| **Android** *(With Notification Blocker)* | [**Download APK**](https://github.com/HSG24/Focus-Lock/releases/latest/download/Focus-Lock-Notification-Blocker.apk) | Android 7.0+ (`API 24+`). **Requires ADB install or turning off Google Play Protect** (Play Protect blocks sideloaded apps declaring `NotificationListenerService`). Identical version & features plus Notification Blocker — Focus Lock **only uses Notification Access for the Notification Summary feature**. |
+
+> Both APKs share the exact same version number and everything else is identical apart from the notification feature. Clicking either **Download APK** link starts downloading the latest release `.apk` directly.
 
 ---
 
 ## Table of Contents
 
+- [Download](#download)
 - [Why Focus Lock?](#why-focus-lock)
 - [Getting Started (For Users)](#getting-started-for-users)
 - [Features at a Glance](#features-at-a-glance)
@@ -50,9 +60,9 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
 
 ## Getting Started (For Users)
 
-1. Download the latest signed APK from the **[Releases](../../releases/latest)** page and install it on Android 7.0 (API 24) or newer.
-2. Open **Focus Lock** and complete the quick setup checklist to grant **Display over other apps**, **Usage Access**, and (if using schedules) **Alarms & reminders**.
-3. *(Optional)* Enable **Notification Shield** and **Power Guard** in **Settings** for extra distraction protection.
+1. Pick your preferred variant from the **[Download](#download)** table above to download the latest signed `.apk` directly (`Focus-Lock-Standard.apk` for hassle-free normal installation, or `Focus-Lock-Notification-Blocker.apk` if you want blocked notification summaries via ADB / with Play Protect off).
+2. Open **Focus Lock** and complete the quick step-by-step setup to grant **Display over other apps**, **Usage Access**, and (if using schedules) **Alarms & reminders**.
+3. *(Optional)* Enable **Power Guard** (and **Notification Shield** if using the Notification Blocker build) in **Settings** for extra distraction protection.
 4. Pick your favorite theme (**Dot**, **Glass**, or **Solar Amber**), choose your allowed essential apps, and slide **Focus Lock** to start your first session.
 
 > [!NOTE]
@@ -266,14 +276,14 @@ Focus Lock only asks for permissions needed to keep the lock screen working prop
 #### Useful Commands
 
 ```bash
-# Build a debug APK
-./gradlew assembleDebug
+# Build debug APKs for both variants
+./gradlew assembleStandardDebug assembleWithNotificationsDebug
 
-# Build a release APK
-./gradlew assembleRelease
+# Build signed release APKs for both variants
+./gradlew assembleStandardRelease assembleWithNotificationsRelease
 
-# Run local JVM and Robolectric unit tests
-./gradlew :app:testDebugUnitTest
+# Run local JVM unit tests for both variants
+./gradlew :app:testStandardDebugUnitTest :app:testWithNotificationsDebugUnitTest
 ```
 
 > On Windows Command Prompt, use `gradlew.bat` instead of `./gradlew` (e.g., `gradlew.bat assembleDebug`).
@@ -291,6 +301,6 @@ Releases are published manually from the **Actions** tab (`Build and Publish APK
   - `KEYSTORE_PASSWORD` — Keystore password
   - `KEY_ALIAS` — Signing key alias
   - `KEY_PASSWORD` — Signing key password
-- **Release Output:** Signs `app-release.apk` with `apksigner`, publishes it as the latest GitHub Release (`v<version>`), and marks the commit status check as passing.
+- **Release Output:** Signs both `app-standard-release.apk` (`Focus-Lock-Standard.apk`) and `app-withNotifications-release.apk` (`Focus-Lock-Notification-Blocker.apk`) with `apksigner` at the exact same version, publishes both to the latest GitHub Release (`v<version>`), and marks the commit status check as passing.
 
 </details>

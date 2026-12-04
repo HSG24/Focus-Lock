@@ -632,7 +632,9 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
             pendingHasBlockedNotifications = false
             persistActiveSession(startTime, targetPin)
             if (restoredStart == 0L) {
-                NotificationBlockerRepository.startFreshSession(applicationContext)
+                if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                    NotificationBlockerRepository.startFreshSession(applicationContext)
+                }
                 NothingFocusWidgetUpdater.scheduleUpdateAll(applicationContext)
                 scope.launch {
                     ShareRepository.syncLiveShareOnSessionStart(applicationContext, startTime)
@@ -773,7 +775,11 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                     sessionStartMs = if (startTime > 0L) startTime else System.currentTimeMillis(),
                     isScheduled = isScheduledSession,
                     scheduledEndMs = activeScheduleEndTimeMs.takeIf { it > 0L },
-                    blockedCount = NotificationBlockerRepository.getCurrent(applicationContext).displayedActiveBlockedCount
+                    blockedCount = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                        NotificationBlockerRepository.getCurrent(applicationContext).displayedActiveBlockedCount
+                    } else {
+                        0
+                    }
                 )
             }
         } else {
@@ -1477,13 +1483,18 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         val appCtx = applicationContext
 
         val settings = FocusSettingsRepository.getCurrent(appCtx)
-        val deliverSummaryViaIsland = settings.dynamicIslandEnabled &&
+        val deliverSummaryViaIsland = BuildConfig.ENABLE_NOTIFICATION_BLOCKER &&
+            settings.dynamicIslandEnabled &&
             settings.dynamicIslandNotificationSummaryEnabled &&
             runCatching { Settings.canDrawOverlays(appCtx) }.getOrDefault(false)
-        val hasBlockedNotifications = NotificationBlockerRepository.finalizeSessionOnUnlock(
-            context = appCtx,
-            showInAppSheet = !deliverSummaryViaIsland
-        )
+        val hasBlockedNotifications = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+            NotificationBlockerRepository.finalizeSessionOnUnlock(
+                context = appCtx,
+                showInAppSheet = !deliverSummaryViaIsland
+            )
+        } else {
+            false
+        }
         pendingHasBlockedNotifications = hasBlockedNotifications
 
         if (duration > 0L) {
@@ -1545,11 +1556,12 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         pendingHasBlockedNotifications = false
 
         val settings = FocusSettingsRepository.getCurrent(appCtx)
-        val deliverSummaryViaIsland = settings.dynamicIslandEnabled &&
+        val deliverSummaryViaIsland = BuildConfig.ENABLE_NOTIFICATION_BLOCKER &&
+            settings.dynamicIslandEnabled &&
             settings.dynamicIslandNotificationSummaryEnabled &&
             runCatching { Settings.canDrawOverlays(appCtx) }.getOrDefault(false)
 
-        if (hasBlockedNotifications && !deliverSummaryViaIsland) {
+        if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER && hasBlockedNotifications && !deliverSummaryViaIsland) {
             runCatching {
                 val launchIntent = Intent(appCtx, MainActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -1563,7 +1575,9 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         // Summary island if applicable, and promotes queued celebrations only when unlocked.
         DynamicIslandManager.onFocusSessionEnded(
             context = appCtx,
-            showNotificationSummaryIfAvailable = hasBlockedNotifications && deliverSummaryViaIsland
+            showNotificationSummaryIfAvailable = BuildConfig.ENABLE_NOTIFICATION_BLOCKER &&
+                hasBlockedNotifications &&
+                deliverSummaryViaIsland
         )
         stopSelf()
     }

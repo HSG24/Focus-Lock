@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.compose.runtime.Immutable
+import com.example.BuildConfig
 import com.example.LockService
 import com.example.data.AllowedApp
 import com.example.data.FocusSchedule
@@ -181,8 +182,13 @@ object DynamicIslandManager {
         pendingCelebrations.clear()
         pendingCelebrations.addAll(restoredQueue)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
-        val hasSummaryItems = NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()
-        val notifPending = settings.dynamicIslandEnabled &&
+        val hasSummaryItems = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+            NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()
+        } else {
+            false
+        }
+        val notifPending = BuildConfig.ENABLE_NOTIFICATION_BLOCKER &&
+            settings.dynamicIslandEnabled &&
             settings.dynamicIslandNotificationSummaryEnabled &&
             prefs.getBoolean(KEY_NOTIF_SUMMARY_PENDING, false) &&
             hasSummaryItems
@@ -213,7 +219,10 @@ object DynamicIslandManager {
                 inUnlockQuiz = _uiState.value.inUnlockQuiz,
                 focusCatEnabled = false
             )
-            if (hadUnreadSummary && NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()) {
+            if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER &&
+                hadUnreadSummary &&
+                NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()
+            ) {
                 NotificationBlockerRepository.openLastSummarySheet(appCtx)
             }
             syncServiceLocked(appCtx)
@@ -336,6 +345,7 @@ object DynamicIslandManager {
     }
 
     fun onNotificationBlockedDuringFocus(context: Context, heldForSwat: Boolean) {
+        if (!BuildConfig.ENABLE_NOTIFICATION_BLOCKER) return
         val s = _uiState.value
         if (!s.focusCatEnabled || !s.focusLockActive || s.inUnlockQuiz) {
             if (heldForSwat) {
@@ -650,7 +660,8 @@ object DynamicIslandManager {
         val settings = FocusSettingsRepository.getCurrent(appCtx)
         FocusCatEngine.stopIfIdle()
 
-        val shouldShowSummary = showNotificationSummaryIfAvailable &&
+        val shouldShowSummary = BuildConfig.ENABLE_NOTIFICATION_BLOCKER &&
+            showNotificationSummaryIfAvailable &&
             settings.dynamicIslandEnabled &&
             settings.dynamicIslandNotificationSummaryEnabled &&
             NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()
@@ -689,7 +700,8 @@ object DynamicIslandManager {
             pendingCelebrations.clear()
             persistCelebrationQueueLocked(appCtx)
         }
-        val persistedNotifPending = settings.dynamicIslandNotificationSummaryEnabled &&
+        val persistedNotifPending = BuildConfig.ENABLE_NOTIFICATION_BLOCKER &&
+            settings.dynamicIslandNotificationSummaryEnabled &&
             prefs(appCtx).getBoolean(KEY_NOTIF_SUMMARY_PENDING, false) &&
             NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()
         if (persistedNotifPending && !_uiState.value.notificationSummaryPending) {
@@ -714,6 +726,7 @@ object DynamicIslandManager {
 
     @Synchronized
     fun showNotificationSummary(context: Context) {
+        if (!BuildConfig.ENABLE_NOTIFICATION_BLOCKER) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
@@ -737,12 +750,15 @@ object DynamicIslandManager {
             isExpanded = if (wasNotif) false else _uiState.value.isExpanded
         )
         // Clear log identically to the in-app "Done" button so unread alerts never linger in-app!
-        NotificationBlockerRepository.clearSummaryLog(appCtx)
+        if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+            NotificationBlockerRepository.clearSummaryLog(appCtx)
+        }
         syncServiceLocked(appCtx)
     }
 
     @Synchronized
     fun onNotificationSummarySettingChanged(context: Context, enabled: Boolean) {
+        if (!BuildConfig.ENABLE_NOTIFICATION_BLOCKER) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         if (!enabled && _uiState.value.notificationSummaryPending) {

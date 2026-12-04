@@ -9,12 +9,9 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.EaseInOutSine
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,6 +30,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -88,7 +86,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -103,6 +100,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.BuildConfig
 import com.example.data.DynamicIslandTheme
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
@@ -111,11 +109,8 @@ import com.example.service.FocusNotificationBlockerService
 import com.example.ui.components.DynamicIslandCalibrationScreen
 import com.example.ui.components.DynamicIslandThemeOptionCard
 import com.example.ui.components.FocusLockEmblem
-import com.example.ui.components.SanctuaryMonolithCard
 import com.example.ui.components.ThemeMiniArtPreview
 import com.example.ui.components.ThemedDivider
-import com.example.ui.components.ThemedHeroOrbitFrame
-import com.example.ui.components.ThemedProgressSegments
 import com.example.ui.components.ThemedTimerRing
 import com.example.ui.components.focusGlassPanel
 import com.example.ui.components.rememberFocusHaptics
@@ -128,12 +123,19 @@ import kotlinx.coroutines.launch
 
 private const val TOTAL_SETUP_STEPS = 5
 
+private val OnboardingCanvasColor = Color(0xFF06070B)
+private val OnboardingCardColor = Color(0xFF0E1017)
+private val OnboardingCardBorder = Color.White.copy(alpha = 0.09f)
+private val OnboardingSubtleFill = Color.White.copy(alpha = 0.05f)
+private val OnboardingTextPrimary = Color(0xFFF5F7FB)
+private val OnboardingTextSecondary = Color(0xFF9CA3B2)
+
 /**
- * First-Install Sanctuary Setup experience.
+ * First-Install Dark Minimalist Onboarding Experience.
  *
- * Uses its own bespoke **Editorial Dark Spotlight Stage** completely decoupled from
- * main-app backdrops and decorations. Guides brand-new users through welcome/restore,
- * live visual theme selection, daily focus goal calibration, and essential Android permissions.
+ * Designed as a calm, step-by-step dark-mode setup flow with a smooth top progress bar,
+ * clean step typography, and card-based permission toggles clearly explaining why each
+ * system permission is requested.
  */
 @Composable
 fun FirstInstallSetupScreen(
@@ -165,7 +167,11 @@ fun FirstInstallSetupScreen(
             } else {
                 true
             }
-            hasNotificationAccess = FocusNotificationBlockerService.isNotificationListenerEnabled(context)
+            hasNotificationAccess = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                FocusNotificationBlockerService.isNotificationListenerEnabled(context)
+            } else {
+                false
+            }
         }
     }
 
@@ -200,23 +206,27 @@ fun FirstInstallSetupScreen(
     }
 
     val scrollState = rememberScrollState()
-    val scrollOffsetProvider = remember(scrollState) { { scrollState.value.toFloat() } }
-
     LaunchedEffect(step) {
         scrollState.scrollTo(0)
     }
 
+    val targetProgress = (step + 1).toFloat() / TOTAL_SETUP_STEPS.toFloat()
+    val animatedProgress by animateFloatAsState(
+        targetValue = targetProgress,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "setup_top_progress"
+    )
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF040406))
+            .background(OnboardingCanvasColor)
             .testTag("first_install_setup_screen")
     ) {
-        SetupEditorialSpotlightBackdrop(
-            step = step,
-            palette = palette,
-            scrollOffsetProvider = scrollOffsetProvider
-        )
+        SetupMinimalBackdrop(step = step, palette = palette)
 
         Column(
             modifier = Modifier
@@ -224,179 +234,219 @@ fun FirstInstallSetupScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = 22.dp, vertical = 14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Scrollable top progress bar + center step content
+            // Fixed clean top navigation & animated linear progress bar
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 440.dp)
+                    .padding(bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    if (step > 0) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(OnboardingSubtleFill, CircleShape)
+                                .border(0.75.dp, OnboardingCardBorder, CircleShape)
+                                .clickable {
+                                    haptics.tick()
+                                    step -= 1
+                                }
+                                .testTag("setup_back_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Previous step",
+                                tint = OnboardingTextPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.size(38.dp))
+                    }
+
+                    Text(
+                        text = "STEP ${step + 1} OF $TOTAL_SETUP_STEPS",
+                        fontFamily = JetBrainsMono,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.8.sp,
+                        color = OnboardingTextSecondary
+                    )
+
+                    if (step in listOf(1, 2, 4)) {
+                        Text(
+                            text = "Skip",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = OnboardingTextSecondary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .clickable {
+                                    haptics.tick()
+                                    if (step < TOTAL_SETUP_STEPS - 1) {
+                                        step += 1
+                                    } else {
+                                        onCompleteSetup()
+                                    }
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                                .testTag("setup_skip_button")
+                        )
+                    } else {
+                        Spacer(modifier = Modifier.size(38.dp))
+                    }
+                }
+
+                // Smooth horizontal top progress track
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.09f))
+                        .testTag("setup_step_dots")
+                ) {
+                    val fillColor = if (step == 0) Color(0xFFF5A623) else palette.primary
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(animatedProgress.coerceIn(0.05f, 1f))
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(50))
+                            .background(fillColor)
+                    )
+                }
+            }
+
+            // Center scrollable content pane
             BoxWithConstraints(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
             ) {
-                val stepContentMinHeight = (maxHeight - 52.dp).coerceAtLeast(0.dp)
+                val minContentHeight = maxHeight
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(scrollState),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Top progress bar & step navigation (scrolls with page)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 420.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        if (step > 0) {
-                            IconButton(
-                                onClick = {
-                                    haptics.tick()
-                                    step -= 1
-                                },
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .testTag("setup_back_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Previous step",
-                                    tint = palette.textPrimary
-                                )
-                            }
-                        } else {
-                            Spacer(modifier = Modifier.size(44.dp))
-                        }
-
-                        // Clean editorial progress indicator
-                        ThemedProgressSegments(
-                            total = TOTAL_SETUP_STEPS,
-                            completed = step,
-                            activeIndex = step,
-                            palette = palette,
-                            modifier = Modifier
-                                .width(124.dp)
-                                .testTag("setup_step_dots")
-                        )
-
-                        Text(
-                            text = "${step + 1}/$TOTAL_SETUP_STEPS",
-                            fontFamily = JetBrainsMono,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textSecondary,
-                            modifier = Modifier.width(44.dp),
-                            textAlign = TextAlign.End
-                        )
-                    }
-
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = stepContentMinHeight),
+                            .heightIn(min = minContentHeight),
                         contentAlignment = Alignment.Center
                     ) {
-                AnimatedContent(
-                    targetState = step,
-                    transitionSpec = {
-                        val forward = targetState >= initialState
-                        (fadeIn(tween(240)) + slideInHorizontally(tween(240)) { if (forward) it / 5 else -it / 5 }) togetherWith
-                            (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { if (forward) -it / 5 else it / 5 })
-                    },
-                    label = "setup_step_content"
-                ) { activeStep ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .widthIn(max = 420.dp)
-                            .padding(vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(20.dp)
-                    ) {
-                        when (activeStep) {
-                            0 -> SetupWelcomeStep()
-                            1 -> SetupThemeStep(
-                                selectedTheme = settingsState.appTheme,
-                                onSelectTheme = { chosen ->
-                                    haptics.tap()
-                                    FocusSettingsRepository.setAppTheme(context, chosen)
-                                }
-                            )
-                            2 -> SetupDailyGoalStep(
-                                goalMinutes = settingsState.dailyGoalMinutes,
-                                onSelectGoal = { mins ->
-                                    haptics.tick()
-                                    FocusSettingsRepository.setDailyGoalMinutes(context, mins)
-                                }
-                            )
-                            3 -> SetupPermissionsStep(
-                                hasOverlay = hasOverlay,
-                                hasUsage = hasUsage,
-                                hasExactAlarm = hasExactAlarm,
-                                hasNotificationAccess = hasNotificationAccess,
-                                onRequestOverlay = {
-                                    haptics.tap()
-                                    launchSafe(
-                                        Intent(
-                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                            Uri.parse("package:${context.packageName}")
-                                        )
+                        AnimatedContent(
+                            targetState = step,
+                            transitionSpec = {
+                                val forward = targetState >= initialState
+                                (fadeIn(tween(240)) + slideInHorizontally(tween(240)) { if (forward) it / 6 else -it / 6 }) togetherWith
+                                    (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { if (forward) -it / 6 else it / 6 })
+                            },
+                            label = "setup_step_content"
+                        ) { activeStep ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .widthIn(max = 440.dp)
+                                    .padding(vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(18.dp)
+                            ) {
+                                when (activeStep) {
+                                    0 -> SetupWelcomeStep()
+                                    1 -> SetupThemeStep(
+                                        selectedTheme = settingsState.appTheme,
+                                        onSelectTheme = { chosen ->
+                                            haptics.tap()
+                                            FocusSettingsRepository.setAppTheme(context, chosen)
+                                        }
                                     )
-                                },
-                                onRequestUsage = {
-                                    haptics.tap()
-                                    launchSafe(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-                                },
-                                onRequestExactAlarm = {
-                                    haptics.tap()
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                        launchSafe(
-                                            Intent(
-                                                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                                                Uri.parse("package:${context.packageName}")
+                                    2 -> SetupDailyGoalStep(
+                                        goalMinutes = settingsState.dailyGoalMinutes,
+                                        onSelectGoal = { mins ->
+                                            haptics.tick()
+                                            FocusSettingsRepository.setDailyGoalMinutes(context, mins)
+                                        }
+                                    )
+                                    3 -> SetupPermissionsStep(
+                                        hasOverlay = hasOverlay,
+                                        hasUsage = hasUsage,
+                                        hasExactAlarm = hasExactAlarm,
+                                        hasNotificationAccess = hasNotificationAccess,
+                                        onRequestOverlay = {
+                                            haptics.tap()
+                                            launchSafe(
+                                                Intent(
+                                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                    Uri.parse("package:${context.packageName}")
+                                                )
                                             )
-                                        )
-                                    }
-                                },
-                                onRequestNotification = {
-                                    haptics.tap()
-                                    launchSafe(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                                }
-                            )
-                            else -> SetupDynamicIslandStep(
-                                settingsState = settingsState,
-                                hasOverlay = hasOverlay,
-                                onRequestOverlay = {
-                                    haptics.tap()
-                                    launchSafe(
-                                        Intent(
-                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                            Uri.parse("package:${context.packageName}")
-                                        )
+                                        },
+                                        onRequestUsage = {
+                                            haptics.tap()
+                                            launchSafe(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+                                        },
+                                        onRequestExactAlarm = {
+                                            haptics.tap()
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                                launchSafe(
+                                                    Intent(
+                                                        Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                                        Uri.parse("package:${context.packageName}")
+                                                    )
+                                                )
+                                            }
+                                        },
+                                        onRequestNotification = {
+                                            haptics.tap()
+                                            launchSafe(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                                        }
                                     )
-                                },
-                                onOpenCalibration = {
-                                    haptics.tap()
-                                    if (!settingsState.dynamicIslandEnabled) {
-                                        FocusSettingsRepository.setDynamicIslandEnabled(context, true)
-                                        DynamicIslandManager.onMasterEnabledChanged(context, true)
-                                    }
-                                    showDiCalibration = true
+                                    else -> SetupDynamicIslandStep(
+                                        settingsState = settingsState,
+                                        hasOverlay = hasOverlay,
+                                        onRequestOverlay = {
+                                            haptics.tap()
+                                            launchSafe(
+                                                Intent(
+                                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                    Uri.parse("package:${context.packageName}")
+                                                )
+                                            )
+                                        },
+                                        onOpenCalibration = {
+                                            haptics.tap()
+                                            if (!settingsState.dynamicIslandEnabled) {
+                                                FocusSettingsRepository.setDynamicIslandEnabled(context, true)
+                                                DynamicIslandManager.onMasterEnabledChanged(context, true)
+                                            }
+                                            showDiCalibration = true
+                                        }
+                                    )
                                 }
-                            )
+                            }
                         }
                     }
                 }
-                }
-                }
             }
 
-            // Bottom action dock
+            // Clean sticky bottom CTA bar
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 420.dp)
-                    .padding(top = 8.dp),
+                    .widthIn(max = 440.dp)
+                    .padding(top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -415,7 +465,7 @@ fun FirstInstallSetupScreen(
                     interactionSource = primaryInteraction,
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (step == 0) Color(0xFFF4F6FA) else palette.primary,
+                        containerColor = if (step == 0) Color(0xFFF5F7FB) else palette.primary,
                         contentColor = if (step == 0) Color(0xFF07080B) else palette.onPrimary
                     ),
                     elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
@@ -453,10 +503,10 @@ fun FirstInstallSetupScreen(
                             onOpenRestoreBackup()
                         },
                         shape = RoundedCornerShape(50),
-                        border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.16f)),
+                        border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.14f)),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = Color.White.copy(alpha = 0.03f),
-                            contentColor = Color(0xFFEAECEF)
+                            contentColor = OnboardingTextPrimary
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -472,7 +522,7 @@ fun FirstInstallSetupScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Restore Existing Backup",
-                            color = Color(0xFFEAECEF),
+                            color = OnboardingTextPrimary,
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -498,129 +548,35 @@ fun FirstInstallSetupScreen(
     }
 }
 
-/**
- * Bespoke Editorial Dark Spotlight Stage exclusive to the Welcome & Setup experience.
- *
- * Renders a serene overhead spotlight cone illuminating the FocusLock emblem stage,
- * delicate concentric aperture rings on Step 0, and a quiet stage horizon rule—completely
- * independent of main-app theme decorations while gently harmonizing its spotlight tone
- * when the user previews themes on Steps 1–3.
- */
 @Composable
-private fun SetupEditorialSpotlightBackdrop(
+private fun SetupMinimalBackdrop(
     step: Int,
-    palette: FocusThemePalette,
-    scrollOffsetProvider: () -> Float = { 0f }
+    palette: FocusThemePalette
 ) {
-    val transition = rememberInfiniteTransition(label = "setup_editorial_spotlight")
-    val breath by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 7400, easing = EaseInOutSine),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "setup_spotlight_breath"
-    )
-
-    val stageTint by animateColorAsState(
-        targetValue = when {
-            step == 0 -> Color(0xFFDCE5F5)
-            palette.isNothingDot -> palette.primary
-            palette.isSolarAmber -> palette.primary
-            else -> Color(0xFFCEDCF2)
-        },
+    val ambientTint by animateColorAsState(
+        targetValue = if (step == 0) Color(0xFFF5A623) else palette.primary,
         animationSpec = tween(420),
-        label = "setup_stage_tint"
+        label = "setup_ambient_tint"
     )
-
-    val apertureVisibility by animateFloatAsState(
-        targetValue = if (step == 0) 1f else 0f,
-        animationSpec = tween(380),
-        label = "setup_aperture_visibility"
-    )
-
     Canvas(modifier = Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
-
-        // Pitch-obsidian architectural base
-        drawRect(color = Color(0xFF040406))
-
-        val scrollOffsetPx = scrollOffsetProvider().coerceAtLeast(0f)
-
-        // 1. Soft descending overhead editorial spotlight cone (scrolls with page)
-        val conePath = Path().apply {
-            moveTo(w * 0.34f, -scrollOffsetPx)
-            lineTo(w * 0.66f, -scrollOffsetPx)
-            lineTo(w * 0.94f, h * 0.56f - scrollOffsetPx)
-            lineTo(w * 0.06f, h * 0.56f - scrollOffsetPx)
-            close()
-        }
-        if (h * 0.56f - scrollOffsetPx > 0f) {
-            drawPath(
-                path = conePath,
-                brush = Brush.verticalGradient(
-                    0.0f to Color.White.copy(alpha = 0.085f + breath * 0.022f),
-                    0.38f to stageTint.copy(alpha = 0.042f + breath * 0.014f),
-                    0.82f to stageTint.copy(alpha = 0.010f),
-                    1.0f to Color.Transparent,
-                    startY = -scrollOffsetPx,
-                    endY = h * 0.56f - scrollOffsetPx
-                )
-            )
-        }
-
-        // 2. Centered radial illumination pool behind the emblem / hero stage
-        val stageCenter = Offset(w * 0.5f, h * (if (step == 0) 0.255f else 0.18f) - scrollOffsetPx)
-        val poolRadius = (minOf(w, h) * 0.68f).coerceAtLeast(1f)
-        if (stageCenter.y + poolRadius > 0f) {
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        stageTint.copy(alpha = (if (step == 0) 0.13f else 0.105f) + breath * 0.03f),
-                        stageTint.copy(alpha = 0.035f),
-                        Color.Transparent
-                    ),
-                    center = stageCenter,
-                    radius = poolRadius
+        drawRect(color = OnboardingCanvasColor)
+        val topCenter = Offset(w * 0.5f, h * 0.16f)
+        val radius = (maxOf(w, h) * 0.55f).coerceAtLeast(1f)
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    ambientTint.copy(alpha = if (step == 0) 0.085f else 0.065f),
+                    ambientTint.copy(alpha = 0.018f),
+                    Color.Transparent
                 ),
-                radius = poolRadius,
-                center = stageCenter
-            )
-        }
-
-        // Warm subtle solar-eclipse echo right behind the emblem on Step 0 (no concentric rings)
-        if (apertureVisibility > 0.01f) {
-            val warmRadius = (minOf(w, h) * 0.34f).coerceAtLeast(1f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFFF5A623).copy(alpha = (0.085f + breath * 0.025f) * apertureVisibility),
-                        Color.Transparent
-                    ),
-                    center = stageCenter,
-                    radius = warmRadius
-                ),
-                radius = warmRadius,
-                center = stageCenter
-            )
-        }
-
-        // 3. Quiet architectural floor hairline grounding the bottom action dock
-        val floorY = h * 0.825f
-        drawLine(
-            brush = Brush.horizontalGradient(
-                0.0f to Color.Transparent,
-                0.28f to Color.White.copy(alpha = 0.06f),
-                0.50f to stageTint.copy(alpha = 0.14f),
-                0.72f to Color.White.copy(alpha = 0.06f),
-                1.0f to Color.Transparent
+                center = topCenter,
+                radius = radius
             ),
-            start = Offset(w * 0.08f, floorY),
-            end = Offset(w * 0.92f, floorY),
-            strokeWidth = 0.75.dp.toPx()
+            radius = radius,
+            center = topCenter
         )
     }
 }
@@ -628,148 +584,130 @@ private fun SetupEditorialSpotlightBackdrop(
 @Composable
 private fun SetupWelcomeStep() {
     val palette = LocalFocusTheme.current
-    val welcomeCardShape = remember { RoundedCornerShape(26.dp) }
-
-    Box(
-        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        FocusLockEmblem(
-            size = 124.dp,
-            showAmbientGlow = true,
-            accentOverride = Color(0xFFF5A623)
-        )
-    }
 
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = "BUILT FOR DEEP FOCUS",
-            fontFamily = JetBrainsMono,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 2.4.sp,
-            color = Color(0xFFF5A623)
-        )
-        Text(
-            text = "Welcome to FocusLock",
-            fontFamily = palette.displayFont,
-            fontSize = 30.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.5).sp,
-            color = Color(0xFFF6F7FA),
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = "Quiet the noise, stay locked into what matters, and keep every stat private on your device.",
-            fontFamily = palette.bodyFont,
-            fontSize = 14.sp,
-            lineHeight = 20.5.sp,
-            color = Color(0xFFA0A6B4),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 10.dp)
-        )
-    }
-
-    // Bespoke editorial dark monolith card (clean neutral obsidian, zero main-app theme clutter)
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(welcomeCardShape)
-            .background(Color(0xD80B0C10), welcomeCardShape)
-            .border(
-                width = 0.85.dp,
-                brush = Brush.verticalGradient(
-                    0.0f to Color.White.copy(alpha = 0.16f),
-                    0.35f to Color.White.copy(alpha = 0.06f),
-                    1.0f to Color.White.copy(alpha = 0.04f)
-                ),
-                shape = welcomeCardShape
-            )
-            .padding(horizontal = 18.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        SetupPillarRow(
-            icon = Icons.Outlined.Psychology,
-            title = "10-Question Mindful Unlock",
-            subtitle = "Infinite non-repeating mental challenges replace passwords"
-        )
-        SetupEditorialHairline()
-        SetupPillarRow(
-            icon = Icons.Outlined.Schedule,
-            title = "Automated Focus Schedules",
-            subtitle = "Lock in automatically on your daily routine and release on time"
-        )
-        SetupEditorialHairline()
-        SetupPillarRow(
-            icon = Icons.Outlined.Shield,
-            title = "100% On-Device & Portable",
-            subtitle = "Zero cloud accounts — export or restore your full archive anytime"
-        )
-    }
-}
-
-@Composable
-private fun SetupEditorialHairline() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(
-                Brush.horizontalGradient(
-                    0.0f to Color.Transparent,
-                    0.20f to Color.White.copy(alpha = 0.08f),
-                    0.50f to Color.White.copy(alpha = 0.11f),
-                    0.80f to Color.White.copy(alpha = 0.08f),
-                    1.0f to Color.Transparent
-                )
-            )
-    )
-}
-
-@Composable
-private fun SetupPillarRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String
-) {
-    val palette = LocalFocusTheme.current
-    Row(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(13.dp)
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.06f))
-                .border(0.75.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+                .size(92.dp)
+                .clip(RoundedCornerShape(28.dp))
+                .background(OnboardingCardColor)
+                .border(1.dp, OnboardingCardBorder, RoundedCornerShape(28.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            FocusLockEmblem(
+                size = 64.dp,
+                showAmbientGlow = false,
+                accentOverride = Color(0xFFF5A623)
+            )
+        }
+
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "DEEP FOCUS SANCTUARY",
+                fontFamily = JetBrainsMono,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 2.2.sp,
+                color = Color(0xFFF5A623)
+            )
+            Text(
+                text = "Reclaim your attention",
+                fontFamily = palette.displayFont,
+                fontSize = 29.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.6).sp,
+                color = OnboardingTextPrimary,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Stay inside essential apps only, track calm deep-work streaks, and keep 100% of your data offline.",
+                fontSize = 13.5.sp,
+                lineHeight = 20.sp,
+                color = OnboardingTextSecondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+        }
+    }
+
+    // Minimalist Bento Highlights Stack
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        WelcomeBentoFeatureCard(
+            icon = Icons.Outlined.Psychology,
+            accent = Color(0xFFF5A623),
+            title = "10-Question Mindful Unlock",
+            description = "Replace muscle-memory passwords with infinite fresh mental resets."
+        )
+        WelcomeBentoFeatureCard(
+            icon = Icons.Outlined.Schedule,
+            accent = Color(0xFF8FB8FF),
+            title = "Scheduled Deep Work",
+            description = "Lock automatically on your routine and release on time with zero friction."
+        )
+        WelcomeBentoFeatureCard(
+            icon = Icons.Outlined.Shield,
+            accent = Color(0xFF4ADE80),
+            title = "Zero Cloud · Full Backup",
+            description = "Everything lives strictly on your phone. Export or restore in one tap."
+        )
+    }
+}
+
+@Composable
+private fun WelcomeBentoFeatureCard(
+    icon: ImageVector,
+    accent: Color,
+    title: String,
+    description: String
+) {
+    val shape = RoundedCornerShape(22.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(OnboardingCardColor, shape)
+            .border(1.dp, OnboardingCardBorder, shape)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(accent.copy(alpha = 0.12f))
+                .border(0.75.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(13.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color(0xFFF5A623),
-                modifier = Modifier.size(18.dp)
+                tint = accent,
+                modifier = Modifier.size(19.dp)
             )
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = title,
-                fontFamily = palette.bodyFont,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFFF3F5F9)
+                color = OnboardingTextPrimary
             )
             Text(
-                text = subtitle,
-                fontFamily = palette.bodyFont,
+                text = description,
                 fontSize = 12.sp,
                 lineHeight = 16.5.sp,
-                color = Color(0xFF98A0AE)
+                color = OnboardingTextSecondary
             )
         }
     }
@@ -782,46 +720,12 @@ private fun SetupThemeStep(
 ) {
     val palette = LocalFocusTheme.current
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(palette.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.Palette,
-                contentDescription = null,
-                tint = palette.primary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Text(
-            text = "CHOOSE YOUR ATMOSPHERE",
-            fontFamily = JetBrainsMono,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.8.sp,
-            color = palette.primary
-        )
-        Text(
-            text = "Select Visual Theme",
-            fontFamily = palette.displayFont,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            color = palette.textPrimary
-        )
-        Text(
-            text = "Every lock screen, ring, and keypad adapts to your chosen craft.",
-            fontSize = 13.5.sp,
-            color = palette.textSecondary,
-            textAlign = TextAlign.Center
-        )
-    }
+    StepSectionHeader(
+        icon = Icons.Outlined.Palette,
+        eyebrow = "VISUAL CRAFT",
+        title = "Choose Your Atmosphere",
+        subtitle = "Every lock card, progress ring, and keypad adapts seamlessly."
+    )
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -830,7 +734,7 @@ private fun SetupThemeStep(
         AppVisualTheme.entries.forEach { theme ->
             val preview = remember(theme) { FocusThemePalette.from(theme) }
             val isSelected = theme == selectedTheme
-            val cardShape = RoundedCornerShape(24.dp)
+            val cardShape = RoundedCornerShape(22.dp)
 
             Row(
                 modifier = Modifier
@@ -852,8 +756,8 @@ private fun SetupThemeStep(
                     theme = theme,
                     isSelected = isSelected,
                     modifier = Modifier
-                        .width(92.dp)
-                        .height(58.dp)
+                        .width(90.dp)
+                        .height(56.dp)
                 )
 
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -891,7 +795,7 @@ private fun SetupThemeStep(
                         imageVector = Icons.Outlined.CheckCircle,
                         contentDescription = "Selected",
                         tint = palette.primary,
-                        modifier = Modifier.size(22.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }
@@ -916,62 +820,42 @@ private fun SetupDailyGoalStep(
         }
     }
     val ringFraction = (goalMinutes.toFloat() / 360f).coerceIn(0.10f, 1f)
+    val cardShape = RoundedCornerShape(26.dp)
+
+    StepSectionHeader(
+        icon = Icons.Outlined.Schedule,
+        eyebrow = "DAILY CADENCE",
+        title = "Set Your Daily Goal",
+        subtitle = "Pick a comfortable target. You can refine it anytime in Settings."
+    )
 
     Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(OnboardingCardColor, cardShape)
+            .border(1.dp, OnboardingCardBorder, cardShape)
+            .padding(horizontal = 20.dp, vertical = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Text(
-            text = "DAILY CADENCE",
-            fontFamily = JetBrainsMono,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.8.sp,
-            color = palette.primary
-        )
-        Text(
-            text = "Set Your Daily Goal",
-            fontFamily = palette.displayFont,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            color = palette.textPrimary
-        )
-        Text(
-            text = "You can refine this anytime in Settings.",
-            fontSize = 13.5.sp,
-            color = palette.textSecondary,
-            textAlign = TextAlign.Center
-        )
-    }
-
-    SanctuaryMonolithCard(
-        palette = palette,
-        cornerRadius = 30.dp,
-        contentPaddingHorizontal = 20.dp,
-        contentPaddingVertical = 22.dp,
-        verticalSpacing = 18.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        ThemedHeroOrbitFrame(
-            modifier = Modifier.size(204.dp),
-            palette = palette
+        Box(
+            modifier = Modifier.size(164.dp),
+            contentAlignment = Alignment.Center
         ) {
             ThemedTimerRing(
                 progress = ringFraction,
-                size = 176.dp,
-                palette = palette
+                size = 164.dp,
+                palette = palette,
+                modifier = Modifier.fillMaxSize()
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = formattedGoal,
-                        fontFamily = palette.numeralFont,
-                        fontSize = 34.sp,
+                        fontFamily = palette.displayFont,
+                        fontSize = 31.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary,
-                        modifier = Modifier.testTag("setup_goal_value_text")
+                        color = palette.textPrimary
                     )
                     Text(
                         text = "PER DAY",
@@ -992,15 +876,17 @@ private fun SetupDailyGoalStep(
             IconButton(
                 onClick = { onSelectGoal((goalMinutes - 15L).coerceAtLeast(15L)) },
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
-                    .background(palette.surfaceElevated)
+                    .background(OnboardingSubtleFill)
+                    .border(0.75.dp, OnboardingCardBorder, CircleShape)
                     .testTag("setup_goal_minus")
             ) {
                 Icon(
                     imageVector = Icons.Filled.Remove,
                     contentDescription = "Decrease goal by 15 minutes",
-                    tint = palette.textPrimary
+                    tint = palette.textPrimary,
+                    modifier = Modifier.size(18.dp)
                 )
             }
             Text(
@@ -1012,20 +898,22 @@ private fun SetupDailyGoalStep(
             IconButton(
                 onClick = { onSelectGoal((goalMinutes + 15L).coerceAtMost(720L)) },
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(44.dp)
                     .clip(CircleShape)
-                    .background(palette.surfaceElevated)
+                    .background(OnboardingSubtleFill)
+                    .border(0.75.dp, OnboardingCardBorder, CircleShape)
                     .testTag("setup_goal_plus")
             ) {
                 Icon(
                     imageVector = Icons.Filled.Add,
                     contentDescription = "Increase goal by 15 minutes",
-                    tint = palette.textPrimary
+                    tint = palette.textPrimary,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
 
-        // Quick preset chips
+        // Equal-width preset chips
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1037,12 +925,12 @@ private fun SetupDailyGoalStep(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp)
+                        .height(38.dp)
                         .clip(chipShape)
-                        .background(if (active) palette.primary else palette.background.copy(alpha = 0.5f), chipShape)
+                        .background(if (active) palette.primary else OnboardingSubtleFill, chipShape)
                         .border(
                             width = 0.75.dp,
-                            color = if (active) palette.primary else palette.borderHighlight.copy(alpha = 0.5f),
+                            color = if (active) palette.primary else OnboardingCardBorder,
                             shape = chipShape
                         )
                         .clickable { onSelectGoal(preset) }
@@ -1073,181 +961,182 @@ private fun SetupPermissionsStep(
     onRequestExactAlarm: () -> Unit,
     onRequestNotification: () -> Unit
 ) {
-    val palette = LocalFocusTheme.current
+    val requiredGrantedCount = listOf(hasOverlay, hasUsage).count { it }
+
+    StepSectionHeader(
+        icon = Icons.Outlined.Shield,
+        eyebrow = "SYSTEM GUARDRAILS · $requiredGrantedCount/2 REQUIRED",
+        title = "Grant Core Access",
+        subtitle = "All checks stay strictly on-device. Toggle any card to open Android settings."
+    )
 
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(
-            text = "SYSTEM GUARDRAILS",
-            fontFamily = JetBrainsMono,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.8.sp,
-            color = palette.primary
-        )
-        Text(
-            text = "Essential Permissions",
-            fontFamily = palette.displayFont,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            color = palette.textPrimary
-        )
-        Text(
-            text = "Grant Overlay & Usage Access so FocusLock can hold your focus screen reliably.",
-            fontSize = 13.5.sp,
-            color = palette.textSecondary,
-            textAlign = TextAlign.Center
-        )
-    }
-
-    SanctuaryMonolithCard(
-        palette = palette,
-        cornerRadius = 28.dp,
-        contentPaddingHorizontal = 16.dp,
-        contentPaddingVertical = 16.dp,
-        verticalSpacing = 12.dp,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        SetupPermissionRow(
+        SetupPermissionCard(
             icon = Icons.Outlined.Layers,
             title = "Display Over Other Apps",
-            subtitle = "Required to show the focus lock screen",
+            explanation = "Required to render your focus lock screen above other apps until your focus session completes.",
             granted = hasOverlay,
             required = true,
-            onGrant = onRequestOverlay,
+            onToggleRequest = onRequestOverlay,
             testTag = "setup_perm_overlay"
         )
-        ThemedDivider(palette = palette)
-        SetupPermissionRow(
+
+        SetupPermissionCard(
             icon = Icons.Outlined.QueryStats,
             title = "Usage Access",
-            subtitle = "Required to detect non-allowed app switches",
+            explanation = "Required to notice if you leave an allowed essential app so FocusLock can return you safely.",
             granted = hasUsage,
             required = true,
-            onGrant = onRequestUsage,
+            onToggleRequest = onRequestUsage,
             testTag = "setup_perm_usage"
         )
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            ThemedDivider(palette = palette)
-            SetupPermissionRow(
+            SetupPermissionCard(
                 icon = Icons.Outlined.Alarm,
                 title = "Exact Alarms",
-                subtitle = "Starts scheduled focus locks on the exact minute",
+                explanation = "Optional — lets scheduled focus blocks lock and release on the exact minute.",
                 granted = hasExactAlarm,
                 required = false,
-                onGrant = onRequestExactAlarm,
+                onToggleRequest = onRequestExactAlarm,
                 testTag = "setup_perm_alarms"
             )
         }
-        ThemedDivider(palette = palette)
-        SetupPermissionRow(
-            icon = Icons.Outlined.NotificationsOff,
-            title = "Notification Shield",
-            subtitle = "Optional — silences distracting alerts while locked",
-            granted = hasNotificationAccess,
-            required = false,
-            onGrant = onRequestNotification,
-            testTag = "setup_perm_notifications"
-        )
+
+        if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+            SetupPermissionCard(
+                icon = Icons.Outlined.NotificationsOff,
+                title = "Notification Access",
+                explanation = "Optional — only used while locked to silence alerts and compile your post-session Notification Summary.",
+                granted = hasNotificationAccess,
+                required = false,
+                onToggleRequest = onRequestNotification,
+                testTag = "setup_perm_notifications"
+            )
+        }
     }
 }
 
 @Composable
-private fun SetupPermissionRow(
+private fun SetupPermissionCard(
     icon: ImageVector,
     title: String,
-    subtitle: String,
+    explanation: String,
     granted: Boolean,
     required: Boolean,
-    onGrant: () -> Unit,
+    onToggleRequest: () -> Unit,
     testTag: String
 ) {
     val palette = LocalFocusTheme.current
-    val pillShape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(22.dp)
+    val borderColor by animateColorAsState(
+        targetValue = if (granted) palette.success.copy(alpha = 0.45f) else OnboardingCardBorder,
+        animationSpec = tween(220),
+        label = "perm_card_border"
+    )
+    val cardBg = if (granted) {
+        palette.success.copy(alpha = 0.06f)
+    } else {
+        OnboardingCardColor
+    }
 
-    Row(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(shape)
+            .background(cardBg, shape)
+            .border(1.dp, borderColor, shape)
+            .clickable(onClick = onToggleRequest)
+            .padding(horizontal = 15.dp, vertical = 14.dp)
             .testTag(testTag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(if (granted) palette.success.copy(alpha = 0.16f) else palette.primaryContainer),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(
-                imageVector = if (granted) Icons.Outlined.CheckCircle else icon,
-                contentDescription = null,
-                tint = if (granted) palette.success else palette.primary,
-                modifier = Modifier.size(19.dp)
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (granted) palette.success.copy(alpha = 0.16f) else palette.primaryContainer
+                    ),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = title,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                Icon(
+                    imageVector = if (granted) Icons.Outlined.CheckCircle else icon,
+                    contentDescription = null,
+                    tint = if (granted) palette.success else palette.primary,
+                    modifier = Modifier.size(19.dp)
                 )
-                if (required && !granted) {
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Text(
-                        text = "REQUIRED",
+                        text = title,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = OnboardingTextPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Text(
+                        text = if (required) "REQUIRED" else "OPTIONAL",
                         fontFamily = JetBrainsMono,
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.primary
+                        color = if (granted) {
+                            palette.success
+                        } else if (required) {
+                            palette.primary
+                        } else {
+                            OnboardingTextSecondary
+                        },
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (granted) {
+                                    palette.success.copy(alpha = 0.14f)
+                                } else if (required) {
+                                    palette.primary.copy(alpha = 0.14f)
+                                } else {
+                                    OnboardingSubtleFill
+                                }
+                            )
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
             }
-            Text(
-                text = subtitle,
-                fontSize = 11.5.sp,
-                color = palette.textSecondary,
-                maxLines = 2
+
+            Switch(
+                checked = granted,
+                onCheckedChange = { onToggleRequest() },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = OnboardingCanvasColor,
+                    checkedTrackColor = palette.success,
+                    uncheckedThumbColor = OnboardingTextSecondary,
+                    uncheckedTrackColor = OnboardingSubtleFill,
+                    uncheckedBorderColor = OnboardingCardBorder
+                )
             )
         }
 
-        if (granted) {
-            Text(
-                text = "Active",
-                fontFamily = JetBrainsMono,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = palette.success,
-                modifier = Modifier
-                    .clip(pillShape)
-                    .background(palette.success.copy(alpha = 0.14f), pillShape)
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-            )
-        } else {
-            Box(
-                modifier = Modifier
-                    .clip(pillShape)
-                    .background(palette.primary, pillShape)
-                    .clickable(onClick = onGrant)
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
-            ) {
-                Text(
-                    text = "Allow",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.onPrimary
-                )
-            }
-        }
+        Text(
+            text = explanation,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            color = OnboardingTextSecondary
+        )
     }
 }
 
@@ -1263,59 +1152,24 @@ private fun SetupDynamicIslandStep(
     val haptics = rememberFocusHaptics()
     val islandEnabled = settingsState.dynamicIslandEnabled
     val catEnabled = settingsState.dynamicIslandCatEnabled
+    val cardShape = RoundedCornerShape(24.dp)
+
+    StepSectionHeader(
+        icon = Icons.Outlined.CenterFocusWeak,
+        eyebrow = "SMART CUTOUT PILL",
+        title = "Dynamic Island Setup",
+        subtitle = "Align your live cutout pill and meet your Focus Cat companion."
+    )
 
     Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
-                .background(palette.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.CenterFocusWeak,
-                contentDescription = null,
-                tint = palette.primary,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Text(
-            text = "SMART CAMERA PILL",
-            fontFamily = JetBrainsMono,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.8.sp,
-            color = palette.primary
-        )
-        Text(
-            text = "Dynamic Island Setup",
-            fontFamily = palette.displayFont,
-            fontSize = 26.sp,
-            fontWeight = FontWeight.Bold,
-            color = palette.textPrimary,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = "Line up the floating pill with your camera cutout and meet your Focus Cat companion.",
-            fontSize = 13.5.sp,
-            lineHeight = 19.sp,
-            color = palette.textSecondary,
-            textAlign = TextAlign.Center
-        )
-    }
-
-    SanctuaryMonolithCard(
-        palette = palette,
-        cornerRadius = 28.dp,
-        contentPaddingHorizontal = 16.dp,
-        contentPaddingVertical = 16.dp,
-        verticalSpacing = 14.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("setup_dynamic_island_card")
+            .clip(cardShape)
+            .background(OnboardingCardColor, cardShape)
+            .border(1.dp, OnboardingCardBorder, cardShape)
+            .padding(16.dp)
+            .testTag("setup_dynamic_island_card"),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Master toggle
         Row(
@@ -1333,13 +1187,17 @@ private fun SetupDynamicIslandStep(
                     text = "Enable Dynamic Island",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = palette.textPrimary
+                    color = OnboardingTextPrimary
                 )
                 Text(
-                    text = "Live controls, countdowns & missed alerts at your cutout",
+                    text = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                        "Live controls, countdowns & missed alerts at your cutout"
+                    } else {
+                        "Live controls, countdowns & quick return at your cutout"
+                    },
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
-                    color = palette.textSecondary
+                    color = OnboardingTextSecondary
                 )
             }
             Switch(
@@ -1352,8 +1210,8 @@ private fun SetupDynamicIslandStep(
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = palette.onPrimary,
                     checkedTrackColor = palette.primary,
-                    uncheckedThumbColor = palette.textSecondary,
-                    uncheckedTrackColor = palette.surfaceElevated,
+                    uncheckedThumbColor = OnboardingTextSecondary,
+                    uncheckedTrackColor = OnboardingSubtleFill,
                     uncheckedBorderColor = Color.Transparent
                 ),
                 modifier = Modifier.testTag("setup_di_master_switch")
@@ -1378,13 +1236,17 @@ private fun SetupDynamicIslandStep(
                     text = "Focus Cat Companion",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (islandEnabled) palette.textPrimary else palette.textSecondary
+                    color = if (islandEnabled) OnboardingTextPrimary else OnboardingTextSecondary
                 )
                 Text(
-                    text = "A live ginger tabby that purrs, swats alerts & judges unlock quizzes",
+                    text = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                        "A live ginger tabby that purrs, swats alerts & judges quizzes"
+                    } else {
+                        "A live ginger tabby companion that purrs & reacts to quizzes"
+                    },
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
-                    color = palette.textSecondary
+                    color = OnboardingTextSecondary
                 )
             }
             Switch(
@@ -1393,22 +1255,20 @@ private fun SetupDynamicIslandStep(
                 onCheckedChange = { enabled ->
                     haptics.toggle(enabled)
                     FocusSettingsRepository.setDynamicIslandCatEnabled(context, enabled)
-                    DynamicIslandManager.onCatEnabledChanged(context, enabled)
                 },
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = palette.onPrimary,
                     checkedTrackColor = palette.primary,
-                    uncheckedThumbColor = palette.textSecondary,
-                    uncheckedTrackColor = palette.surfaceElevated,
+                    uncheckedThumbColor = OnboardingTextSecondary,
+                    uncheckedTrackColor = OnboardingSubtleFill,
                     uncheckedBorderColor = Color.Transparent
-                ),
-                modifier = Modifier.testTag("setup_di_cat_switch")
+                )
             )
         }
 
         ThemedDivider(palette = palette)
 
-        // Style picker (Dot vs Material You)
+        // Style picker
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1419,7 +1279,7 @@ private fun SetupDynamicIslandStep(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 1.4.sp,
-                color = palette.textSecondary
+                color = OnboardingTextSecondary
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1442,11 +1302,10 @@ private fun SetupDynamicIslandStep(
 
         ThemedDivider(palette = palette)
 
-        // Direct Customize Position & Size button (opens white calibration studio)
         if (hasOverlay) {
             Button(
                 onClick = onOpenCalibration,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = palette.primaryContainer,
                     contentColor = palette.primary
@@ -1472,7 +1331,7 @@ private fun SetupDynamicIslandStep(
         } else {
             OutlinedButton(
                 onClick = onRequestOverlay,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.65f)),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = palette.primary
@@ -1500,8 +1359,62 @@ private fun SetupDynamicIslandStep(
     Text(
         text = "You can adjust every island and slider anytime in Settings → Dynamic Island.",
         fontSize = 11.5.sp,
-        color = palette.textSecondary.copy(alpha = 0.85f),
+        color = OnboardingTextSecondary.copy(alpha = 0.85f),
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = 12.dp)
     )
+}
+
+@Composable
+private fun StepSectionHeader(
+    icon: ImageVector,
+    eyebrow: String,
+    title: String,
+    subtitle: String
+) {
+    val palette = LocalFocusTheme.current
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.primaryContainer)
+                .border(0.75.dp, palette.primary.copy(alpha = 0.25f), RoundedCornerShape(14.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = palette.primary,
+                modifier = Modifier.size(21.dp)
+            )
+        }
+        Text(
+            text = eyebrow,
+            fontFamily = JetBrainsMono,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 1.8.sp,
+            color = palette.primary
+        )
+        Text(
+            text = title,
+            fontFamily = palette.displayFont,
+            fontSize = 25.sp,
+            fontWeight = FontWeight.Bold,
+            color = OnboardingTextPrimary,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = subtitle,
+            fontSize = 13.sp,
+            lineHeight = 18.5.sp,
+            color = OnboardingTextSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 6.dp)
+        )
+    }
 }

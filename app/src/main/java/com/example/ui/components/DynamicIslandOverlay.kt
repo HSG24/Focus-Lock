@@ -379,28 +379,32 @@ fun DynamicIslandExpandedOnlyRoot(
     }
 
     CompositionLocalProvider(LocalFocusTheme provides spec.palette) {
-        ExpandedLargeIslandOverlay(
-            uiState = uiState,
-            spec = spec,
-            blockerState = blockerState,
-            catState = catState,
-            nowMs = nowMs,
-            anchorGeometry = anchorGeometry,
-            isPassThroughTopWindow = isPassThroughTopWindow,
-            onCollapse = onSwipeCollapse,
-            onOutsideClick = onOutsideClick,
-            onStartScheduleNow = onStartScheduleNow,
-            onDelayScheduleTenMin = onDelayScheduleTenMin,
-            onDismissNotificationSummary = onDismissNotificationSummary,
-            onDismissCelebration = onDismissCelebration,
-            onReturnToLock = onReturnToLock,
-            onPetCat = onPetCat,
-            onFeedCat = onFeedCat,
-            onSendButterflies = onSendButterflies,
-            onSendBubbles = onSendBubbles,
-            onTouchCat = onTouchCat,
-            onReleaseCatTouch = onReleaseCatTouch
-        )
+        if (!uiState.isEffectivelyExpanded) {
+            Box(modifier = Modifier.size(0.dp))
+        } else {
+            ExpandedLargeIslandOverlay(
+                uiState = uiState,
+                spec = spec,
+                blockerState = blockerState,
+                catState = catState,
+                nowMs = nowMs,
+                anchorGeometry = anchorGeometry,
+                isPassThroughTopWindow = isPassThroughTopWindow,
+                onCollapse = onSwipeCollapse,
+                onOutsideClick = onOutsideClick,
+                onStartScheduleNow = onStartScheduleNow,
+                onDelayScheduleTenMin = onDelayScheduleTenMin,
+                onDismissNotificationSummary = onDismissNotificationSummary,
+                onDismissCelebration = onDismissCelebration,
+                onReturnToLock = onReturnToLock,
+                onPetCat = onPetCat,
+                onFeedCat = onFeedCat,
+                onSendButterflies = onSendButterflies,
+                onSendBubbles = onSendBubbles,
+                onTouchCat = onTouchCat,
+                onReleaseCatTouch = onReleaseCatTouch
+            )
+        }
     }
 }
 
@@ -588,26 +592,8 @@ fun SmallDynamicIslandPill(
         return
     }
 
-    val hostView = LocalView.current
-    val density = LocalDensity.current
-    val centerStartDp = (screenWidthDp - pillWidthDp) * 0.5f
-    val availableShiftDp = (centerStartDp - 8f).coerceAtLeast(0f)
-    val expectedScreenLeftDp = (centerStartDp + settings.dynamicIslandOffsetXFraction.coerceIn(-1f, 1f) * availableShiftDp)
-        .coerceIn(8f, (screenWidthDp - pillWidthDp - 8f).coerceAtLeast(8f))
-    val expectedScreenTopDp = settings.dynamicIslandTopOffsetDp.toFloat()
-
     Box(
         modifier = modifier
-            .offset {
-                val lp = hostView.rootView.layoutParams as? WindowManager.LayoutParams
-                if (lp != null && lp.width == WindowManager.LayoutParams.MATCH_PARENT) {
-                    val xOff = ((expectedScreenLeftDp - DynamicIslandDimensions.SMALL_TOUCH_APRON_H_DP) * density.density - lp.x).roundToInt()
-                    val yOff = (expectedScreenTopDp * density.density - lp.y).roundToInt()
-                    IntOffset(xOff, yOff)
-                } else {
-                    IntOffset.Zero
-                }
-            }
             .testTag("small_dynamic_island_pill")
             .clickable(
                 interactionSource = interactionSource,
@@ -1408,17 +1394,13 @@ private fun ExpandedLargeIslandOverlay(
                 .padding(top = currentTopDp.dp)
                 .offset { IntOffset(with(density) { curLeftDp.dp.roundToPx() }, 0) }
         } else {
-            // Subtract live host WindowManager (x, y) during placement so shrinking to smallParams
-            // never double-offsets the pill to the right on the frame WindowManager updates layout.
+            // expandedOverlayContainer permanently anchors at (0, 0) MATCH_PARENT; use direct coordinates.
             Modifier
                 .align(Alignment.TopStart)
                 .offset {
-                    val lp = hostView.rootView.layoutParams as? WindowManager.LayoutParams
-                    val hx = lp?.x ?: 0
-                    val hy = lp?.y ?: 0
                     IntOffset(
-                        x = with(density) { curLeftDp.dp.roundToPx() } - hx,
-                        y = with(density) { currentTopDp.dp.roundToPx() } - hy
+                        x = with(density) { curLeftDp.dp.roundToPx() },
+                        y = with(density) { currentTopDp.dp.roundToPx() }
                     )
                 }
         }

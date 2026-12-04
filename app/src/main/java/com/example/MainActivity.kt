@@ -165,7 +165,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun presentUnlockSummary() {
-        NotificationBlockerRepository.openLastSummarySheet(this)
+        if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+            NotificationBlockerRepository.openLastSummarySheet(this)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -661,7 +663,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
 
-                    if (blockerState.showSummarySheet) {
+                    if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER && blockerState.showSummarySheet) {
                         BlockedSummaryBottomSheet(
                             blockerState = blockerState,
                             onDoneClearLog = {

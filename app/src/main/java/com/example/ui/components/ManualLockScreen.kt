@@ -54,6 +54,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import com.example.BuildConfig
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -545,16 +546,18 @@ private fun ManualLockedOverview(
                         palette = palette,
                         modifier = Modifier.weight(1f)
                     )
-                    SanctuaryBentoTile(
-                        icon = Icons.Outlined.NotificationsOff,
-                        iconTint = if (silencedCount > 0) palette.primary else palette.textSecondary,
-                        value = "$silencedCount",
-                        valueColor = palette.textPrimary,
-                        label = "SILENCED",
-                        scale = 1f,
-                        palette = palette,
-                        modifier = Modifier.weight(1f)
-                    )
+                    if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                        SanctuaryBentoTile(
+                            icon = Icons.Outlined.NotificationsOff,
+                            iconTint = if (silencedCount > 0) palette.primary else palette.textSecondary,
+                            value = "$silencedCount",
+                            valueColor = palette.textPrimary,
+                            label = "SILENCED",
+                            scale = 1f,
+                            palette = palette,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
 

@@ -58,6 +58,7 @@ import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.AlertDialog
+import com.example.BuildConfig
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -199,7 +200,11 @@ fun SettingsScreen(
         hasOverlayPermission = FocusSettingsRepository.canDrawOverlaysAsync(context)
         hasUsagePermission = FocusSettingsRepository.hasUsageStatsPermissionAsync(context)
         hasExactAlarmPermission = ScheduleAlarmScheduler.canScheduleExactAlarms(context)
-        hasNotificationAccess = FocusNotificationBlockerService.isNotificationListenerEnabled(context)
+        hasNotificationAccess = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+            FocusNotificationBlockerService.isNotificationListenerEnabled(context)
+        } else {
+            false
+        }
         hasAccessibilityGuard = FocusPowerBlockerAccessibilityService.isPowerBlockerAccessibilityEnabled(context)
     }
 
@@ -210,7 +215,11 @@ fun SettingsScreen(
                     hasOverlayPermission = FocusSettingsRepository.canDrawOverlaysAsync(context)
                     hasUsagePermission = FocusSettingsRepository.hasUsageStatsPermissionAsync(context)
                     hasExactAlarmPermission = ScheduleAlarmScheduler.canScheduleExactAlarms(context)
-                    hasNotificationAccess = FocusNotificationBlockerService.isNotificationListenerEnabled(context)
+                    hasNotificationAccess = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                        FocusNotificationBlockerService.isNotificationListenerEnabled(context)
+                    } else {
+                        false
+                    }
                     hasAccessibilityGuard = FocusPowerBlockerAccessibilityService.isPowerBlockerAccessibilityEnabled(context)
                 }
             }
@@ -528,12 +537,17 @@ fun SettingsScreen(
                                     palette = palette,
                                     modifier = Modifier.padding(horizontal = 16.dp)
                                 )
-                                val enabledIslandCount = listOf(
+                                val totalIslandModules = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) 5 else 4
+                                val enabledIslandCount = listOfNotNull(
                                     settingsState.dynamicIslandCatEnabled,
                                     settingsState.dynamicIslandEssentialAppEnabled,
                                     settingsState.dynamicIslandScheduleWarningEnabled,
                                     settingsState.dynamicIslandCelebrationEnabled,
-                                    settingsState.dynamicIslandNotificationSummaryEnabled
+                                    if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                                        settingsState.dynamicIslandNotificationSummaryEnabled
+                                    } else {
+                                        null
+                                    }
                                 ).count { it }
                                 SettingsNavRow(
                                     icon = Icons.Outlined.CenterFocusWeak,
@@ -543,7 +557,7 @@ fun SettingsScreen(
                                     } else {
                                         "Turned off"
                                     },
-                                    badgeText = if (settingsState.dynamicIslandEnabled) "$enabledIslandCount/5" else "Off",
+                                    badgeText = if (settingsState.dynamicIslandEnabled) "$enabledIslandCount/$totalIslandModules" else "Off",
                                     onClick = { activeSubPage = SettingsSubPage.DYNAMIC_ISLAND },
                                     testTag = "settings_nav_dynamic_island"
                                 )
@@ -589,27 +603,29 @@ fun SettingsScreen(
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    ThemedSettingsSwitchRow(
-                                        title = "Notification Shield",
-                                        subtitle = "Silence alerts while locked (calls & alarms stay on)",
-                                        checked = settingsState.blockNotificationsDuringLock,
-                                        onCheckedChange = { enabled ->
-                                            FocusSettingsRepository.setBlockNotificationsDuringLock(context, enabled)
-                                        },
-                                        testTag = "switch_block_notifications"
-                                    )
-
-                                    if (blockerState.lastSessionSummary.isNotEmpty()) {
-                                        SettingsActionButton(
-                                            text = "View Last Unlock Digest",
-                                            icon = Icons.Outlined.Visibility,
-                                            style = SettingsButtonStyle.SECONDARY,
-                                            onClick = { NotificationBlockerRepository.openLastSummarySheet(context) },
-                                            testTag = "view_unlock_summary_button"
+                                    if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                                        ThemedSettingsSwitchRow(
+                                            title = "Notification Shield",
+                                            subtitle = "Silence alerts while locked (calls & alarms stay on)",
+                                            checked = settingsState.blockNotificationsDuringLock,
+                                            onCheckedChange = { enabled ->
+                                                FocusSettingsRepository.setBlockNotificationsDuringLock(context, enabled)
+                                            },
+                                            testTag = "switch_block_notifications"
                                         )
-                                    }
 
-                                    ThemedDivider(palette = palette)
+                                        if (blockerState.lastSessionSummary.isNotEmpty()) {
+                                            SettingsActionButton(
+                                                text = "View Last Unlock Digest",
+                                                icon = Icons.Outlined.Visibility,
+                                                style = SettingsButtonStyle.SECONDARY,
+                                                onClick = { NotificationBlockerRepository.openLastSummarySheet(context) },
+                                                testTag = "view_unlock_summary_button"
+                                            )
+                                        }
+
+                                        ThemedDivider(palette = palette)
+                                    }
 
                                     ThemedSettingsSwitchRow(
                                         title = "Power Menu Guard",
@@ -1563,13 +1579,15 @@ private fun PermissionsSection(
                 granted = hasExactAlarmPermission,
                 onClick = onOpenExactAlarmSettings
             )
-            ThemedDivider(palette = palette)
-            PermissionStatusRow(
-                title = "Notification Listener Access",
-                subtitle = "Powers Notification Shield while locked",
-                granted = hasNotificationAccess,
-                onClick = onOpenNotificationSettings
-            )
+            if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                ThemedDivider(palette = palette)
+                PermissionStatusRow(
+                    title = "Notification Listener Access",
+                    subtitle = "Powers Notification Shield while locked",
+                    granted = hasNotificationAccess,
+                    onClick = onOpenNotificationSettings
+                )
+            }
             ThemedDivider(palette = palette)
             PermissionStatusRow(
                 title = "Accessibility Power Guard",

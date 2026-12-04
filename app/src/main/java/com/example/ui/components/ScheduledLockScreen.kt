@@ -45,6 +45,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import com.example.BuildConfig
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -451,18 +452,20 @@ fun ScheduledLockScreen(
                                 .weight(1f)
                                 .testTag("scheduled_tile_streak")
                         )
-                        SanctuaryBentoTile(
-                            icon = Icons.Outlined.NotificationsOff,
-                            iconTint = if (silencedCount > 0) palette.primary else palette.textSecondary,
-                            value = "$silencedCount",
-                            valueColor = palette.textPrimary,
-                            label = "SILENCED",
-                            scale = scale,
-                            palette = palette,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("scheduled_tile_silenced")
-                        )
+                        if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                            SanctuaryBentoTile(
+                                icon = Icons.Outlined.NotificationsOff,
+                                iconTint = if (silencedCount > 0) palette.primary else palette.textSecondary,
+                                value = "$silencedCount",
+                                valueColor = palette.textPrimary,
+                                label = "SILENCED",
+                                scale = scale,
+                                palette = palette,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("scheduled_tile_silenced")
+                            )
+                        }
                     }
                 }
 

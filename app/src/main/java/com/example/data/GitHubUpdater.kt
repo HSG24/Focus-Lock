@@ -184,9 +184,7 @@ object GitHubUpdater {
                     .ifBlank { "Performance improvements, stability fixes, and polish." }
 
                 val assets = json.optJSONArray("assets")
-                var apkAssetUrl = ""
-                var apkFileName = "update.apk"
-                var apkSizeBytes = 0L
+                val apkCandidates = mutableListOf<Triple<String, String, Long>>()
 
                 if (assets != null) {
                     for (i in 0 until assets.length()) {
@@ -200,13 +198,24 @@ object GitHubUpdater {
                                 contentType.equals("application/vnd.android.package-archive", ignoreCase = true)) &&
                             resolvedUrl.isNotBlank()
                         ) {
-                            apkAssetUrl = resolvedUrl
-                            apkFileName = name.ifBlank { "update.apk" }
-                            apkSizeBytes = asset.optLong("size", 0L)
-                            break
+                            apkCandidates.add(
+                                Triple(
+                                    name.ifBlank { "update.apk" },
+                                    resolvedUrl,
+                                    asset.optLong("size", 0L)
+                                )
+                            )
                         }
                     }
                 }
+
+                val selectedAsset = selectVariantApkAsset(
+                    candidates = apkCandidates,
+                    enableNotificationBlocker = BuildConfig.ENABLE_NOTIFICATION_BLOCKER
+                )
+                val apkAssetUrl = selectedAsset?.second.orEmpty()
+                val apkFileName = selectedAsset?.first ?: "update.apk"
+                val apkSizeBytes = selectedAsset?.third ?: 0L
 
                 if (apkAssetUrl.isBlank()) {
                     return@withContext UpdateCheckResult.Failed("Release $tagName does not contain an APK asset.")
@@ -333,6 +342,31 @@ object GitHubUpdater {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(installIntent)
+    }
+
+    internal fun selectVariantApkAsset(
+        candidates: List<Triple<String, String, Long>>,
+        enableNotificationBlocker: Boolean
+    ): Triple<String, String, Long>? {
+        if (candidates.isEmpty()) return null
+        return if (enableNotificationBlocker) {
+            candidates.firstOrNull { (name, _, _) ->
+                name.contains("Notification-Blocker", ignoreCase = true) ||
+                    name.contains("withNotifications", ignoreCase = true) ||
+                    name.contains("notification", ignoreCase = true)
+            } ?: candidates.firstOrNull { (name, _, _) ->
+                !name.contains("Standard", ignoreCase = true) &&
+                    !name.contains("No-Notification", ignoreCase = true)
+            } ?: candidates.first()
+        } else {
+            candidates.firstOrNull { (name, _, _) ->
+                name.contains("Standard", ignoreCase = true) ||
+                    name.contains("No-Notification", ignoreCase = true)
+            } ?: candidates.firstOrNull { (name, _, _) ->
+                !name.contains("Notification-Blocker", ignoreCase = true) &&
+                    !name.contains("withNotifications", ignoreCase = true)
+            } ?: candidates.first()
+        }
     }
 
     internal fun parseVersionSegments(raw: String): List<Int> {

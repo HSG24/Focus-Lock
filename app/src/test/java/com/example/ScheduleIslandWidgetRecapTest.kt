@@ -326,7 +326,11 @@ class ScheduleIslandWidgetRecapTest {
         composeRule.onNodeWithTag("scheduled_lock_window_rail").assertIsDisplayed()
         composeRule.onNodeWithTag("scheduled_tile_goal").assertIsDisplayed()
         composeRule.onNodeWithTag("scheduled_tile_streak").assertIsDisplayed()
-        composeRule.onNodeWithTag("scheduled_tile_silenced").assertIsDisplayed()
+        if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+            composeRule.onNodeWithTag("scheduled_tile_silenced").assertIsDisplayed()
+        } else {
+            composeRule.onNodeWithTag("scheduled_tile_silenced").assertDoesNotExist()
+        }
         composeRule.onNodeWithText("82%").assertIsDisplayed()
         composeRule.onNodeWithText("5d").assertIsDisplayed()
         composeRule.onNodeWithTag("scheduled_lock_apps_tray").assertIsDisplayed()

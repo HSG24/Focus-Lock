@@ -174,7 +174,7 @@ class FocusFinalReleaseTest {
         assertTrue(initial.dynamicIslandEssentialAppEnabled)
         assertTrue(initial.dynamicIslandScheduleWarningEnabled)
         assertTrue(initial.dynamicIslandCelebrationEnabled)
-        assertTrue(initial.dynamicIslandNotificationSummaryEnabled)
+        assertEquals(BuildConfig.ENABLE_NOTIFICATION_BLOCKER, initial.dynamicIslandNotificationSummaryEnabled)
 
         FocusSettingsRepository.setDynamicIslandCatEnabled(context, false)
         assertFalse(FocusSettingsRepository.getCurrent(context).dynamicIslandCatEnabled)

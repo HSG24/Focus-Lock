@@ -60,6 +60,19 @@ android {
     compose = true
     buildConfig = true
   }
+  flavorDimensions += "notifications"
+  productFlavors {
+    create("standard") {
+      dimension = "notifications"
+      buildConfigField("boolean", "ENABLE_NOTIFICATION_BLOCKER", "false")
+      buildConfigField("String", "RELEASE_APK_VARIANT", "\"standard\"")
+    }
+    create("withNotifications") {
+      dimension = "notifications"
+      buildConfigField("boolean", "ENABLE_NOTIFICATION_BLOCKER", "true")
+      buildConfigField("String", "RELEASE_APK_VARIANT", "\"with-notifications\"")
+    }
+  }
   testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 

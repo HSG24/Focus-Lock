@@ -1,6 +1,7 @@
 package com.example.data
 
 import android.app.AppOpsManager
+import com.example.BuildConfig
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -270,7 +271,11 @@ object FocusSettingsRepository {
             autoClearWrongPin = prefs.getBoolean(KEY_AUTO_CLEAR_PIN, true),
             quizDifficulty = quizDifficulty,
             appSwitchGraceSeconds = prefs.getInt(KEY_GRACE_SECONDS, 2).coerceIn(1, 5),
-            blockNotificationsDuringLock = prefs.getBoolean(KEY_BLOCK_NOTIFICATIONS, false),
+            blockNotificationsDuringLock = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                prefs.getBoolean(KEY_BLOCK_NOTIFICATIONS, false)
+            } else {
+                false
+            },
             blockPowerMenuDuringLock = prefs.getBoolean(KEY_BLOCK_POWER_MENU, true),
             widgetShowDottedRing = prefs.getBoolean(KEY_WIDGET_DOTTED_RING, true),
             widgetShowStudyHours = prefs.getBoolean(KEY_WIDGET_STUDY_HOURS, true),
@@ -296,7 +301,11 @@ object FocusSettingsRepository {
             dynamicIslandCelebrationEnabled = prefs.getBoolean(KEY_DI_CELEBRATION_ENABLED, true),
             dynamicIslandCelebrationDurationSec = prefs.getInt(KEY_DI_CELEBRATION_DURATION_SEC, 5)
                 .coerceIn(MIN_DI_CELEBRATION_SEC, MAX_DI_CELEBRATION_SEC),
-            dynamicIslandNotificationSummaryEnabled = prefs.getBoolean(KEY_DI_NOTIF_SUMMARY_ENABLED, true),
+            dynamicIslandNotificationSummaryEnabled = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                prefs.getBoolean(KEY_DI_NOTIF_SUMMARY_ENABLED, true)
+            } else {
+                false
+            },
             dynamicIslandCatEnabled = prefs.getBoolean(KEY_DI_CAT_ENABLED, true)
         )
     }
@@ -341,6 +350,7 @@ object FocusSettingsRepository {
     }
 
     fun setBlockNotificationsDuringLock(context: Context, enabled: Boolean) {
+        if (!BuildConfig.ENABLE_NOTIFICATION_BLOCKER) return
         update(context) { putBoolean(KEY_BLOCK_NOTIFICATIONS, enabled) }
     }
 
@@ -455,6 +465,7 @@ object FocusSettingsRepository {
     }
 
     fun setDynamicIslandNotificationSummaryEnabled(context: Context, enabled: Boolean) {
+        if (!BuildConfig.ENABLE_NOTIFICATION_BLOCKER) return
         update(context) { putBoolean(KEY_DI_NOTIF_SUMMARY_ENABLED, enabled) }
     }
 
