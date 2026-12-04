@@ -55,6 +55,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -1137,7 +1138,7 @@ private fun ExpandedLargeIslandOverlay(
         .coerceIn(anchorWidthDp * 0.5f, screenWidthDp - anchorWidthDp * 0.5f)
     val targetCenterXDp = screenWidthDp * 0.5f
 
-    val shellProgress = remember { Animatable(0.05f) }
+    val shellProgress = remember { Animatable(0.04f) }
     val contentProgress = remember { Animatable(0f) }
     val scrimProgress = remember { Animatable(0f) }
     val dragSnapBackAnim = remember { Animatable(0f) }
@@ -1147,13 +1148,17 @@ private fun ExpandedLargeIslandOverlay(
     var frozenStartOpen by remember { mutableFloatStateOf(1f) }
     var closeAnimStarted by remember { mutableStateOf(false) }
 
+    val latestOnCollapse by rememberUpdatedState(onCollapse)
+    val latestOnOutsideClick by rememberUpdatedState(onOutsideClick)
+    val latestCanCollapse by rememberUpdatedState(canCollapse)
+
     LaunchedEffect(uiState.activeKind) {
         isClosing = false
         closeAnimStarted = false
         isDraggingUp = false
         liveDragUpPx = 0f
         dragSnapBackAnim.snapTo(0f)
-        shellProgress.snapTo(0.05f)
+        shellProgress.snapTo(0.04f)
         contentProgress.snapTo(0f)
         scrimProgress.snapTo(0f)
 
@@ -1177,28 +1182,28 @@ private fun ExpandedLargeIslandOverlay(
                 targetValue = 1f,
                 animationSpec = tween(
                     durationMillis = 180,
-                    delayMillis = 45,
+                    delayMillis = 40,
                     easing = CubicBezierEasing(0.20f, 0.92f, 0.28f, 1f)
                 )
             )
         }
     }
 
-    val p = shellProgress.value
+    val dragRangePx = with(density) { 145.dp.toPx() }.coerceAtLeast(1f)
+    fun currentLiveOpenP(): Float {
+        if (isClosing) {
+            return if (!closeAnimStarted) frozenStartOpen else shellProgress.value.coerceIn(0f, 1.045f)
+        }
+        val activeDrag = if (isDraggingUp) liveDragUpPx else dragSnapBackAnim.value
+        val frac = ((-activeDrag) / dragRangePx).coerceIn(0f, 1f)
+        return (shellProgress.value - frac).coerceIn(0f, 1.045f)
+    }
+
     val c = contentProgress.value.coerceIn(0f, 1f)
     val s = scrimProgress.value.coerceIn(0f, 1f)
-    val dragRangePx = with(density) { 145.dp.toPx() }.coerceAtLeast(1f)
     val dragUpPx = if (isDraggingUp) liveDragUpPx else dragSnapBackAnim.value
-    val dragCollapseFrac = if (isClosing) {
-        0f
-    } else {
-        ((-dragUpPx) / dragRangePx).coerceIn(0f, 1f)
-    }
-    val openP = when {
-        isClosing && !closeAnimStarted -> frozenStartOpen
-        isClosing -> p.coerceIn(0f, 1.045f)
-        else -> (p - dragCollapseFrac).coerceIn(0f, 1.045f)
-    }
+    val dragCollapseFrac = if (isClosing) 0f else ((-dragUpPx) / dragRangePx).coerceIn(0f, 1f)
+    val openP = currentLiveOpenP()
     val posP = openP.coerceIn(0f, 1f)
     val overshoot = (openP - 1f).coerceAtLeast(0f)
     // Width leads on open and preserves horizontal pill silhouette during close (prevents boxy mid-frames)
@@ -1206,8 +1211,8 @@ private fun ExpandedLargeIslandOverlay(
     val heightT = posP.pow(1.32f) + overshoot
 
     fun animateCloseAndRun(onFinished: () -> Unit) {
-        if (isClosing || !canCollapse) return
-        val startOpen = openP.coerceIn(0f, 1f)
+        if (isClosing || !latestCanCollapse) return
+        val startOpen = currentLiveOpenP().coerceIn(0f, 1f)
         frozenStartOpen = startOpen
         closeAnimStarted = false
         isDraggingUp = false
@@ -1221,13 +1226,13 @@ private fun ExpandedLargeIslandOverlay(
                 launch {
                     contentProgress.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(durationMillis = 68, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f))
+                        animationSpec = tween(durationMillis = 65, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f))
                     )
                 }
                 launch {
                     scrimProgress.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(durationMillis = 175, easing = FastOutSlowInEasing)
+                        animationSpec = tween(durationMillis = 165, easing = FastOutSlowInEasing)
                     )
                 }
                 shellProgress.animateTo(
@@ -1247,6 +1252,10 @@ private fun ExpandedLargeIslandOverlay(
             onFinished()
         }
     }
+
+    val latestTriggerSwipeCollapse by rememberUpdatedState(newValue = {
+        animateCloseAndRun(latestOnCollapse)
+    })
 
     val anchorWidthPx = with(density) { anchorWidthDp.dp.toPx() }
     val anchorHeightPx = with(density) { anchorHeightDp.dp.toPx() }
@@ -1285,7 +1294,7 @@ private fun ExpandedLargeIslandOverlay(
                     val flickedUp = vy <= -320f && -rawDragY >= 8f
                     if (draggedEnough || flickedUp) {
                         haptics.tick()
-                        animateCloseAndRun(onCollapse)
+                        latestTriggerSwipeCollapse()
                     } else {
                         val snapStart = rawDragY
                         isDraggingUp = false
@@ -1307,7 +1316,7 @@ private fun ExpandedLargeIslandOverlay(
                     val vy = velocityTracker.calculateVelocity().y
                     if (-rawDragY >= collapseDistPx || (vy <= -320f && -rawDragY >= 8f)) {
                         haptics.tick()
-                        animateCloseAndRun(onCollapse)
+                        latestTriggerSwipeCollapse()
                     } else {
                         val snapStart = rawDragY
                         isDraggingUp = false
@@ -1326,7 +1335,7 @@ private fun ExpandedLargeIslandOverlay(
                         velocityTracker.addPosition(change.uptimeMillis, Offset(0f, rawDragY))
                         if ((-rawDragY) / dragRangePx >= 0.94f) {
                             haptics.tick()
-                            animateCloseAndRun(onCollapse)
+                            latestTriggerSwipeCollapse()
                         }
                     }
                 }
@@ -1350,9 +1359,9 @@ private fun ExpandedLargeIslandOverlay(
                 interactionSource = outsideInteraction,
                 indication = null
             ) {
-                if (canCollapse) {
+                if (latestCanCollapse) {
                     haptics.tick()
-                    animateCloseAndRun(onOutsideClick)
+                    animateCloseAndRun(latestOnOutsideClick)
                 }
             }
     }
