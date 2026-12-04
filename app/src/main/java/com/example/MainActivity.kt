@@ -1,5 +1,6 @@
 package com.example
 
+import android.Manifest
 import android.app.AppOpsManager
 import android.content.Context
 import android.content.Intent
@@ -13,6 +14,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -63,6 +65,7 @@ import com.example.data.NotificationBlockerRepository
 import com.example.data.UpdateCheckResult
 import com.example.data.UpdateUiState
 import com.example.service.DynamicIslandManager
+import com.example.service.LivePillManager
 import com.example.service.ScheduleAlarmScheduler
 import com.example.ui.components.BlockedSummaryBottomSheet
 import com.example.ui.components.FloatingPillBottomBar
@@ -101,6 +104,30 @@ internal val sharedHttpClient: OkHttpClient by lazy {
 class MainActivity : ComponentActivity() {
     companion object {
         const val EXTRA_SHOW_UNLOCK_SUMMARY = "extra_show_unlock_summary"
+    }
+
+    private val postNotificationsLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (BuildConfig.ENABLE_LIVE_PILL) {
+            LivePillManager.onSettingsChanged(this)
+            if (granted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
+                !LivePillManager.canPostPromotedLiveUpdates(this)
+            ) {
+                LivePillManager.openNotificationPromotionSettings(this)
+            }
+        }
+    }
+
+    private fun requestLivePillNotificationsPermission() {
+        if (!BuildConfig.ENABLE_LIVE_PILL) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !LivePillManager.hasNotificationPermission(this)
+        ) {
+            postNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            LivePillManager.openNotificationPromotionSettings(this)
+        }
     }
 
     fun hasUsageStatsPermission(context: Context): Boolean {
@@ -209,11 +236,12 @@ class MainActivity : ComponentActivity() {
             var showShare by remember { mutableStateOf(false) }
             var showBackupRestore by remember { mutableStateOf(false) }
 
-            // Foreground schedule watcher: guarantees exact-second scheduled lock start & Dynamic Island warning updates
+            // Foreground schedule watcher: guarantees exact-second scheduled lock start & heads-up updates
             LaunchedEffect(Unit) {
                 while (true) {
                     ScheduleAlarmScheduler.triggerActiveScheduleIfDue(context)
                     DynamicIslandManager.refreshActiveScheduleWarning(context)
+                    LivePillManager.refreshActiveScheduleWarning(context)
                     kotlinx.coroutines.delay(1_000L)
                 }
             }
@@ -343,6 +371,7 @@ class MainActivity : ComponentActivity() {
                         DynamicIslandManager.onDeviceOrLockUnlocked(context)
                         ScheduleAlarmScheduler.syncAllAlarms(context)
                         DynamicIslandManager.refreshActiveScheduleWarning(context)
+                        LivePillManager.refreshActiveScheduleWarning(context)
                         val resumedVersion = GitHubUpdater.getInstalledVersion(context)
                         installedVersion = resumedVersion
                         if (!showFirstInstallSetup && FocusWhatsNewRepository.shouldShowAutoWhatsNew(context, resumedVersion)) {
@@ -574,7 +603,8 @@ class MainActivity : ComponentActivity() {
                                 onCheckForUpdates = onCheckForUpdates,
                                 onOpenUpdateSheet = onOpenUpdateSheet,
                                 onOpenWhatsNew = { showWhatsNewSheet = true },
-                                onOpenBackupRestore = { showBackupRestore = true }
+                                onOpenBackupRestore = { showBackupRestore = true },
+                                onRequestPostNotifications = ::requestLivePillNotificationsPermission
                             )
                         }
 
@@ -692,6 +722,7 @@ class MainActivity : ComponentActivity() {
                         FirstInstallSetupScreen(
                             settingsState = settingsState,
                             onOpenRestoreBackup = { showBackupRestore = true },
+                            onRequestPostNotifications = ::requestLivePillNotificationsPermission,
                             onCompleteSetup = {
                                 FocusOnboardingRepository.markSetupCompleted(context)
                                 FocusWhatsNewRepository.markWhatsNewSeen(
@@ -699,6 +730,13 @@ class MainActivity : ComponentActivity() {
                                     installedVersionName = installedVersion
                                 )
                                 showFirstInstallSetup = false
+                                if (BuildConfig.ENABLE_LIVE_PILL &&
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    !LivePillManager.hasNotificationPermission(context) &&
+                                    settingsState.livePillEnabled
+                                ) {
+                                    postNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                }
                             }
                         )
                     }

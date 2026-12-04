@@ -2,11 +2,25 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Standard Play-Protect-friendly APK: strips NotificationListenerService completely -->
+    <!-- Android 13+ notification delivery & Android 16 (API 36) Promoted Live Updates ("Live Pill") -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+
+    <!-- Standard Play-Protect-friendly APK: strips NotificationListener, Accessibility & Dynamic Island overlay services -->
     <application>
         <service
             android:name=".service.FocusNotificationBlockerService"
             tools:node="remove" />
+        <service
+            android:name=".service.FocusPowerBlockerAccessibilityService"
+            tools:node="remove" />
+        <service
+            android:name=".service.DynamicIslandService"
+            tools:node="remove" />
+
+        <receiver
+            android:name=".service.LivePillActionReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>

@@ -156,7 +156,7 @@ fun ScheduledLockScreen(
     }
 
     LaunchedEffect(showEmergencyQuiz, isPreview) {
-        if (!isPreview) {
+        if (BuildConfig.ENABLE_DYNAMIC_ISLAND && !isPreview) {
             DynamicIslandManager.onUnlockQuizVisibilityChanged(
                 context = context,
                 inQuiz = showEmergencyQuiz
@@ -169,8 +169,10 @@ fun ScheduledLockScreen(
             while (true) {
                 val current = System.currentTimeMillis()
                 nowMs = current
-                val liveElapsed = (current - startTimeMs).coerceAtLeast(0L)
-                FocusCatEngine.onFocusProgressTick(liveElapsed, dailyGoalPercent)
+                if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                    val liveElapsed = (current - startTimeMs).coerceAtLeast(0L)
+                    FocusCatEngine.onFocusProgressTick(liveElapsed, dailyGoalPercent)
+                }
                 if (endTimeMs > 0L && current >= endTimeMs) {
                     onTimerFinished?.invoke()
                     break
@@ -215,7 +217,7 @@ fun ScheduledLockScreen(
     val scrollState = rememberScrollState()
     val quizScrollState = rememberScrollState()
     LaunchedEffect(scrollState.value, isPreview) {
-        if (!isPreview && scrollState.value > 0) {
+        if (BuildConfig.ENABLE_DYNAMIC_ISLAND && !isPreview && scrollState.value > 0) {
             FocusCatEngine.onSuddenScreenActivity()
         }
     }

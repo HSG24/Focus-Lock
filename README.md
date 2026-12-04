@@ -23,10 +23,10 @@
 
 | | Download | Needs |
 | --- | --- | --- |
-| **Android** *(Standard — No Notification Blocker)* | [**Download APK**](https://github.com/HSG24/Focus-Lock/releases/latest/download/Focus-Lock-Standard.apk) | Android 7.0+ (`API 24+`). Installs cleanly **without ADB or turning off Google Play Protect** (does not include `NotificationListenerService`, Notification Blocker, or Notification Summary). |
-| **Android** *(With Notification Blocker)* | [**Download APK**](https://github.com/HSG24/Focus-Lock/releases/latest/download/Focus-Lock-Notification-Blocker.apk) | Android 7.0+ (`API 24+`). **Requires ADB install or turning off Google Play Protect** (Play Protect blocks sideloaded apps declaring `NotificationListenerService`). Identical version & features plus Notification Blocker — Focus Lock **only uses Notification Access for the Notification Summary feature**. |
+| **Android** *(Standard — Play-Protect Friendly)* | [**Download APK**](https://github.com/HSG24/Focus-Lock/releases/latest/download/Focus-Lock-Standard.apk) | Android 7.0+ (`API 24+`). Installs cleanly **without ADB or turning off Google Play Protect**. Removes `NotificationListenerService`, `AccessibilityService`, and Dynamic Island / Focus Cat; replaces Dynamic Island with native **Android 16 Live Pill** promoted status-bar timers. |
+| **Android** *(Focus Lock Extra Features)* | [**Download APK**](https://github.com/HSG24/Focus-Lock/releases/latest/download/Focus-Lock-Extra.apk) | Android 7.0+ (`API 24+`). **Requires ADB install or turning off Google Play Protect** (Play Protect blocks sideloaded apps declaring `NotificationListenerService` & `AccessibilityService`). Identical core version + all extra features: **Dynamic Island & Focus Cat**, **Notification Blocker** *(only used for Notification Summary)*, and **Power Guard**. |
 
-> Both APKs share the exact same version number and everything else is identical apart from the notification feature. Clicking either **Download APK** link starts downloading the latest release `.apk` directly.
+> Both APKs share the exact same version number and identical core focus, schedule, quiz, stats, widget, theme, and backup features. Clicking either **Download APK** link starts downloading the latest signed release `.apk` directly.
 
 ---
 
@@ -60,9 +60,9 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
 
 ## Getting Started (For Users)
 
-1. Pick your preferred variant from the **[Download](#download)** table above to download the latest signed `.apk` directly (`Focus-Lock-Standard.apk` for hassle-free normal installation, or `Focus-Lock-Notification-Blocker.apk` if you want blocked notification summaries via ADB / with Play Protect off).
-2. Open **Focus Lock** and complete the quick step-by-step setup to grant **Display over other apps**, **Usage Access**, and (if using schedules) **Alarms & reminders**.
-3. *(Optional)* Enable **Power Guard** (and **Notification Shield** if using the Notification Blocker build) in **Settings** for extra distraction protection.
+1. Pick your preferred variant from the **[Download](#download)** table above to download the latest signed `.apk` directly (**`Focus-Lock-Standard.apk`** for clean normal installation with **Android 16 Live Pill**, or **`Focus-Lock-Extra.apk`** for Dynamic Island, Focus Cat, Notification Blocker/Summary & Power Guard via ADB / with Play Protect off).
+2. Open **Focus Lock** and complete the step-by-step setup to grant **Display over other apps**, **Usage Access**, and **Alarms & reminders**.
+3. Configure **Live Pill** *(Standard)* or **Dynamic Island**, **Notification Shield**, and **Power Guard** *(Extra Features)* in **Settings**.
 4. Pick your favorite theme (**Dot**, **Glass**, or **Solar Amber**), choose your allowed essential apps, and slide **Focus Lock** to start your first session.
 
 > [!NOTE]
@@ -107,14 +107,11 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
 - **Exact Timing & Recovery:** Powered by Android exact alarms (`AlarmManager`) with automatic recovery after device reboots, app updates, or time-zone changes.
 - **Auto-Unlock & Emergency Exit:** Scheduled sessions unlock automatically when the timer ends, or let you exit early via the 10-question Emergency Unlock quiz (for a `-300 XP` penalty).
 
-### Dynamic Island & Focus Cat Companion
-- **5 Modular Live Islands:** Toggle Dynamic Island as a whole or configure each everyday module individually from **Settings → Dynamic Island** (or during first-time Welcome Setup):
-  - **Focus Cat:** A live, battery-friendly ginger tabby companion on your Focus Lock screen and Unlock Quiz. Pet it for soft purring vibrations and floating hearts, tap **Feed** to drop a bowl of food and watch it run over and eat every bite, watch it swat sneaking blocked notifications, and see a compact cat-only judge react live to every right or wrong answer during the Unlock Quiz.
-  - **Quick Return:** Keeps a compact live focus timer (and your cat's watchful gaze) while you use an allowed essential app. Tap once to jump straight back to Focus Lock.
-  - **Session Heads-Up:** Shows a compact countdown ahead of an upcoming schedule (`1m`–`30m` lead time). Tap or swipe down to expand with **Start Now** or a one-time **Delay 10 min** button.
-  - **Focus Wins:** Celebrates streaks, daily goal hits, and rank-ups—automatically waiting until both Focus Lock and your phone are unlocked if earned mid-session.
-  - **Missed Alerts:** Holds your silenced notification digest persistently in the island after a session. Swipe down or tap to read and tap **OK** to clear it cleanly, or turn it off to keep the classic in-app summary sheet.
-- **Ultra-Crisp Dot & Material You Styles + Elastic Gestures:** Pick **Dot** (true dot-matrix LED icons and pixel timers) or **Material You** independently of your app theme, expand fluidly via tap or swipe-down, and align precisely over any camera cutout using the pure-white **Customize Position & Size** studio with curvy black cards and an always-on black cutout guide.
+### Live Pill *(Standard)* & Dynamic Island *(Extra Features)*
+- **Live Pill (Standard APK — Android 16 Live Updates):** Uses native `Notification.ProgressStyle` and Android 16 promoted ongoing notifications—requiring **zero** Accessibility or Notification Listener permissions—with toggles in **Settings → Live Pill** for:
+  - **Ongoing Essential App Timer:** Shows your live focus timer and a quick **Return to Lock** action while using allowed apps.
+  - **Scheduled Lock Timer & Heads-Up:** Displays live remaining progress bars and upcoming countdown actions (**Start Now** / **Delay 10m**).
+- **Dynamic Island & Focus Cat (Focus Lock Extra Features APK):** Keeps the full 5 modular cutout islands (**Focus Cat**, **Quick Return**, **Session Heads-Up**, **Focus Wins**, **Missed Alerts**) with **Dot** and **Material You** styles.
 
 ### XP, Ranks, Streaks & Stats
 - **Progress System:**
@@ -301,6 +298,6 @@ Releases are published manually from the **Actions** tab (`Build and Publish APK
   - `KEYSTORE_PASSWORD` — Keystore password
   - `KEY_ALIAS` — Signing key alias
   - `KEY_PASSWORD` — Signing key password
-- **Release Output:** Signs both `app-standard-release.apk` (`Focus-Lock-Standard.apk`) and `app-withNotifications-release.apk` (`Focus-Lock-Notification-Blocker.apk`) with `apksigner` at the exact same version, publishes both to the latest GitHub Release (`v<version>`), and marks the commit status check as passing.
+- **Release Output:** Signs both `app-standard-release.apk` (`Focus-Lock-Standard.apk`) and `app-withNotifications-release.apk` (`Focus-Lock-Extra.apk`) with `apksigner` at the exact same version, publishes both to the latest GitHub Release (`v<version>`), and marks the commit status check as passing.
 
 </details>

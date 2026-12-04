@@ -65,12 +65,18 @@ android {
     create("standard") {
       dimension = "notifications"
       buildConfigField("boolean", "ENABLE_NOTIFICATION_BLOCKER", "false")
+      buildConfigField("boolean", "ENABLE_DYNAMIC_ISLAND", "false")
+      buildConfigField("boolean", "ENABLE_POWER_GUARD", "false")
+      buildConfigField("boolean", "ENABLE_LIVE_PILL", "true")
       buildConfigField("String", "RELEASE_APK_VARIANT", "\"standard\"")
     }
     create("withNotifications") {
       dimension = "notifications"
       buildConfigField("boolean", "ENABLE_NOTIFICATION_BLOCKER", "true")
-      buildConfigField("String", "RELEASE_APK_VARIANT", "\"with-notifications\"")
+      buildConfigField("boolean", "ENABLE_DYNAMIC_ISLAND", "true")
+      buildConfigField("boolean", "ENABLE_POWER_GUARD", "true")
+      buildConfigField("boolean", "ENABLE_LIVE_PILL", "false")
+      buildConfigField("String", "RELEASE_APK_VARIANT", "\"extra\"")
     }
   }
   testOptions { unitTests { isIncludeAndroidResources = true } }

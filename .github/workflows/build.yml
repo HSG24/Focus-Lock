@@ -95,7 +95,7 @@ jobs:
           }
 
           sign_and_stage "app/build/outputs/apk/standard/release/app-standard-release.apk" "Focus-Lock-Standard.apk"
-          sign_and_stage "app/build/outputs/apk/withNotifications/release/app-withNotifications-release.apk" "Focus-Lock-Notification-Blocker.apk"
+          sign_and_stage "app/build/outputs/apk/withNotifications/release/app-withNotifications-release.apk" "Focus-Lock-Extra.apk"
           rm -f release.keystore
 
       - name: Publish GitHub Release
@@ -106,7 +106,7 @@ jobs:
           make_latest: "true"
           files: |
             release_artifacts/Focus-Lock-Standard.apk
-            release_artifacts/Focus-Lock-Notification-Blocker.apk
+            release_artifacts/Focus-Lock-Extra.apk
 
       - name: Mark Commit Build Status as Success
         if: success()

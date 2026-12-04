@@ -112,11 +112,13 @@ import com.example.data.QuizDifficulty
 import com.example.data.UpdateUiState
 import com.example.service.FocusNotificationBlockerService
 import com.example.service.FocusPowerBlockerAccessibilityService
+import com.example.service.LivePillManager
 import com.example.service.ScheduleAlarmScheduler
 import com.example.ui.components.AllowedAppIconBadge
 import com.example.ui.components.CompactThemeStrip
 import com.example.ui.components.DynamicIslandCalibrationScreen
 import com.example.ui.components.DynamicIslandStudioSubPage
+import com.example.ui.components.LivePillStudioSubPage
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.ElasticMorphingSegmentedPill
@@ -149,6 +151,7 @@ private enum class SettingsSubPage {
     HUB,
     WIDGET_STUDIO,
     DYNAMIC_ISLAND,
+    LIVE_PILL,
     APPS_AND_LAYOUT,
     LOCK_BEHAVIOR,
     PERMISSIONS
@@ -163,6 +166,7 @@ fun SettingsScreen(
     onOpenUpdateSheet: () -> Unit,
     onOpenWhatsNew: (() -> Unit)? = null,
     onOpenBackupRestore: (() -> Unit)? = null,
+    onRequestPostNotifications: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -191,6 +195,7 @@ fun SettingsScreen(
     var hasExactAlarmPermission by remember { mutableStateOf(true) }
     var hasNotificationAccess by remember { mutableStateOf(false) }
     var hasAccessibilityGuard by remember { mutableStateOf(false) }
+    var hasPostNotifications by remember { mutableStateOf(true) }
 
     BackHandler(enabled = activeSubPage != SettingsSubPage.HUB) {
         activeSubPage = SettingsSubPage.HUB
@@ -205,7 +210,16 @@ fun SettingsScreen(
         } else {
             false
         }
-        hasAccessibilityGuard = FocusPowerBlockerAccessibilityService.isPowerBlockerAccessibilityEnabled(context)
+        hasAccessibilityGuard = if (BuildConfig.ENABLE_POWER_GUARD) {
+            FocusPowerBlockerAccessibilityService.isPowerBlockerAccessibilityEnabled(context)
+        } else {
+            false
+        }
+        hasPostNotifications = if (BuildConfig.ENABLE_LIVE_PILL) {
+            LivePillManager.hasNotificationPermission(context)
+        } else {
+            true
+        }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -220,7 +234,16 @@ fun SettingsScreen(
                     } else {
                         false
                     }
-                    hasAccessibilityGuard = FocusPowerBlockerAccessibilityService.isPowerBlockerAccessibilityEnabled(context)
+                    hasAccessibilityGuard = if (BuildConfig.ENABLE_POWER_GUARD) {
+                        FocusPowerBlockerAccessibilityService.isPowerBlockerAccessibilityEnabled(context)
+                    } else {
+                        false
+                    }
+                    hasPostNotifications = if (BuildConfig.ENABLE_LIVE_PILL) {
+                        LivePillManager.hasNotificationPermission(context)
+                    } else {
+                        true
+                    }
                 }
             }
         }
@@ -242,21 +265,25 @@ fun SettingsScreen(
         }
     }
 
-    val readyPermissionsCount = remember(
+    val permissionItems = remember(
         hasOverlayPermission,
         hasUsagePermission,
         hasExactAlarmPermission,
         hasNotificationAccess,
-        hasAccessibilityGuard
+        hasAccessibilityGuard,
+        hasPostNotifications
     ) {
-        listOf(
-            hasOverlayPermission,
-            hasUsagePermission,
-            hasExactAlarmPermission,
-            hasNotificationAccess,
-            hasAccessibilityGuard
-        ).count { it }
+        buildList {
+            add(hasOverlayPermission)
+            add(hasUsagePermission)
+            add(hasExactAlarmPermission)
+            if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) add(hasNotificationAccess)
+            if (BuildConfig.ENABLE_POWER_GUARD) add(hasAccessibilityGuard)
+            if (BuildConfig.ENABLE_LIVE_PILL) add(hasPostNotifications)
+        }
     }
+    val totalPermissionsCount = permissionItems.size
+    val readyPermissionsCount = permissionItems.count { it }
 
     val onSelectTheme = remember(context, view) {
         { theme: AppVisualTheme ->
@@ -435,6 +462,7 @@ fun SettingsScreen(
             SettingsSubPage.HUB -> Unit
             SettingsSubPage.WIDGET_STUDIO -> widgetScrollState.scrollTo(0)
             SettingsSubPage.DYNAMIC_ISLAND -> dynamicIslandScrollState.scrollTo(0)
+            SettingsSubPage.LIVE_PILL -> dynamicIslandScrollState.scrollTo(0)
             SettingsSubPage.APPS_AND_LAYOUT -> appsScrollState.scrollTo(0)
             SettingsSubPage.LOCK_BEHAVIOR -> lockBehaviorScrollState.scrollTo(0)
             SettingsSubPage.PERMISSIONS -> permissionsScrollState.scrollTo(0)
@@ -537,30 +565,50 @@ fun SettingsScreen(
                                     palette = palette,
                                     modifier = Modifier.padding(horizontal = 16.dp)
                                 )
-                                val totalIslandModules = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) 5 else 4
-                                val enabledIslandCount = listOfNotNull(
-                                    settingsState.dynamicIslandCatEnabled,
-                                    settingsState.dynamicIslandEssentialAppEnabled,
-                                    settingsState.dynamicIslandScheduleWarningEnabled,
-                                    settingsState.dynamicIslandCelebrationEnabled,
-                                    if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
-                                        settingsState.dynamicIslandNotificationSummaryEnabled
-                                    } else {
-                                        null
-                                    }
-                                ).count { it }
-                                SettingsNavRow(
-                                    icon = Icons.Outlined.CenterFocusWeak,
-                                    title = "Dynamic Island",
-                                    subtitle = if (settingsState.dynamicIslandEnabled) {
-                                        "${settingsState.dynamicIslandTheme.displayName} style · Focus Cat & alerts"
-                                    } else {
-                                        "Turned off"
-                                    },
-                                    badgeText = if (settingsState.dynamicIslandEnabled) "$enabledIslandCount/$totalIslandModules" else "Off",
-                                    onClick = { activeSubPage = SettingsSubPage.DYNAMIC_ISLAND },
-                                    testTag = "settings_nav_dynamic_island"
-                                )
+                                if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                                    val totalIslandModules = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) 5 else 4
+                                    val enabledIslandCount = listOfNotNull(
+                                        settingsState.dynamicIslandCatEnabled,
+                                        settingsState.dynamicIslandEssentialAppEnabled,
+                                        settingsState.dynamicIslandScheduleWarningEnabled,
+                                        settingsState.dynamicIslandCelebrationEnabled,
+                                        if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                                            settingsState.dynamicIslandNotificationSummaryEnabled
+                                        } else {
+                                            null
+                                        }
+                                    ).count { it }
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.CenterFocusWeak,
+                                        title = "Dynamic Island",
+                                        subtitle = if (settingsState.dynamicIslandEnabled) {
+                                            "${settingsState.dynamicIslandTheme.displayName} style · Focus Cat & alerts"
+                                        } else {
+                                            "Turned off"
+                                        },
+                                        badgeText = if (settingsState.dynamicIslandEnabled) "$enabledIslandCount/$totalIslandModules" else "Off",
+                                        onClick = { activeSubPage = SettingsSubPage.DYNAMIC_ISLAND },
+                                        testTag = "settings_nav_dynamic_island"
+                                    )
+                                } else {
+                                    val enabledLivePillCount = listOf(
+                                        settingsState.livePillEssentialAppTimerEnabled,
+                                        settingsState.livePillScheduleTimerEnabled,
+                                        settingsState.livePillScheduleHeadsUpEnabled
+                                    ).count { it }
+                                    SettingsNavRow(
+                                        icon = Icons.Outlined.CenterFocusWeak,
+                                        title = "Live Pill",
+                                        subtitle = if (settingsState.livePillEnabled) {
+                                            "Android 16 Live Updates · status bar timer"
+                                        } else {
+                                            "Turned off"
+                                        },
+                                        badgeText = if (settingsState.livePillEnabled) "$enabledLivePillCount/3" else "Off",
+                                        onClick = { activeSubPage = SettingsSubPage.LIVE_PILL },
+                                        testTag = "settings_nav_live_pill"
+                                    )
+                                }
                             }
 
                             // 2. FOCUS
@@ -597,58 +645,74 @@ fun SettingsScreen(
                                 )
                             }
 
-                            // 3. PROTECTION
-                            ThemedSettingsSectionCard(title = "PROTECTION") {
-                                Column(
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
-                                        ThemedSettingsSwitchRow(
-                                            title = "Notification Shield",
-                                            subtitle = "Silence alerts while locked (calls & alarms stay on)",
-                                            checked = settingsState.blockNotificationsDuringLock,
-                                            onCheckedChange = { enabled ->
-                                                FocusSettingsRepository.setBlockNotificationsDuringLock(context, enabled)
-                                            },
-                                            testTag = "switch_block_notifications"
-                                        )
-
-                                        if (blockerState.lastSessionSummary.isNotEmpty()) {
-                                            SettingsActionButton(
-                                                text = "View Last Unlock Digest",
-                                                icon = Icons.Outlined.Visibility,
-                                                style = SettingsButtonStyle.SECONDARY,
-                                                onClick = { NotificationBlockerRepository.openLastSummarySheet(context) },
-                                                testTag = "view_unlock_summary_button"
+                            // 3. PROTECTION / PERMISSIONS
+                            ThemedSettingsSectionCard(
+                                title = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER || BuildConfig.ENABLE_POWER_GUARD) {
+                                    "PROTECTION"
+                                } else {
+                                    "SYSTEM ACCESS"
+                                }
+                            ) {
+                                if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER || BuildConfig.ENABLE_POWER_GUARD) {
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                                            ThemedSettingsSwitchRow(
+                                                title = "Notification Shield",
+                                                subtitle = "Silence alerts while locked (calls & alarms stay on)",
+                                                checked = settingsState.blockNotificationsDuringLock,
+                                                onCheckedChange = { enabled ->
+                                                    FocusSettingsRepository.setBlockNotificationsDuringLock(context, enabled)
+                                                },
+                                                testTag = "switch_block_notifications"
                                             )
+
+                                            if (blockerState.lastSessionSummary.isNotEmpty()) {
+                                                SettingsActionButton(
+                                                    text = "View Last Unlock Digest",
+                                                    icon = Icons.Outlined.Visibility,
+                                                    style = SettingsButtonStyle.SECONDARY,
+                                                    onClick = { NotificationBlockerRepository.openLastSummarySheet(context) },
+                                                    testTag = "view_unlock_summary_button"
+                                                )
+                                            }
+
+                                            if (BuildConfig.ENABLE_POWER_GUARD) {
+                                                ThemedDivider(palette = palette)
+                                            }
                                         }
 
-                                        ThemedDivider(palette = palette)
+                                        if (BuildConfig.ENABLE_POWER_GUARD) {
+                                            ThemedSettingsSwitchRow(
+                                                title = "Power Menu Guard",
+                                                subtitle = "Dismisses power & restart dialogs while locked",
+                                                checked = settingsState.blockPowerMenuDuringLock,
+                                                onCheckedChange = { enabled ->
+                                                    FocusSettingsRepository.setBlockPowerMenuDuringLock(context, enabled)
+                                                },
+                                                testTag = "switch_block_power_menu"
+                                            )
+                                        }
                                     }
 
-                                    ThemedSettingsSwitchRow(
-                                        title = "Power Menu Guard",
-                                        subtitle = "Dismisses power & restart dialogs while locked",
-                                        checked = settingsState.blockPowerMenuDuringLock,
-                                        onCheckedChange = { enabled ->
-                                            FocusSettingsRepository.setBlockPowerMenuDuringLock(context, enabled)
-                                        },
-                                        testTag = "switch_block_power_menu"
+                                    ThemedDivider(
+                                        palette = palette,
+                                        modifier = Modifier.padding(horizontal = 16.dp)
                                     )
                                 }
-
-                                ThemedDivider(
-                                    palette = palette,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
 
                                 SettingsNavRow(
                                     icon = Icons.Outlined.Shield,
                                     title = "System Permissions",
-                                    subtitle = "Overlay, usage, alarms, notifications & guard",
-                                    badgeText = if (readyPermissionsCount == 5) "All Ready" else "$readyPermissionsCount/5",
-                                    badgeColor = if (readyPermissionsCount == 5) palette.success else palette.primary,
+                                    subtitle = if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                                        "Overlay, usage, alarms, notifications & guard"
+                                    } else {
+                                        "Overlay, usage access, alarms & Live Pill alerts"
+                                    },
+                                    badgeText = if (readyPermissionsCount == totalPermissionsCount) "All Ready" else "$readyPermissionsCount/$totalPermissionsCount",
+                                    badgeColor = if (readyPermissionsCount == totalPermissionsCount) palette.success else palette.primary,
                                     onClick = { activeSubPage = SettingsSubPage.PERMISSIONS },
                                     testTag = "settings_nav_permissions"
                                 )
@@ -752,6 +816,34 @@ fun SettingsScreen(
                     }
                 }
 
+                SettingsSubPage.LIVE_PILL -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(dynamicIslandScrollState)
+                            .padding(bottom = 118.dp)
+                    ) {
+                        SettingsSubPageHeader(
+                            title = "Live Pill",
+                            subtitle = "Android 16 Live Updates & ongoing timers",
+                            onBack = { activeSubPage = SettingsSubPage.HUB }
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, top = 4.dp, end = 20.dp)
+                        ) {
+                            LivePillStudioSubPage(
+                                settingsState = settingsState,
+                                onRequestPostNotifications = {
+                                    onRequestPostNotifications?.invoke()
+                                        ?: LivePillManager.openNotificationPromotionSettings(context)
+                                }
+                            )
+                        }
+                    }
+                }
+
                 SettingsSubPage.APPS_AND_LAYOUT -> {
                     Column(
                         modifier = Modifier
@@ -831,7 +923,7 @@ fun SettingsScreen(
                     ) {
                         SettingsSubPageHeader(
                             title = "Permissions",
-                            subtitle = "$readyPermissionsCount of 5 active",
+                            subtitle = "$readyPermissionsCount of $totalPermissionsCount active",
                             onBack = { activeSubPage = SettingsSubPage.HUB }
                         )
                         Column(
@@ -845,11 +937,16 @@ fun SettingsScreen(
                                 hasExactAlarmPermission = hasExactAlarmPermission,
                                 hasNotificationAccess = hasNotificationAccess,
                                 hasAccessibilityGuard = hasAccessibilityGuard,
+                                hasPostNotifications = hasPostNotifications,
                                 onOpenOverlaySettings = onOpenOverlaySettings,
                                 onOpenUsageSettings = onOpenUsageSettings,
                                 onOpenExactAlarmSettings = onOpenExactAlarmSettings,
                                 onOpenNotificationSettings = onOpenNotificationListenerSettings,
-                                onOpenAccessibilitySettings = onOpenAccessibilitySettings
+                                onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                                onRequestPostNotifications = {
+                                    onRequestPostNotifications?.invoke()
+                                        ?: LivePillManager.openNotificationPromotionSettings(context)
+                                }
                             )
                         }
                     }
@@ -899,7 +996,7 @@ fun SettingsScreen(
         )
     }
 
-    if (showDiCalibrationScreen) {
+    if (BuildConfig.ENABLE_DYNAMIC_ISLAND && showDiCalibrationScreen) {
         Dialog(
             onDismissRequest = { showDiCalibrationScreen = false },
             properties = DialogProperties(
@@ -1547,11 +1644,13 @@ private fun PermissionsSection(
     hasExactAlarmPermission: Boolean,
     hasNotificationAccess: Boolean,
     hasAccessibilityGuard: Boolean,
+    hasPostNotifications: Boolean,
     onOpenOverlaySettings: () -> Unit,
     onOpenUsageSettings: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
     onOpenNotificationSettings: () -> Unit,
-    onOpenAccessibilitySettings: () -> Unit
+    onOpenAccessibilitySettings: () -> Unit,
+    onRequestPostNotifications: () -> Unit
 ) {
     val palette = LocalFocusTheme.current
     ThemedSettingsSectionCard(title = "SYSTEM ACCESS") {
@@ -1579,6 +1678,15 @@ private fun PermissionsSection(
                 granted = hasExactAlarmPermission,
                 onClick = onOpenExactAlarmSettings
             )
+            if (BuildConfig.ENABLE_LIVE_PILL) {
+                ThemedDivider(palette = palette)
+                PermissionStatusRow(
+                    title = "Live Pill Notifications",
+                    subtitle = "Shows Android 16 Live Updates & ongoing focus timers",
+                    granted = hasPostNotifications,
+                    onClick = onRequestPostNotifications
+                )
+            }
             if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
                 ThemedDivider(palette = palette)
                 PermissionStatusRow(
@@ -1588,13 +1696,15 @@ private fun PermissionsSection(
                     onClick = onOpenNotificationSettings
                 )
             }
-            ThemedDivider(palette = palette)
-            PermissionStatusRow(
-                title = "Accessibility Power Guard",
-                subtitle = "Blocks power & restart dialogs during focus",
-                granted = hasAccessibilityGuard,
-                onClick = onOpenAccessibilitySettings
-            )
+            if (BuildConfig.ENABLE_POWER_GUARD) {
+                ThemedDivider(palette = palette)
+                PermissionStatusRow(
+                    title = "Accessibility Power Guard",
+                    subtitle = "Blocks power & restart dialogs during focus",
+                    granted = hasAccessibilityGuard,
+                    onClick = onOpenAccessibilitySettings
+                )
+            }
         }
     }
 }

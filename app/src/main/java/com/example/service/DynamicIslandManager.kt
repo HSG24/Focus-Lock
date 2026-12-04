@@ -175,6 +175,7 @@ object DynamicIslandManager {
 
     @Synchronized
     fun ensureInitialized(context: Context) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         if (initializedFromPrefs) return
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -205,6 +206,7 @@ object DynamicIslandManager {
 
     @Synchronized
     fun onMasterEnabledChanged(context: Context, enabled: Boolean) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
@@ -241,6 +243,7 @@ object DynamicIslandManager {
 
     @Synchronized
     fun onCatEnabledChanged(context: Context, enabled: Boolean) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
@@ -271,6 +274,7 @@ object DynamicIslandManager {
         sessionJustStarted: Boolean = false,
         bringToFront: Boolean = false
     ) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
@@ -308,6 +312,7 @@ object DynamicIslandManager {
 
     @Synchronized
     fun onUnlockQuizVisibilityChanged(context: Context, inQuiz: Boolean) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
@@ -366,6 +371,7 @@ object DynamicIslandManager {
         scheduledEndMs: Long?,
         blockedCount: Int
     ) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
@@ -395,6 +401,7 @@ object DynamicIslandManager {
 
     @Synchronized
     fun hideEssentialAppMode(context: Context) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val current = _uiState.value
@@ -427,6 +434,7 @@ object DynamicIslandManager {
         occurrenceDateKey: String = "",
         alreadyDelayed: Boolean = false
     ) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
@@ -464,6 +472,7 @@ object DynamicIslandManager {
 
     @Synchronized
     fun refreshActiveScheduleWarning(context: Context, nowMs: Long = System.currentTimeMillis()) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
@@ -567,6 +576,7 @@ object DynamicIslandManager {
         after: FocusXpState,
         dailyGoalMinutes: Long
     ) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
@@ -655,6 +665,7 @@ object DynamicIslandManager {
         context: Context,
         showNotificationSummaryIfAvailable: Boolean
     ) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
@@ -689,6 +700,7 @@ object DynamicIslandManager {
 
     @Synchronized
     fun onDeviceOrLockUnlocked(context: Context) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
@@ -774,6 +786,7 @@ object DynamicIslandManager {
 
     @Synchronized
     fun setPersistentCalibrationMode(context: Context, active: Boolean) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         alignmentGuideSeq += 1L
@@ -788,6 +801,7 @@ object DynamicIslandManager {
 
     @Synchronized
     fun showAlignmentGuide(context: Context) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         alignmentGuideSeq += 1L
@@ -811,6 +825,7 @@ object DynamicIslandManager {
 
     @Synchronized
     fun showSettingsPreview(context: Context) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
         _uiState.value = _uiState.value.copy(
@@ -997,6 +1012,7 @@ object DynamicIslandManager {
     }
 
     private fun syncServiceLocked(appCtx: Context) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         val current = _uiState.value
         val needsWaitingListener = pendingCelebrations.isNotEmpty()
         val shouldKeepServiceAlive = current.hasVisibleIsland || needsWaitingListener

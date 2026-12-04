@@ -72,6 +72,7 @@ object ScheduleAlarmScheduler {
             .minByOrNull { it.startTimeMs }
         if (nextFuture == null) {
             DynamicIslandManager.refreshActiveScheduleWarning(appCtx, nowMs)
+            LivePillManager.refreshActiveScheduleWarning(appCtx, nowMs)
             return
         }
 
@@ -85,10 +86,15 @@ object ScheduleAlarmScheduler {
         scheduleReliableAlarm(appCtx, am, nextFuture.startTimeMs, startIntent, REQ_NEXT_START)
 
         val settings = FocusSettingsRepository.getCurrent(appCtx)
+        val headsUpEnabled = if (com.example.BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+            settings.dynamicIslandEnabled && settings.dynamicIslandScheduleWarningEnabled
+        } else {
+            settings.livePillEnabled && settings.livePillScheduleHeadsUpEnabled
+        }
         val nextWarnFuture = occurrences
             .filter { !it.isCurrentlyActive && it.startTimeMs > nowMs && it.schedule.warningMinutesBefore > 0 }
             .minByOrNull { it.startTimeMs }
-        if (settings.dynamicIslandScheduleWarningEnabled && nextWarnFuture != null) {
+        if (headsUpEnabled && nextWarnFuture != null) {
             val warningTriggerMs = nextWarnFuture.startTimeMs - nextWarnFuture.schedule.warningMinutesBefore * 60_000L
             if (warningTriggerMs <= nowMs && nowMs < nextWarnFuture.startTimeMs) {
                 DynamicIslandManager.showScheduleWarning(
@@ -99,8 +105,17 @@ object ScheduleAlarmScheduler {
                     occurrenceDateKey = nextWarnFuture.occurrenceDateKey,
                     alreadyDelayed = nextWarnFuture.isDelayed
                 )
+                LivePillManager.showScheduleWarning(
+                    context = appCtx,
+                    schedule = nextWarnFuture.schedule,
+                    startTimeMs = nextWarnFuture.startTimeMs,
+                    endTimeMs = nextWarnFuture.endTimeMs,
+                    occurrenceDateKey = nextWarnFuture.occurrenceDateKey,
+                    alreadyDelayed = nextWarnFuture.isDelayed
+                )
             } else if (warningTriggerMs > nowMs) {
                 DynamicIslandManager.refreshActiveScheduleWarning(appCtx, nowMs)
+                LivePillManager.refreshActiveScheduleWarning(appCtx, nowMs)
                 val warningIntent = Intent(appCtx, ScheduleAlarmReceiver::class.java).apply {
                     action = ACTION_SCHEDULE_WARNING
                     putExtra(EXTRA_SCHEDULE_ID, nextWarnFuture.schedule.id)
@@ -112,6 +127,7 @@ object ScheduleAlarmScheduler {
             }
         } else {
             DynamicIslandManager.refreshActiveScheduleWarning(appCtx, nowMs)
+            LivePillManager.refreshActiveScheduleWarning(appCtx, nowMs)
         }
     }
 
@@ -342,8 +358,17 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
                             occurrenceDateKey = occKey,
                             alreadyDelayed = isDelayed
                         )
+                        LivePillManager.showScheduleWarning(
+                            context = appCtx,
+                            schedule = schedule,
+                            startTimeMs = startMs,
+                            endTimeMs = endMs,
+                            occurrenceDateKey = occKey,
+                            alreadyDelayed = isDelayed
+                        )
                     } else {
                         DynamicIslandManager.refreshActiveScheduleWarning(appCtx)
+                        LivePillManager.refreshActiveScheduleWarning(appCtx)
                     }
                 } finally {
                     runCatching { if (wakeLock?.isHeld == true) wakeLock.release() }
@@ -352,6 +377,7 @@ class ScheduleAlarmReceiver : BroadcastReceiver() {
 
             ScheduleAlarmScheduler.ACTION_SCHEDULE_START -> {
                 DynamicIslandManager.dismissScheduleWarning(appCtx, rememberOccurrence = true)
+                LivePillManager.dismissScheduleWarning(appCtx, rememberOccurrence = true)
                 val pm = appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager
                 val wakeLock = runCatching {
                     pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "FocusLock:ScheduleTrigger")?.apply {

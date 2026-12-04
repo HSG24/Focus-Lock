@@ -351,7 +351,8 @@ object GitHubUpdater {
         if (candidates.isEmpty()) return null
         return if (enableNotificationBlocker) {
             candidates.firstOrNull { (name, _, _) ->
-                name.contains("Notification-Blocker", ignoreCase = true) ||
+                name.contains("Extra", ignoreCase = true) ||
+                    name.contains("Notification-Blocker", ignoreCase = true) ||
                     name.contains("withNotifications", ignoreCase = true) ||
                     name.contains("notification", ignoreCase = true)
             } ?: candidates.firstOrNull { (name, _, _) ->
@@ -363,7 +364,8 @@ object GitHubUpdater {
                 name.contains("Standard", ignoreCase = true) ||
                     name.contains("No-Notification", ignoreCase = true)
             } ?: candidates.firstOrNull { (name, _, _) ->
-                !name.contains("Notification-Blocker", ignoreCase = true) &&
+                !name.contains("Extra", ignoreCase = true) &&
+                    !name.contains("Notification-Blocker", ignoreCase = true) &&
                     !name.contains("withNotifications", ignoreCase = true)
             } ?: candidates.first()
         }

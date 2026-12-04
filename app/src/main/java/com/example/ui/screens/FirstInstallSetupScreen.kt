@@ -106,6 +106,7 @@ import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
 import com.example.service.DynamicIslandManager
 import com.example.service.FocusNotificationBlockerService
+import com.example.service.LivePillManager
 import com.example.ui.components.DynamicIslandCalibrationScreen
 import com.example.ui.components.DynamicIslandThemeOptionCard
 import com.example.ui.components.FocusLockEmblem
@@ -142,6 +143,7 @@ fun FirstInstallSetupScreen(
     settingsState: FocusSettingsState,
     onOpenRestoreBackup: () -> Unit,
     onCompleteSetup: () -> Unit,
+    onRequestPostNotifications: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -413,27 +415,39 @@ fun FirstInstallSetupScreen(
                                             launchSafe(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
                                         }
                                     )
-                                    else -> SetupDynamicIslandStep(
-                                        settingsState = settingsState,
-                                        hasOverlay = hasOverlay,
-                                        onRequestOverlay = {
-                                            haptics.tap()
-                                            launchSafe(
-                                                Intent(
-                                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                                    Uri.parse("package:${context.packageName}")
-                                                )
+                                    else -> {
+                                        if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                                            SetupDynamicIslandStep(
+                                                settingsState = settingsState,
+                                                hasOverlay = hasOverlay,
+                                                onRequestOverlay = {
+                                                    haptics.tap()
+                                                    launchSafe(
+                                                        Intent(
+                                                            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                            Uri.parse("package:${context.packageName}")
+                                                        )
+                                                    )
+                                                },
+                                                onOpenCalibration = {
+                                                    haptics.tap()
+                                                    if (!settingsState.dynamicIslandEnabled) {
+                                                        FocusSettingsRepository.setDynamicIslandEnabled(context, true)
+                                                        DynamicIslandManager.onMasterEnabledChanged(context, true)
+                                                    }
+                                                    showDiCalibration = true
+                                                }
                                             )
-                                        },
-                                        onOpenCalibration = {
-                                            haptics.tap()
-                                            if (!settingsState.dynamicIslandEnabled) {
-                                                FocusSettingsRepository.setDynamicIslandEnabled(context, true)
-                                                DynamicIslandManager.onMasterEnabledChanged(context, true)
-                                            }
-                                            showDiCalibration = true
+                                        } else {
+                                            SetupLivePillStep(
+                                                settingsState = settingsState,
+                                                onRequestPostNotifications = {
+                                                    haptics.tap()
+                                                    onRequestPostNotifications()
+                                                }
+                                            )
                                         }
-                                    )
+                                    }
                                 }
                             }
                         }
@@ -1358,6 +1372,196 @@ private fun SetupDynamicIslandStep(
 
     Text(
         text = "You can adjust every island and slider anytime in Settings → Dynamic Island.",
+        fontSize = 11.5.sp,
+        color = OnboardingTextSecondary.copy(alpha = 0.85f),
+        textAlign = TextAlign.Center,
+        modifier = Modifier.padding(horizontal = 12.dp)
+    )
+}
+
+@Composable
+private fun SetupLivePillStep(
+    settingsState: FocusSettingsState,
+    onRequestPostNotifications: () -> Unit
+) {
+    val context = LocalContext.current
+    val palette = LocalFocusTheme.current
+    val haptics = rememberFocusHaptics()
+    val livePillEnabled = settingsState.livePillEnabled
+    val cardShape = RoundedCornerShape(24.dp)
+    val hasNotifPerm = remember(livePillEnabled) { LivePillManager.hasNotificationPermission(context) }
+
+    StepSectionHeader(
+        icon = Icons.Outlined.CenterFocusWeak,
+        eyebrow = "ANDROID 16 LIVE UPDATES",
+        title = "Live Pill Setup",
+        subtitle = "Keep live focus & schedule timers visible in your status bar without Accessibility permissions."
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(cardShape)
+            .background(OnboardingCardColor, cardShape)
+            .border(1.dp, OnboardingCardBorder, cardShape)
+            .padding(16.dp)
+            .testTag("setup_live_pill_card"),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Enable Live Pill",
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = OnboardingTextPrimary
+                )
+                Text(
+                    text = "Native Android 16 promoted status-bar timers & schedule alerts",
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = OnboardingTextSecondary
+                )
+            }
+            Switch(
+                checked = livePillEnabled,
+                onCheckedChange = { enabled ->
+                    haptics.toggle(enabled)
+                    FocusSettingsRepository.setLivePillEnabled(context, enabled)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = palette.onPrimary,
+                    checkedTrackColor = palette.primary,
+                    uncheckedThumbColor = OnboardingTextSecondary,
+                    uncheckedTrackColor = OnboardingSubtleFill,
+                    uncheckedBorderColor = Color.Transparent
+                ),
+                modifier = Modifier.testTag("setup_lp_master_switch")
+            )
+        }
+
+        ThemedDivider(palette = palette)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Essential App Focus Timer",
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (livePillEnabled) OnboardingTextPrimary else OnboardingTextSecondary
+                )
+                Text(
+                    text = "Shows ongoing lock timer while inside allowed essential apps",
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = OnboardingTextSecondary
+                )
+            }
+            Switch(
+                checked = settingsState.livePillEssentialAppTimerEnabled,
+                enabled = livePillEnabled,
+                onCheckedChange = { enabled ->
+                    haptics.toggle(enabled)
+                    FocusSettingsRepository.setLivePillEssentialAppTimerEnabled(context, enabled)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = palette.onPrimary,
+                    checkedTrackColor = palette.primary,
+                    uncheckedThumbColor = OnboardingTextSecondary,
+                    uncheckedTrackColor = OnboardingSubtleFill,
+                    uncheckedBorderColor = Color.Transparent
+                )
+            )
+        }
+
+        ThemedDivider(palette = palette)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Scheduled Timer & Heads-Up",
+                    fontSize = 14.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (livePillEnabled) OnboardingTextPrimary else OnboardingTextSecondary
+                )
+                Text(
+                    text = "Shows countdown progress before & during scheduled sessions",
+                    fontSize = 11.5.sp,
+                    lineHeight = 16.sp,
+                    color = OnboardingTextSecondary
+                )
+            }
+            Switch(
+                checked = settingsState.livePillScheduleTimerEnabled,
+                enabled = livePillEnabled,
+                onCheckedChange = { enabled ->
+                    haptics.toggle(enabled)
+                    FocusSettingsRepository.setLivePillScheduleTimerEnabled(context, enabled)
+                    FocusSettingsRepository.setLivePillScheduleHeadsUpEnabled(context, enabled)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = palette.onPrimary,
+                    checkedTrackColor = palette.primary,
+                    uncheckedThumbColor = OnboardingTextSecondary,
+                    uncheckedTrackColor = OnboardingSubtleFill,
+                    uncheckedBorderColor = Color.Transparent
+                )
+            )
+        }
+
+        if (!hasNotifPerm) {
+            ThemedDivider(palette = palette)
+            Button(
+                onClick = onRequestPostNotifications,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.primaryContainer,
+                    contentColor = palette.primary
+                ),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("setup_lp_allow_notif_button")
+            ) {
+                Text(
+                    text = "Allow Live Pill Notifications",
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+
+    Text(
+        text = "You can customize Live Pill triggers anytime in Settings → Live Pill.",
         fontSize = 11.5.sp,
         color = OnboardingTextSecondary.copy(alpha = 0.85f),
         textAlign = TextAlign.Center,

@@ -111,7 +111,11 @@ data class FocusSettingsState(
     val dynamicIslandCelebrationEnabled: Boolean = true,
     val dynamicIslandCelebrationDurationSec: Int = 5,
     val dynamicIslandNotificationSummaryEnabled: Boolean = true,
-    val dynamicIslandCatEnabled: Boolean = true
+    val dynamicIslandCatEnabled: Boolean = true,
+    val livePillEnabled: Boolean = true,
+    val livePillScheduleTimerEnabled: Boolean = true,
+    val livePillScheduleHeadsUpEnabled: Boolean = true,
+    val livePillEssentialAppTimerEnabled: Boolean = true
 )
 
 object FocusSettingsRepository {
@@ -148,6 +152,10 @@ object FocusSettingsRepository {
     private const val KEY_DI_CELEBRATION_DURATION_SEC = "dynamic_island_celebration_duration_sec"
     private const val KEY_DI_NOTIF_SUMMARY_ENABLED = "dynamic_island_notif_summary_enabled"
     private const val KEY_DI_CAT_ENABLED = "dynamic_island_cat_enabled"
+    private const val KEY_LIVE_PILL_ENABLED = "live_pill_enabled"
+    private const val KEY_LIVE_PILL_SCHEDULE_TIMER = "live_pill_schedule_timer_enabled"
+    private const val KEY_LIVE_PILL_SCHEDULE_HEADS_UP = "live_pill_schedule_headsup_enabled"
+    private const val KEY_LIVE_PILL_ESSENTIAL_TIMER = "live_pill_essential_timer_enabled"
 
     const val MIN_PILL_BUTTON_SIZE_DP = 28
     const val MAX_PILL_BUTTON_SIZE_DP = 52
@@ -276,7 +284,11 @@ object FocusSettingsRepository {
             } else {
                 false
             },
-            blockPowerMenuDuringLock = prefs.getBoolean(KEY_BLOCK_POWER_MENU, true),
+            blockPowerMenuDuringLock = if (BuildConfig.ENABLE_POWER_GUARD) {
+                prefs.getBoolean(KEY_BLOCK_POWER_MENU, true)
+            } else {
+                false
+            },
             widgetShowDottedRing = prefs.getBoolean(KEY_WIDGET_DOTTED_RING, true),
             widgetShowStudyHours = prefs.getBoolean(KEY_WIDGET_STUDY_HOURS, true),
             widgetShowGoalPercent = prefs.getBoolean(KEY_WIDGET_GOAL_PERCENT, true),
@@ -284,7 +296,11 @@ object FocusSettingsRepository {
             widgetShowRankXpTag = prefs.getBoolean(KEY_WIDGET_RANK_XP, true),
             activeLiveShareId = prefs.getString(KEY_ACTIVE_LIVE_SHARE_ID, null)?.takeIf { it.isNotBlank() },
             activeLiveShareStartDateMs = prefs.getLong(KEY_ACTIVE_LIVE_SHARE_START_MS, 0L),
-            dynamicIslandEnabled = prefs.getBoolean(KEY_DI_MASTER_ENABLED, true),
+            dynamicIslandEnabled = if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                prefs.getBoolean(KEY_DI_MASTER_ENABLED, true)
+            } else {
+                false
+            },
             dynamicIslandTheme = DynamicIslandTheme.fromName(
                 prefs.getString(KEY_DI_THEME, DynamicIslandTheme.DOT.name)
             ),
@@ -306,7 +322,31 @@ object FocusSettingsRepository {
             } else {
                 false
             },
-            dynamicIslandCatEnabled = prefs.getBoolean(KEY_DI_CAT_ENABLED, true)
+            dynamicIslandCatEnabled = if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                prefs.getBoolean(KEY_DI_CAT_ENABLED, true)
+            } else {
+                false
+            },
+            livePillEnabled = if (BuildConfig.ENABLE_LIVE_PILL) {
+                prefs.getBoolean(KEY_LIVE_PILL_ENABLED, true)
+            } else {
+                false
+            },
+            livePillScheduleTimerEnabled = if (BuildConfig.ENABLE_LIVE_PILL) {
+                prefs.getBoolean(KEY_LIVE_PILL_SCHEDULE_TIMER, true)
+            } else {
+                false
+            },
+            livePillScheduleHeadsUpEnabled = if (BuildConfig.ENABLE_LIVE_PILL) {
+                prefs.getBoolean(KEY_LIVE_PILL_SCHEDULE_HEADS_UP, true)
+            } else {
+                false
+            },
+            livePillEssentialAppTimerEnabled = if (BuildConfig.ENABLE_LIVE_PILL) {
+                prefs.getBoolean(KEY_LIVE_PILL_ESSENTIAL_TIMER, true)
+            } else {
+                false
+            }
         )
     }
 
@@ -355,6 +395,7 @@ object FocusSettingsRepository {
     }
 
     fun setBlockPowerMenuDuringLock(context: Context, enabled: Boolean) {
+        if (!BuildConfig.ENABLE_POWER_GUARD) return
         update(context) { putBoolean(KEY_BLOCK_POWER_MENU, enabled) }
     }
 
@@ -451,6 +492,7 @@ object FocusSettingsRepository {
         } else {
             runCatching { com.example.service.ScheduleAlarmScheduler.syncAllAlarms(context) }
             runCatching { com.example.service.DynamicIslandManager.refreshActiveScheduleWarning(context) }
+            runCatching { com.example.service.LivePillManager.refreshActiveScheduleWarning(context) }
         }
     }
 
@@ -470,8 +512,34 @@ object FocusSettingsRepository {
     }
 
     fun setDynamicIslandCatEnabled(context: Context, enabled: Boolean) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return
         update(context) { putBoolean(KEY_DI_CAT_ENABLED, enabled) }
         runCatching { com.example.service.DynamicIslandManager.onCatEnabledChanged(context, enabled) }
+    }
+
+    fun setLivePillEnabled(context: Context, enabled: Boolean) {
+        if (!BuildConfig.ENABLE_LIVE_PILL) return
+        update(context) { putBoolean(KEY_LIVE_PILL_ENABLED, enabled) }
+        runCatching { com.example.service.LivePillManager.onSettingsChanged(context) }
+    }
+
+    fun setLivePillScheduleTimerEnabled(context: Context, enabled: Boolean) {
+        if (!BuildConfig.ENABLE_LIVE_PILL) return
+        update(context) { putBoolean(KEY_LIVE_PILL_SCHEDULE_TIMER, enabled) }
+        runCatching { com.example.service.LivePillManager.onSettingsChanged(context) }
+    }
+
+    fun setLivePillScheduleHeadsUpEnabled(context: Context, enabled: Boolean) {
+        if (!BuildConfig.ENABLE_LIVE_PILL) return
+        update(context) { putBoolean(KEY_LIVE_PILL_SCHEDULE_HEADS_UP, enabled) }
+        runCatching { com.example.service.ScheduleAlarmScheduler.syncAllAlarms(context) }
+        runCatching { com.example.service.LivePillManager.onSettingsChanged(context) }
+    }
+
+    fun setLivePillEssentialAppTimerEnabled(context: Context, enabled: Boolean) {
+        if (!BuildConfig.ENABLE_LIVE_PILL) return
+        update(context) { putBoolean(KEY_LIVE_PILL_ESSENTIAL_TIMER, enabled) }
+        runCatching { com.example.service.LivePillManager.onSettingsChanged(context) }
     }
 
     fun addAllowedApp(context: Context, app: AllowedApp) {

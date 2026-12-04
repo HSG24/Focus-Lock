@@ -111,6 +111,7 @@ import com.example.data.LockAppLayout
 import com.example.data.NotificationBlockerRepository
 import com.example.data.ShareRepository
 import com.example.service.DynamicIslandManager
+import com.example.service.LivePillManager
 import com.example.service.ScheduleAlarmScheduler
 import com.example.ui.components.FocusLockEmblem
 import com.example.ui.components.LockAllowedAppsSection
@@ -572,6 +573,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         // Do not reset an already-running session for the same schedule (e.g. started early from warning)
         if (incomingScheduled && isRunning && isScheduledSession && !incomingScheduleId.isNullOrBlank() && activeScheduleId == incomingScheduleId) {
             DynamicIslandManager.dismissScheduleWarning(applicationContext, rememberOccurrence = true)
+            LivePillManager.dismissScheduleWarning(applicationContext, rememberOccurrence = true)
             return START_STICKY
         }
 
@@ -593,6 +595,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         }
 
         DynamicIslandManager.dismissScheduleWarning(applicationContext, rememberOccurrence = false)
+        LivePillManager.dismissScheduleWarning(applicationContext, rememberOccurrence = false)
 
         if (incomingScheduled) {
             isScheduledSession = true
@@ -652,6 +655,13 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         }
 
         createNotificationChannel()
+        LivePillManager.onFocusSessionStarted(
+            context = applicationContext,
+            sessionStartMs = startTime,
+            isScheduled = isScheduledSession,
+            scheduledEndMs = activeScheduleEndTimeMs.takeIf { it > 0L },
+            scheduleName = activeScheduleName
+        )
         val notification = buildServiceNotification(
             title = if (isScheduledSession) "Scheduled Focus Active" else "Focus Lock Active",
             text = if (isScheduledSession) {
@@ -761,10 +771,23 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         val wm = windowManager ?: return
 
         val settings = FocusSettingsRepository.getCurrent(applicationContext)
-        val useDynamicIsland = minimized &&
+        val useDynamicIsland = BuildConfig.ENABLE_DYNAMIC_ISLAND &&
+            minimized &&
             settings.dynamicIslandEnabled &&
             settings.dynamicIslandEssentialAppEnabled &&
             runCatching { Settings.canDrawOverlays(this) }.getOrDefault(false)
+
+        if (BuildConfig.ENABLE_LIVE_PILL) {
+            LivePillManager.onEssentialAppChanged(
+                context = applicationContext,
+                inEssentialApp = minimized,
+                appLabel = currentEssentialAppLabel,
+                sessionStartMs = if (startTime > 0L) startTime else System.currentTimeMillis(),
+                isScheduled = isScheduledSession,
+                scheduledEndMs = activeScheduleEndTimeMs.takeIf { it > 0L },
+                scheduleName = activeScheduleName
+            )
+        }
 
         if (useDynamicIsland) {
             runCatching {
@@ -1431,6 +1454,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
             active = false,
             inQuiz = false
         )
+        LivePillManager.onFocusSessionEnded(applicationContext)
 
         runCatching {
             val nm = getSystemService(NotificationManager::class.java)
@@ -1579,6 +1603,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                 hasBlockedNotifications &&
                 deliverSummaryViaIsland
         )
+        LivePillManager.onFocusSessionEnded(appCtx)
         stopSelf()
     }
 
@@ -1597,6 +1622,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         hasObservedEssentialAppResume = false
         currentSessionStartTimeMs = 0L
         DynamicIslandManager.hideEssentialAppMode(applicationContext)
+        LivePillManager.onFocusSessionEnded(applicationContext)
         NothingFocusWidgetUpdater.scheduleUpdateAll(applicationContext)
         stopMonitoringForegroundApp()
         scope.cancel()

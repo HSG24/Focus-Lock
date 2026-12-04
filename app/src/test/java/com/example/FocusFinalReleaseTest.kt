@@ -167,19 +167,20 @@ class FocusFinalReleaseTest {
     fun dynamicIslandSettings_persistAndClampCleanly() {
         val context = ApplicationProvider.getApplicationContext<Context>()
         val initial = FocusSettingsRepository.getCurrent(context)
-        assertTrue(initial.dynamicIslandEnabled)
+        assertEquals(BuildConfig.ENABLE_DYNAMIC_ISLAND, initial.dynamicIslandEnabled)
         assertEquals(DynamicIslandTheme.DOT, initial.dynamicIslandTheme)
         assertEquals(FocusSettingsRepository.DEFAULT_DI_SCALE, initial.dynamicIslandScale, 0.001f)
-        assertTrue(initial.dynamicIslandCatEnabled)
+        assertEquals(BuildConfig.ENABLE_DYNAMIC_ISLAND, initial.dynamicIslandCatEnabled)
         assertTrue(initial.dynamicIslandEssentialAppEnabled)
         assertTrue(initial.dynamicIslandScheduleWarningEnabled)
         assertTrue(initial.dynamicIslandCelebrationEnabled)
         assertEquals(BuildConfig.ENABLE_NOTIFICATION_BLOCKER, initial.dynamicIslandNotificationSummaryEnabled)
+        assertEquals(BuildConfig.ENABLE_LIVE_PILL, initial.livePillEnabled)
 
         FocusSettingsRepository.setDynamicIslandCatEnabled(context, false)
         assertFalse(FocusSettingsRepository.getCurrent(context).dynamicIslandCatEnabled)
         FocusSettingsRepository.setDynamicIslandCatEnabled(context, true)
-        assertTrue(FocusSettingsRepository.getCurrent(context).dynamicIslandCatEnabled)
+        assertEquals(BuildConfig.ENABLE_DYNAMIC_ISLAND, FocusSettingsRepository.getCurrent(context).dynamicIslandCatEnabled)
 
         FocusSettingsRepository.setDynamicIslandEnabled(context, false)
         assertFalse(FocusSettingsRepository.getCurrent(context).dynamicIslandEnabled)

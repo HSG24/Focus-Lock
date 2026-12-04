@@ -64,6 +64,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import com.example.BuildConfig
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -1116,7 +1117,7 @@ private fun ScheduleEditorDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "ISLAND WARNING",
+                            text = if (BuildConfig.ENABLE_DYNAMIC_ISLAND) "ISLAND WARNING" else "LIVE PILL WARNING",
                             fontFamily = JetBrainsMono,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,

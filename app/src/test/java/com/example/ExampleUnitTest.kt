@@ -19,14 +19,14 @@ class ExampleUnitTest {
   fun selectVariantApkAsset_picksMatchingApkForEachVariant() {
     val assets = listOf(
       Triple("Focus-Lock-Standard.apk", "https://example.com/std.apk", 10L),
-      Triple("Focus-Lock-Notification-Blocker.apk", "https://example.com/notif.apk", 11L)
+      Triple("Focus-Lock-Extra.apk", "https://example.com/extra.apk", 11L)
     )
     assertEquals(
       "Focus-Lock-Standard.apk",
       GitHubUpdater.selectVariantApkAsset(assets, enableNotificationBlocker = false)?.first
     )
     assertEquals(
-      "Focus-Lock-Notification-Blocker.apk",
+      "Focus-Lock-Extra.apk",
       GitHubUpdater.selectVariantApkAsset(assets, enableNotificationBlocker = true)?.first
     )
   }

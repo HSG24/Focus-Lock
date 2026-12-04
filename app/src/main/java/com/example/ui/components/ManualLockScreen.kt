@@ -150,6 +150,7 @@ fun ManualLockScreen(
     var finalFocusedMs by remember(sessionStartTimeMs) { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(stage) {
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return@LaunchedEffect
         if (stage == ManualLockStage.UNLOCKING) {
             // Hide Focus Cat completely during the final Session Complete screen
             DynamicIslandManager.onFocusLockVisibilityChanged(
@@ -170,8 +171,10 @@ fun ManualLockScreen(
             while (true) {
                 val cur = System.currentTimeMillis()
                 nowMs = cur
-                val liveElapsed = (cur - sessionStartTimeMs - accumulatedPausedMs).coerceAtLeast(0L)
-                FocusCatEngine.onFocusProgressTick(liveElapsed, dailyGoalPercent)
+                if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                    val liveElapsed = (cur - sessionStartTimeMs - accumulatedPausedMs).coerceAtLeast(0L)
+                    FocusCatEngine.onFocusProgressTick(liveElapsed, dailyGoalPercent)
+                }
                 delay(1000L)
             }
         }
@@ -205,7 +208,7 @@ fun ManualLockScreen(
     val lockedScrollState = rememberScrollState()
     val quizScrollState = rememberScrollState()
     LaunchedEffect(lockedScrollState.value) {
-        if (lockedScrollState.value > 0) {
+        if (BuildConfig.ENABLE_DYNAMIC_ISLAND && lockedScrollState.value > 0) {
             FocusCatEngine.onSuddenScreenActivity()
         }
     }
@@ -676,7 +679,9 @@ internal fun ManualUnlockQuizStage(
 ) {
     val context = LocalContext.current
     val settingsState by FocusSettingsRepository.observe(context).collectAsState()
-    val hasQuizJudgeCat = settingsState.dynamicIslandEnabled && settingsState.dynamicIslandCatEnabled
+    val hasQuizJudgeCat = BuildConfig.ENABLE_DYNAMIC_ISLAND &&
+        settingsState.dynamicIslandEnabled &&
+        settingsState.dynamicIslandCatEnabled
     val haptics = rememberFocusHaptics()
     val scope = rememberCoroutineScope()
     val shakeOffset = remember { Animatable(0f) }
@@ -685,7 +690,9 @@ internal fun ManualUnlockQuizStage(
     fun triggerWrongFeedback() {
         if (isCelebratingFinalAnswer) return
         if (hapticKeypad) haptics.reject()
-        FocusCatEngine.onQuizAnswerWrong()
+        if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+            FocusCatEngine.onQuizAnswerWrong()
+        }
         onWrongAnswer()
         scope.launch {
             shakeOffset.snapTo(0f)
@@ -700,7 +707,9 @@ internal fun ManualUnlockQuizStage(
         if (userInput.isBlank() || isCelebratingFinalAnswer) return
         if (FocusQuizEngine.checkAnswer(question, userInput)) {
             if (hapticKeypad) haptics.confirm()
-            FocusCatEngine.onQuizAnswerCorrect(context)
+            if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                FocusCatEngine.onQuizAnswerCorrect(context)
+            }
             if (questionIndex + 1 >= totalQuestions && hasQuizJudgeCat) {
                 // Let the cat's final joyful celebration animation play completely before Session Complete!
                 isCelebratingFinalAnswer = true
