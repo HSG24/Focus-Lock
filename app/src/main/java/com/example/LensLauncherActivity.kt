@@ -3,11 +3,29 @@ package com.example
 import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 
 class LensLauncherActivity : Activity() {
     private var hasPaused = false
     private var launchStartedAtMs = 0L
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingMaximizeRunnable: Runnable? = null
+
+    private fun cancelPendingMaximize() {
+        pendingMaximizeRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingMaximizeRunnable = null
+    }
+
+    private fun maximizeAndCloseNow() {
+        cancelPendingMaximize()
+        if (isFinishing || isDestroyed) return
+        sendLockAction("MAXIMIZE")
+        finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0)
+    }
 
     private fun sendLockAction(actionName: String) {
         if (!LockService.isRunning) return
@@ -20,6 +38,7 @@ class LensLauncherActivity : Activity() {
         super.onCreate(savedInstanceState)
         sendLockAction("MINIMIZE")
         hasPaused = false
+        cancelPendingMaximize()
         launchLens()
     }
 
@@ -28,6 +47,7 @@ class LensLauncherActivity : Activity() {
         setIntent(intent)
         sendLockAction("MINIMIZE")
         hasPaused = false
+        cancelPendingMaximize()
         launchLens()
     }
 
@@ -75,15 +95,26 @@ class LensLauncherActivity : Activity() {
     override fun onPause() {
         super.onPause()
         hasPaused = true
+        cancelPendingMaximize()
     }
 
     override fun onResume() {
         super.onResume()
-        if (hasPaused && System.currentTimeMillis() - launchStartedAtMs > 250L) {
-            sendLockAction("MAXIMIZE")
-            finish()
-            @Suppress("DEPRECATION")
-            overridePendingTransition(0, 0)
+        if (!hasPaused || launchStartedAtMs <= 0L) return
+        val elapsed = System.currentTimeMillis() - launchStartedAtMs
+        if (elapsed <= 150L) return
+        if (elapsed > 3_500L) {
+            maximizeAndCloseNow()
+            return
         }
+        cancelPendingMaximize()
+        val runnable = Runnable { maximizeAndCloseNow() }
+        pendingMaximizeRunnable = runnable
+        mainHandler.postDelayed(runnable, 750L)
+    }
+
+    override fun onDestroy() {
+        cancelPendingMaximize()
+        super.onDestroy()
     }
 }

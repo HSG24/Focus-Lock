@@ -401,7 +401,7 @@ class FocusUpgradeTest {
         assertEquals(240L, settings.dailyGoalMinutes)
         assertEquals(AppVisualTheme.NOTHING_DOT, settings.appTheme)
         assertTrue(settings.widgetShowDottedRing)
-        assertTrue(settings.blockPowerMenuDuringLock)
+        assertEquals(BuildConfig.ENABLE_POWER_GUARD, settings.blockPowerMenuDuringLock)
     }
 
     @Test

@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -81,6 +82,8 @@ import com.example.data.AllowedApp
 import com.example.data.FocusQuizEngine
 import com.example.data.FocusQuizQuestion
 import com.example.data.FocusSettingsRepository
+import com.example.data.FocusSubject
+import com.example.data.FocusSubjectRepository
 import com.example.data.FocusXpRepository
 import com.example.data.LockAppLayout
 import com.example.data.NotificationBlockerRepository
@@ -130,6 +133,9 @@ fun ScheduledLockScreen(
     quizDifficulty: QuizDifficulty = QuizDifficulty.DEFAULT,
     hapticKeypad: Boolean = true,
     autoClearWrongAnswer: Boolean = true,
+    activeSubject: FocusSubject = FocusSubjectRepository.GENERAL_SUBJECT,
+    subjects: List<FocusSubject> = FocusSubjectRepository.DEFAULT_SUBJECTS,
+    onSelectSubject: (FocusSubject) -> Unit = {},
     onLaunchApp: ((AllowedApp) -> Unit)? = null,
     onTimerFinished: (() -> Unit)? = null,
     onEmergencyUnlock: ((elapsedMs: Long) -> Unit)? = null,
@@ -142,6 +148,7 @@ fun ScheduledLockScreen(
     val blockerState by NotificationBlockerRepository.observe(context).collectAsState()
 
     var showEmergencyQuiz by remember(startTimeMs, endTimeMs) { mutableStateOf(false) }
+    var showSubjectSwitcher by remember(startTimeMs, endTimeMs) { mutableStateOf(false) }
     var quizQuestions by remember(startTimeMs, endTimeMs) { mutableStateOf<List<FocusQuizQuestion>>(emptyList()) }
     var currentQuestionIndex by remember(startTimeMs, endTimeMs) { mutableIntStateOf(0) }
     var userInput by remember(startTimeMs, endTimeMs) { mutableStateOf("") }
@@ -254,7 +261,8 @@ fun ScheduledLockScreen(
         AnimatedContent(
             targetState = showEmergencyQuiz && !isPreview,
             transitionSpec = {
-                fadeIn(tween(220)) togetherWith fadeOut(tween(180))
+                (fadeIn(tween(260)) + scaleIn(initialScale = 0.96f, animationSpec = tween(260))) togetherWith
+                    fadeOut(tween(180))
             },
             label = "scheduled_lock_stage"
         ) { inQuizStage ->
@@ -357,6 +365,18 @@ fun ScheduledLockScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+
+                    if (!isPreview) {
+                        ActiveSubjectSelectorPill(
+                            subject = activeSubject,
+                            compact = true,
+                            onClick = {
+                                if (hapticKeypad) haptics.tap()
+                                showSubjectSwitcher = true
+                            },
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                 }
 
                 // 2. Unified Sanctuary Monolith Card (Timer Ring + Window Rail + Integrated Bento Metrics)
@@ -560,6 +580,7 @@ fun ScheduledLockScreen(
                                     indication = null
                                 ) {
                                     if (hapticKeypad) haptics.tap()
+                                    showSubjectSwitcher = false
                                     quizQuestions = FocusQuizEngine.generateQuizSet(
                                         context = context,
                                         count = FocusQuizEngine.QUESTIONS_PER_UNLOCK,
@@ -600,6 +621,20 @@ fun ScheduledLockScreen(
             }
         }
             }
+        }
+
+        if (!isPreview) {
+            InLockSubjectSwitcherOverlay(
+                visible = showSubjectSwitcher && !showEmergencyQuiz,
+                activeSubject = activeSubject,
+                subjects = subjects,
+                onSelectSubject = { sub ->
+                    if (hapticKeypad) haptics.confirm()
+                    onSelectSubject(sub)
+                    showSubjectSwitcher = false
+                },
+                onDismiss = { showSubjectSwitcher = false }
+            )
         }
     }
 }

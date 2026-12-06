@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,16 +24,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.Backspace
-import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.RestartAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -51,11 +54,10 @@ import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
 
 /**
- * Tactile adaptive built-in keypad for the 10-question unlock challenge.
- *
- * Automatically adapts between a precision 3x4 numeric pad (for math/reflex
- * challenges) and a minimalist QWERTY A-Z keypad (for word/letter challenges)
- * directly inside the overlay so the system keyboard never disrupts the UI.
+ * Tactile theme-crafted adaptive built-in keypad for the 10-question unlock challenge:
+ * - **Dot**: Matte OLED graphite hardware deck with micro-dot grid, crisp square-ish keycaps & crimson LED accents
+ * - **Glass**: Frosted cyan-indigo translucent glass dock with specular top bevels
+ * - **Solar Amber**: Warm Braun / Teenage Engineering sculpted hardware deck with 3D tactile key lips
  */
 @Composable
 internal fun QuizAdaptiveKeypad(
@@ -70,10 +72,50 @@ internal fun QuizAdaptiveKeypad(
     modifier: Modifier = Modifier
 ) {
     val haptics = rememberFocusHaptics()
+    val dockShape = remember { RoundedCornerShape(24.dp) }
+    val dockFill = when {
+        palette.isLiquidGlass -> Color(0x880B1222)
+        palette.isNothingDot -> Color(0xFF0A0A0E)
+        else -> Color(0xFF110C07)
+    }
+    val dockBorderBrush = when {
+        palette.isLiquidGlass -> Brush.verticalGradient(
+            listOf(Color(0xFF38BDF8).copy(alpha = 0.40f), Color(0xFF818CF8).copy(alpha = 0.16f))
+        )
+        palette.isNothingDot -> Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.16f), palette.border.copy(alpha = 0.72f))
+        )
+        else -> Brush.verticalGradient(
+            listOf(palette.primary.copy(alpha = 0.34f), palette.border.copy(alpha = 0.78f))
+        )
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .clip(dockShape)
+            .background(dockFill, dockShape)
+            .drawBehind {
+                if (palette.isNothingDot) {
+                    val pitch = 14.dp.toPx()
+                    val dotR = 0.75.dp.toPx()
+                    var x = pitch * 0.7f
+                    while (x < size.width - pitch * 0.4f) {
+                        var y = pitch * 0.7f
+                        while (y < size.height - pitch * 0.4f) {
+                            drawCircle(
+                                color = Color.White.copy(alpha = 0.045f),
+                                radius = dotR,
+                                center = Offset(x, y)
+                            )
+                            y += pitch
+                        }
+                        x += pitch
+                    }
+                }
+            }
+            .border(0.9.dp, dockBorderBrush, dockShape)
+            .padding(horizontal = 10.dp, vertical = 10.dp)
             .testTag("quiz_adaptive_keypad"),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -88,7 +130,6 @@ internal fun QuizAdaptiveKeypad(
                 QuizInputMode.NUMERIC -> {
                     NumericQuizPad(
                         palette = palette,
-                        hapticEnabled = hapticEnabled,
                         onDigit = { digit ->
                             if (hapticEnabled) haptics.tap()
                             onChar(digit)
@@ -107,7 +148,6 @@ internal fun QuizAdaptiveKeypad(
                 QuizInputMode.ALPHA -> {
                     AlphaQuizPad(
                         palette = palette,
-                        hapticEnabled = hapticEnabled,
                         onLetter = { letter ->
                             if (hapticEnabled) haptics.tap()
                             onChar(letter)
@@ -125,10 +165,15 @@ internal fun QuizAdaptiveKeypad(
             }
         }
 
-        // Primary Submit / Verify pill button with crisp border even while waiting for input
+        // Primary Submit / Verify pill button styled natively per theme
         val submitInteraction = remember { MutableInteractionSource() }
         val submitScale = rememberSpringPressScale(submitInteraction)
-        val submitShape = RoundedCornerShape(50)
+        val submitShape = RoundedCornerShape(if (palette.isNothingDot) 16.dp else 28.dp)
+        val disabledBg = when {
+            palette.isLiquidGlass -> Color(0xFF141E33)
+            palette.isNothingDot -> Color(0xFF16161C)
+            else -> Color(0xFF21180F)
+        }
         Button(
             onClick = {
                 if (canSubmit) {
@@ -142,8 +187,8 @@ internal fun QuizAdaptiveKeypad(
             colors = ButtonDefaults.buttonColors(
                 containerColor = palette.primary,
                 contentColor = palette.onPrimary,
-                disabledContainerColor = Color(0xFF1B1D26),
-                disabledContentColor = palette.textPrimary.copy(alpha = 0.62f)
+                disabledContainerColor = disabledBg,
+                disabledContentColor = palette.textSecondary.copy(alpha = 0.65f)
             ),
             elevation = ButtonDefaults.buttonElevation(
                 defaultElevation = 0.dp,
@@ -151,30 +196,30 @@ internal fun QuizAdaptiveKeypad(
             ),
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .height(50.dp)
                 .graphicsLayer {
                     scaleX = submitScale
                     scaleY = submitScale
                 }
                 .border(
-                    width = 1.dp,
-                    color = if (canSubmit) palette.primary else Color.White.copy(alpha = 0.16f),
+                    width = 0.9.dp,
+                    color = if (canSubmit) palette.primary else palette.border.copy(alpha = 0.72f),
                     shape = submitShape
                 )
                 .testTag("quiz_submit_button")
         ) {
             Text(
                 text = "Submit Answer",
-                fontFamily = palette.bodyFont,
-                fontSize = 15.sp,
+                fontFamily = if (palette.isNothingDot || palette.isSolarAmber) palette.displayFont else palette.bodyFont,
+                fontSize = 14.5.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.25.sp
+                letterSpacing = 0.35.sp
             )
             Spacer(modifier = Modifier.width(8.dp))
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(17.dp)
             )
         }
     }
@@ -183,7 +228,6 @@ internal fun QuizAdaptiveKeypad(
 @Composable
 private fun NumericQuizPad(
     palette: FocusThemePalette,
-    hapticEnabled: Boolean,
     onDigit: (String) -> Unit,
     onClear: () -> Unit,
     onBackspace: () -> Unit
@@ -195,25 +239,30 @@ private fun NumericQuizPad(
             listOf("7", "8", "9")
         )
     }
+    val radius = when {
+        palette.isNothingDot -> 12.dp
+        palette.isLiquidGlass -> 18.dp
+        else -> 14.dp
+    }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("quiz_numeric_pad"),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         rows.forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 row.forEach { digit ->
                     KeypadTile(
                         label = digit,
                         palette = palette,
-                        height = 52.dp,
-                        cornerRadius = 18.dp,
-                        fontSizeSp = 21f,
+                        height = 50.dp,
+                        cornerRadius = radius,
+                        fontSizeSp = 20f,
                         useNumeralFont = true,
                         onClick = { onDigit(digit) },
                         modifier = Modifier
@@ -226,15 +275,15 @@ private fun NumericQuizPad(
 
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             KeypadActionTile(
-                icon = Icons.Outlined.Clear,
+                icon = Icons.Outlined.RestartAlt,
                 contentDescription = "Clear answer",
                 label = "CLR",
                 palette = palette,
-                height = 52.dp,
-                cornerRadius = 18.dp,
+                height = 50.dp,
+                cornerRadius = radius,
                 onClick = onClear,
                 modifier = Modifier
                     .weight(1f)
@@ -243,9 +292,9 @@ private fun NumericQuizPad(
             KeypadTile(
                 label = "0",
                 palette = palette,
-                height = 52.dp,
-                cornerRadius = 18.dp,
-                fontSizeSp = 21f,
+                height = 50.dp,
+                cornerRadius = radius,
+                fontSizeSp = 20f,
                 useNumeralFont = true,
                 onClick = { onDigit("0") },
                 modifier = Modifier
@@ -257,8 +306,8 @@ private fun NumericQuizPad(
                 contentDescription = "Backspace",
                 label = null,
                 palette = palette,
-                height = 52.dp,
-                cornerRadius = 18.dp,
+                height = 50.dp,
+                cornerRadius = radius,
                 onClick = onBackspace,
                 modifier = Modifier
                     .weight(1f)
@@ -271,7 +320,6 @@ private fun NumericQuizPad(
 @Composable
 private fun AlphaQuizPad(
     palette: FocusThemePalette,
-    hapticEnabled: Boolean,
     onLetter: (String) -> Unit,
     onClear: () -> Unit,
     onBackspace: () -> Unit
@@ -279,20 +327,24 @@ private fun AlphaQuizPad(
     val row1 = remember { listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P") }
     val row2 = remember { listOf("A", "S", "D", "F", "G", "H", "J", "K", "L") }
     val row3 = remember { listOf("Z", "X", "C", "V", "B", "N", "M") }
-    val alphaKeyHeight = 58.dp
-    val alphaCornerRadius = 13.dp
-    val alphaFontSizeSp = 17.5f
+    val alphaKeyHeight = 50.dp
+    val alphaCornerRadius = when {
+        palette.isNothingDot -> 9.dp
+        palette.isLiquidGlass -> 13.dp
+        else -> 11.dp
+    }
+    val alphaFontSizeSp = 16.5f
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("quiz_alpha_pad"),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        // Row 1: 10 keys
+        // Row 1: 10 symmetrical keys
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.5.dp)
         ) {
             row1.forEach { key ->
                 KeypadTile(
@@ -310,12 +362,12 @@ private fun AlphaQuizPad(
             }
         }
 
-        // Row 2: 9 keys centered with subtle half-key margins
+        // Row 2: 9 keys centered with symmetrical half-key inset
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.5.dp)
         ) {
             row2.forEach { key ->
                 KeypadTile(
@@ -333,13 +385,13 @@ private fun AlphaQuizPad(
             }
         }
 
-        // Row 3: Clear + 7 keys + Backspace
+        // Row 3: Left-right symmetric Reset (↺) + 7 letter keys + Backspace (⌫)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.5.dp)
         ) {
             KeypadActionTile(
-                icon = Icons.Outlined.Clear,
+                icon = Icons.Outlined.RestartAlt,
                 contentDescription = "Clear answer",
                 label = null,
                 palette = palette,
@@ -347,7 +399,7 @@ private fun AlphaQuizPad(
                 cornerRadius = alphaCornerRadius,
                 onClick = onClear,
                 modifier = Modifier
-                    .weight(1.4f)
+                    .weight(1.42f)
                     .testTag("quiz_key_clear")
             )
             row3.forEach { key ->
@@ -373,7 +425,7 @@ private fun AlphaQuizPad(
                 cornerRadius = alphaCornerRadius,
                 onClick = onBackspace,
                 modifier = Modifier
-                    .weight(1.4f)
+                    .weight(1.42f)
                     .testTag("quiz_key_backspace")
             )
         }
@@ -392,12 +444,13 @@ private fun KeypadTile(
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val scale = rememberSpringPressScale(interactionSource, pressedScale = 0.92f)
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale = rememberSpringPressScale(interactionSource, pressedScale = 0.91f)
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val fill = when {
-        palette.isLiquidGlass -> Color(0xAA1A2030)
-        palette.isNothingDot -> Color(0xFF1D1E26)
-        else -> Color(0xFF262016)
+        palette.isLiquidGlass -> if (pressed) Color(0xCC1E3052) else Color(0xA6142038)
+        palette.isNothingDot -> if (pressed) Color(0xFF281216) else Color(0xFF17171E)
+        else -> if (pressed) Color(0xFF332314) else Color(0xFF231A10)
     }
 
     Box(
@@ -406,6 +459,9 @@ private fun KeypadTile(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                if (palette.isSolarAmber && pressed) {
+                    translationY = 1.5.dp.toPx()
+                }
             }
             .clip(shape)
             .background(fill, shape)
@@ -419,9 +475,9 @@ private fun KeypadTile(
                         palette.isLiquidGlass -> {
                             drawRoundRect(
                                 brush = Brush.verticalGradient(
-                                    0.0f to Color.White.copy(alpha = 0.30f),
-                                    0.45f to Color.White.copy(alpha = 0.08f),
-                                    1.0f to Color.White.copy(alpha = 0.12f)
+                                    0.0f to (if (pressed) Color(0xFF38BDF8) else Color(0xFFE0F2FE)).copy(alpha = 0.42f),
+                                    0.45f to Color(0xFF38BDF8).copy(alpha = 0.14f),
+                                    1.0f to Color(0xFF818CF8).copy(alpha = 0.16f)
                                 ),
                                 cornerRadius = cr,
                                 style = Stroke(width = strokeW)
@@ -430,31 +486,40 @@ private fun KeypadTile(
                         palette.isNothingDot -> {
                             drawRoundRect(
                                 brush = Brush.verticalGradient(
-                                    0.0f to Color.White.copy(alpha = 0.24f),
-                                    0.55f to Color.White.copy(alpha = 0.09f),
-                                    1.0f to Color.White.copy(alpha = 0.06f)
+                                    0.0f to (if (pressed) palette.primary else Color.White).copy(alpha = if (pressed) 0.72f else 0.22f),
+                                    0.6f to Color.White.copy(alpha = 0.08f),
+                                    1.0f to Color.Black.copy(alpha = 0.40f)
                                 ),
                                 cornerRadius = cr,
                                 style = Stroke(width = strokeW)
                             )
                             if (useNumeralFont) {
                                 drawCircle(
-                                    color = palette.textPrimary.copy(alpha = 0.22f),
-                                    radius = 1.dp.toPx(),
+                                    color = if (pressed) palette.primary else palette.textSecondary.copy(alpha = 0.35f),
+                                    radius = 1.15.dp.toPx(),
                                     center = Offset(size.width - 7.dp.toPx(), 7.dp.toPx())
                                 )
                             }
                         }
                         else -> {
+                            // Tactile Braun / Teenage Engineering keycap rim + subtle bottom shadow lip
                             drawRoundRect(
                                 brush = Brush.verticalGradient(
-                                    0.0f to palette.primary.copy(alpha = 0.38f),
-                                    0.45f to palette.borderHighlight.copy(alpha = 0.56f),
-                                    1.0f to palette.border.copy(alpha = 0.78f)
+                                    0.0f to palette.primary.copy(alpha = if (pressed) 0.75f else 0.42f),
+                                    0.65f to palette.borderHighlight.copy(alpha = 0.56f),
+                                    1.0f to Color.Black.copy(alpha = 0.75f)
                                 ),
                                 cornerRadius = cr,
                                 style = Stroke(width = strokeW)
                             )
+                            if (!pressed) {
+                                drawLine(
+                                    color = Color.Black.copy(alpha = 0.42f),
+                                    start = Offset(4.dp.toPx(), size.height - 1.5.dp.toPx()),
+                                    end = Offset(size.width - 4.dp.toPx(), size.height - 1.5.dp.toPx()),
+                                    strokeWidth = 2.dp.toPx()
+                                )
+                            }
                         }
                     }
                 }
@@ -468,7 +533,11 @@ private fun KeypadTile(
     ) {
         Text(
             text = label,
-            fontFamily = if (useNumeralFont) palette.numeralFont else palette.bodyFont,
+            fontFamily = when {
+                useNumeralFont -> palette.numeralFont
+                palette.isNothingDot -> JetBrainsMono
+                else -> palette.bodyFont
+            },
             fontSize = fontSizeSp.sp,
             fontWeight = FontWeight.SemiBold,
             color = palette.textPrimary,
@@ -489,14 +558,19 @@ private fun KeypadActionTile(
     modifier: Modifier = Modifier
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val scale = rememberSpringPressScale(interactionSource, pressedScale = 0.92f)
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale = rememberSpringPressScale(interactionSource, pressedScale = 0.91f)
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
-    val fill = if (palette.isLiquidGlass) {
-        Color(0x99131826)
-    } else {
-        Color(0xFF15161E)
+    val fill = when {
+        palette.isLiquidGlass -> if (pressed) Color(0x991C2B48) else Color(0x880E1628)
+        palette.isNothingDot -> if (pressed) Color(0xFF281216) else Color(0xFF13131A)
+        else -> if (pressed) Color(0xFF2F2012) else Color(0xFF1A130C)
     }
-    val stroke = Color.White.copy(alpha = if (palette.isLiquidGlass) 0.24f else 0.16f)
+    val stroke = when {
+        palette.isLiquidGlass -> Color(0xFF38BDF8).copy(alpha = 0.34f)
+        palette.isNothingDot -> palette.primary.copy(alpha = 0.34f)
+        else -> palette.primary.copy(alpha = 0.36f)
+    }
 
     Box(
         modifier = modifier
@@ -519,17 +593,17 @@ private fun KeypadActionTile(
             Text(
                 text = label,
                 fontFamily = JetBrainsMono,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
-                color = palette.textPrimary.copy(alpha = 0.85f)
+                color = palette.primary
             )
         } else {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = palette.textPrimary.copy(alpha = 0.85f),
-                modifier = Modifier.size(19.dp)
+                tint = palette.textPrimary.copy(alpha = 0.88f),
+                modifier = Modifier.size(18.dp)
             )
         }
     }

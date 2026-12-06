@@ -64,19 +64,26 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusStatsRepository
+import com.example.data.FocusSubjectRepository
 import com.example.data.FocusXpRepository
 import com.example.data.ShareRepository
 import com.example.data.StatsSyncStatus
 import com.example.data.StatsTimeframe
+import com.example.isSameDay
 import com.example.ui.components.FocusHeatmapCard
 import com.example.ui.components.RankXpBottomSheet
 import com.example.ui.components.ScenicPageVariant
 import com.example.ui.components.StatsDateNavigatorSection
+import com.example.ui.components.StatsRankProgressionCard
+import com.example.ui.components.StatsRecentSessionsTimelineCard
+import com.example.ui.components.StatsSubjectBreakdownCard
+import com.example.ui.components.StatsSubjectFilterStrip
 import com.example.ui.components.StatsSyncStatusBadge
+import com.example.ui.components.StatsTimeOfDayRhythmCard
 import com.example.ui.components.StatsTimeframeSwitcher
+import com.example.ui.components.SubjectQuickPickerSheet
 import com.example.ui.components.ThemeBackdropLayer
 import com.example.ui.components.ThemeScenicBackdropOverlay
-import com.example.ui.components.TopBarRankXpPill
 import com.example.ui.components.UnifiedBentoMetricsGrid
 import com.example.ui.components.UnifiedHeroInfographicCard
 import com.example.ui.components.focusGlassPanel
@@ -103,14 +110,17 @@ fun StatsScreen(
 
     val statsState by FocusStatsRepository.observe(context).collectAsStateWithLifecycle()
     val xpState by FocusXpRepository.observe(context).collectAsStateWithLifecycle()
+    val subjectState by FocusSubjectRepository.observe(context).collectAsStateWithLifecycle()
 
     var selectedTimeframe by remember { mutableStateOf(StatsTimeframe.DAY) }
     var selectedDate by remember { mutableStateOf(Calendar.getInstance()) }
     var selectedBucketIndex by remember { mutableStateOf<Int?>(null) }
+    var selectedSubjectFilterId by remember { mutableStateOf<String?>(null) }
     var isManualRefreshing by remember { mutableStateOf(false) }
 
     var showDatePicker by remember { mutableStateOf(false) }
     var showRankXpSheet by remember { mutableStateOf(false) }
+    var showSubjectManagerSheet by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
     var goalInputText by remember(dailyGoalMinutes) {
         mutableStateOf(dailyGoalMinutes.toString())
@@ -130,25 +140,45 @@ fun StatsScreen(
         statsState.sessions,
         selectedTimeframe,
         selectedDate,
-        dailyGoalMinutes
+        dailyGoalMinutes,
+        selectedSubjectFilterId,
+        subjectState.subjects
     ) {
         FocusStatsRepository.buildPeriodReport(
             sessions = statsState.sessions,
             timeframe = selectedTimeframe,
             selectedDate = selectedDate,
-            dailyGoalMinutes = dailyGoalMinutes
+            dailyGoalMinutes = dailyGoalMinutes,
+            subjectFilterId = selectedSubjectFilterId,
+            knownSubjects = subjectState.subjects
         )
     }
 
     val heatmapData = remember(
         statsState.sessions,
-        dailyGoalMinutes
+        dailyGoalMinutes,
+        selectedSubjectFilterId,
+        subjectState.subjects
     ) {
         FocusStatsRepository.buildHeatmapData(
             sessions = statsState.sessions,
             dailyGoalMinutes = dailyGoalMinutes,
-            weeksCount = 14
+            weeksCount = 14,
+            subjectFilterId = selectedSubjectFilterId,
+            knownSubjects = subjectState.subjects
         )
+    }
+
+    val todayPerSubjectMs = remember(statsState.sessions, subjectState.subjects) {
+        val todayCal = Calendar.getInstance()
+        val map = HashMap<String, Long>()
+        for (s in statsState.sessions) {
+            if (!isSameDay(s.startTime, todayCal)) continue
+            for (seg in FocusStatsRepository.resolveEffectiveSegments(s, subjectState.subjects)) {
+                map[seg.subjectId] = (map[seg.subjectId] ?: 0L) + seg.durationMs
+            }
+        }
+        map
     }
 
     val pullToRefreshState = rememberPullToRefreshState()
@@ -245,17 +275,8 @@ fun StatsScreen(
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                TopBarRankXpPill(
-                                    xpState = xpState,
-                                    onClick = {
-                                        haptics.tap()
-                                        selectedBucketIndex = null
-                                        showRankXpSheet = true
-                                    }
-                                )
-
                                 StatsHeaderCircleButton(
                                     icon = Icons.Outlined.Share,
                                     contentDescription = "Share Stats",
@@ -326,6 +347,19 @@ fun StatsScreen(
                         )
                     }
 
+                    item(key = "subject_filter_strip", contentType = "subject_filters") {
+                        StatsSubjectFilterStrip(
+                            subjects = subjectState.visibleSubjects,
+                            breakdown = report.subjectBreakdown,
+                            selectedSubjectId = selectedSubjectFilterId,
+                            onSelectSubjectFilter = { nextId ->
+                                selectedSubjectFilterId = nextId
+                                selectedBucketIndex = null
+                            },
+                            modifier = Modifier.widthIn(max = 600.dp)
+                        )
+                    }
+
                     item(key = "unified_hero_infographic", contentType = "hero_infographic") {
                         UnifiedHeroInfographicCard(
                             report = report,
@@ -351,6 +385,31 @@ fun StatsScreen(
                         )
                     }
 
+                    item(key = "rank_progression_card", contentType = "rank_card") {
+                        StatsRankProgressionCard(
+                            xpState = xpState,
+                            onOpenRankSheet = { showRankXpSheet = true },
+                            modifier = Modifier.widthIn(max = 600.dp)
+                        )
+                    }
+
+                    item(key = "subject_breakdown_card", contentType = "subject_breakdown") {
+                        val unfilteredPeriodMs = remember(report.subjectBreakdown) {
+                            report.subjectBreakdown.sumOf { it.totalMs }
+                        }
+                        StatsSubjectBreakdownCard(
+                            breakdown = report.subjectBreakdown,
+                            totalUnfilteredMs = unfilteredPeriodMs,
+                            selectedSubjectId = selectedSubjectFilterId,
+                            onSelectSubjectFilter = { nextId ->
+                                selectedSubjectFilterId = nextId
+                                selectedBucketIndex = null
+                            },
+                            onManageSubjects = { showSubjectManagerSheet = true },
+                            modifier = Modifier.widthIn(max = 600.dp)
+                        )
+                    }
+
                     item(key = "bento_metrics_grid", contentType = "bento_grid") {
                         val selectedBucket = selectedBucketIndex?.let { idx ->
                             report.chartBuckets.getOrNull(idx)
@@ -358,6 +417,14 @@ fun StatsScreen(
                         UnifiedBentoMetricsGrid(
                             report = report,
                             selectedBucket = selectedBucket,
+                            modifier = Modifier.widthIn(max = 600.dp)
+                        )
+                    }
+
+                    item(key = "time_of_day_rhythm", contentType = "rhythm_card") {
+                        StatsTimeOfDayRhythmCard(
+                            distribution = report.timeOfDay,
+                            peakWindowLabel = report.peakWindowLabel,
                             modifier = Modifier.widthIn(max = 600.dp)
                         )
                     }
@@ -375,6 +442,14 @@ fun StatsScreen(
                             modifier = Modifier.widthIn(max = 600.dp)
                         )
                     }
+
+                    item(key = "recent_sessions_timeline", contentType = "timeline") {
+                        StatsRecentSessionsTimelineCard(
+                            sessions = report.recentPeriodSessions,
+                            knownSubjects = subjectState.subjects,
+                            modifier = Modifier.widthIn(max = 600.dp)
+                        )
+                    }
                 }
             }
         }
@@ -385,6 +460,19 @@ fun StatsScreen(
             xpState = xpState,
             dailyGoalMinutes = dailyGoalMinutes,
             onDismiss = { showRankXpSheet = false }
+        )
+    }
+
+    if (showSubjectManagerSheet) {
+        SubjectQuickPickerSheet(
+            subjects = subjectState.visibleSubjects,
+            activeSubjectId = subjectState.activeSubjectId,
+            todayPerSubjectMs = todayPerSubjectMs,
+            onSelectSubject = { selected ->
+                FocusSubjectRepository.selectActiveSubject(context, selected.id)
+                selectedSubjectFilterId = selected.id
+            },
+            onDismiss = { showSubjectManagerSheet = false }
         )
     }
 

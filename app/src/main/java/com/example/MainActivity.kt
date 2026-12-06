@@ -396,19 +396,22 @@ class MainActivity : ComponentActivity() {
                         label = "Focus",
                         selectedIcon = Icons.Filled.Lock,
                         unselectedIcon = Icons.Outlined.Lock,
-                        testTag = "nav_home"
+                        testTag = "nav_home",
+                        iconKind = com.example.ui.components.FocusNavIconKind.FOCUS
                     ),
                     PillNavTab(
                         label = "Schedule",
                         selectedIcon = Icons.Filled.Schedule,
                         unselectedIcon = Icons.Outlined.Schedule,
-                        testTag = "nav_schedule"
+                        testTag = "nav_schedule",
+                        iconKind = com.example.ui.components.FocusNavIconKind.SCHEDULE
                     ),
                     PillNavTab(
                         label = "Stats",
                         selectedIcon = Icons.Filled.Assessment,
                         unselectedIcon = Icons.Outlined.Assessment,
-                        testTag = "nav_stats"
+                        testTag = "nav_stats",
+                        iconKind = com.example.ui.components.FocusNavIconKind.STATS
                     )
                 )
             }
@@ -789,7 +792,14 @@ class MainActivity : ComponentActivity() {
 }
 
 @Immutable
-data class Session(val startTime: Long, val duration: Long)
+data class Session(
+    val startTime: Long,
+    val duration: Long,
+    val subjectId: String? = null,
+    val subjectName: String? = null,
+    val subjectColorHex: Long? = null,
+    val segments: List<com.example.data.SessionSubjectSegment> = emptyList()
+)
 
 suspend fun fetchAllSessions(): List<Session> {
     return FocusStatsRepository.fetchAuthoritativeSessions()

@@ -62,6 +62,7 @@ object FocusBackupManager {
     private const val PREFS_SCHEDULES = "focus_schedules_prefs"
     private const val PREFS_WIDGETS = "focus_widget_studio_prefs"
     private const val PREFS_NOTIFICATIONS = "focus_blocked_notifications"
+    private const val PREFS_SUBJECTS = FocusSubjectRepository.PREFS_NAME
 
     fun suggestedFileName(nowMs: Long = System.currentTimeMillis()): String {
         val stamp = SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.US).format(Date(nowMs))
@@ -98,6 +99,12 @@ object FocusBackupManager {
                     put("id", rec.id)
                     put("startTime", rec.startTime)
                     put("duration", rec.duration)
+                    if (!rec.subjectId.isNullOrBlank()) put("subjectId", rec.subjectId)
+                    if (!rec.subjectName.isNullOrBlank()) put("subjectName", rec.subjectName)
+                    if (rec.subjectColorHex != null) put("subjectColorHex", rec.subjectColorHex)
+                    if (rec.segments.isNotEmpty()) {
+                        put("segments", FocusSubjectRepository.serializeSegmentsArray(rec.segments))
+                    }
                 }
             )
         }
@@ -113,6 +120,7 @@ object FocusBackupManager {
             put("appVersion", BuildConfig.VERSION_NAME)
             put("exportedAtMs", nowMs)
             put("settingsPrefs", dumpSharedPrefs(appCtx.getSharedPreferences(PREFS_SETTINGS, Context.MODE_PRIVATE)))
+            put("subjectPrefs", dumpSharedPrefs(appCtx.getSharedPreferences(PREFS_SUBJECTS, Context.MODE_PRIVATE)))
             put("sessions", sessionsArr)
             put("xpPrefs", dumpSharedPrefs(appCtx.getSharedPreferences(PREFS_XP, Context.MODE_PRIVATE)))
             put("schedulePrefs", dumpSharedPrefs(appCtx.getSharedPreferences(PREFS_SCHEDULES, Context.MODE_PRIVATE)))
@@ -202,6 +210,12 @@ object FocusBackupManager {
         }
         FocusSettingsRepository.reloadFromPrefs(appCtx)
 
+        // 1b. Work / Subjects
+        root.optJSONObject("subjectPrefs")?.let { obj ->
+            restoreSharedPrefs(appCtx.getSharedPreferences(PREFS_SUBJECTS, Context.MODE_PRIVATE), obj)
+        }
+        FocusSubjectRepository.reloadFromPrefs(appCtx)
+
         // 2. Sessions (on-device stats)
         val sessionsArr = root.optJSONArray("sessions")
         val parsedRecords = buildList {
@@ -212,7 +226,21 @@ object FocusBackupManager {
                     val duration = obj.optLong("duration", 0L)
                     val id = obj.optString("id").ifBlank { "loc_${startTime}_${duration}" }
                     if (startTime > 0L && duration > 0L) {
-                        add(CachedSessionRecord(id = id, startTime = startTime, duration = duration))
+                        val subId = obj.optString("subjectId", "").takeIf { it.isNotBlank() }
+                        val subName = obj.optString("subjectName", "").takeIf { it.isNotBlank() }
+                        val subColor = if (obj.has("subjectColorHex")) obj.optLong("subjectColorHex") else null
+                        val segments = FocusSubjectRepository.parseSegmentsArray(obj.optJSONArray("segments"))
+                        add(
+                            CachedSessionRecord(
+                                id = id,
+                                startTime = startTime,
+                                duration = duration,
+                                subjectId = subId,
+                                subjectName = subName,
+                                subjectColorHex = subColor,
+                                segments = segments
+                            )
+                        )
                     }
                 }
             }

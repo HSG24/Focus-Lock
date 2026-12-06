@@ -106,6 +106,7 @@ import com.example.data.AllowedApp
 import com.example.data.FocusScheduleRepository
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusStatsRepository
+import com.example.data.FocusSubjectRepository
 import com.example.data.FocusXpRepository
 import com.example.data.LockAppLayout
 import com.example.data.NotificationBlockerRepository
@@ -185,6 +186,9 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         @Volatile
         var hasObservedEssentialAppResume: Boolean = false
 
+        @Volatile
+        var currentEssentialAppPackage: String = ""
+
         fun clampBubblePosition(
             x: Int,
             y: Int,
@@ -229,7 +233,6 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
     private var activeScheduleTimeRange: String = ""
     private var activeScheduleEndTimeMs: Long = 0L
     private var currentEssentialAppLabel: String = "Essential App"
-    private var currentEssentialAppPackage: String = ""
 
     @Volatile
     private var minimizeTimestamp: Long = 0L
@@ -369,6 +372,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                 }
                 else -> {
                     packages.add(app.packageName)
+                    packages.addAll(FocusSettingsRepository.companionPackagesFor(app.packageName))
                     try {
                         packageManager.getLaunchIntentForPackage(app.packageName)
                             ?.resolveActivity(packageManager)
@@ -399,6 +403,8 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
             var trackedSessionMinimizeTs = 0L
             var lastQueryTime = 0L
             var sessionAllowedPkg: String? = null
+            var firstEssentialResumeTs = 0L
+            var pendingHomeDetectedAtMs = 0L
             var lastObservedForegroundPkg: String? = null
             var unauthorizedStreak = 0
             var cachedHomePackages: Set<String> = emptySet()
@@ -414,6 +420,8 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                             trackedSessionMinimizeTs = currentMinimizeTs
                             lastQueryTime = currentMinimizeTs
                             sessionAllowedPkg = null
+                            firstEssentialResumeTs = 0L
+                            pendingHomeDetectedAtMs = 0L
                             hasObservedEssentialAppResume = false
                             lastObservedForegroundPkg = null
                             unauthorizedStreak = 0
@@ -442,17 +450,33 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                                 if (pkg != null && pkg != packageName && pkg !in transientSystemPackages) {
                                     if (pkg in homePackages) {
                                         if (sessionAllowedPkg != null) {
-                                            // User already entered the essential app and then pressed Home -> snap back immediately!
+                                            val settledElapsedMs = if (firstEssentialResumeTs > 0L) {
+                                                event.timeStamp - firstEssentialResumeTs
+                                            } else {
+                                                0L
+                                            }
+                                            val inColdTrampoline = (event.timeStamp - currentMinimizeTs) < 2_500L &&
+                                                settledElapsedMs < 1_800L &&
+                                                currentEssentialAppPackage in FocusSettingsRepository.TRAMPOLINE_COLD_START_PACKAGES
                                             lastObservedForegroundPkg = pkg
-                                            instantMaximize = true
+                                            if (!inColdTrampoline) {
+                                                // User already entered the essential app and pressed Home -> snap back immediately!
+                                                instantMaximize = true
+                                            } else if (pendingHomeDetectedAtMs == 0L) {
+                                                pendingHomeDetectedAtMs = now
+                                            }
                                         } else if (event.timeStamp >= currentMinimizeTs + 350L) {
                                             lastObservedForegroundPkg = pkg
                                         }
                                     } else {
+                                        pendingHomeDetectedAtMs = 0L
                                         if (sessionAllowedPkg == null &&
                                             (event.timeStamp <= currentMinimizeTs + graceMs || pkg in cachedAllowedPackages)
                                         ) {
                                             sessionAllowedPkg = pkg
+                                            if (firstEssentialResumeTs == 0L) {
+                                                firstEssentialResumeTs = event.timeStamp
+                                            }
                                             hasObservedEssentialAppResume = true
                                         }
                                         if (sessionAllowedPkg != null || event.timeStamp >= currentMinimizeTs + 250L) {
@@ -464,8 +488,16 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                         }
                         lastQueryTime = maxOf(lastQueryTime, latestEventTs + 1L)
 
+                        if (pendingHomeDetectedAtMs > 0L &&
+                            lastObservedForegroundPkg in homePackages &&
+                            now - pendingHomeDetectedAtMs >= 350L
+                        ) {
+                            instantMaximize = true
+                        }
+
                         if (instantMaximize) {
                             unauthorizedStreak = 0
+                            pendingHomeDetectedAtMs = 0L
                             launch(Dispatchers.Main) {
                                 if (isMinimizedVolatile) {
                                     setMinimized(false)
@@ -482,6 +514,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                                 unauthorizedStreak++
                                 if (isHome || unauthorizedStreak >= 2) {
                                     unauthorizedStreak = 0
+                                    pendingHomeDetectedAtMs = 0L
                                     launch(Dispatchers.Main) {
                                         if (isMinimizedVolatile) {
                                             setMinimized(false)
@@ -495,6 +528,8 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                         }
                     } else {
                         sessionAllowedPkg = null
+                        firstEssentialResumeTs = 0L
+                        pendingHomeDetectedAtMs = 0L
                         hasObservedEssentialAppResume = false
                         lastObservedForegroundPkg = null
                         unauthorizedStreak = 0
@@ -635,6 +670,19 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
             pendingHasBlockedNotifications = false
             persistActiveSession(startTime, targetPin)
             if (restoredStart == 0L) {
+                val scheduleSubjectId = if (isScheduledSession && !activeScheduleId.isNullOrBlank()) {
+                    FocusScheduleRepository.getCurrent(applicationContext)
+                        .schedules
+                        .firstOrNull { it.id == activeScheduleId }
+                        ?.subjectId
+                } else {
+                    null
+                }
+                FocusSubjectRepository.startSessionTracking(
+                    context = applicationContext,
+                    preferredSubjectId = scheduleSubjectId,
+                    startTimeMs = startTime
+                )
                 if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
                     NotificationBlockerRepository.startFreshSession(applicationContext)
                 }
@@ -943,6 +991,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                 val settingsState by FocusSettingsRepository.observe(this@LockService).collectAsState()
                 val scheduleState by FocusScheduleRepository.observe(this@LockService).collectAsState()
                 val xpState by FocusXpRepository.observe(this@LockService).collectAsState()
+                val subjectState by FocusSubjectRepository.observe(this@LockService).collectAsState()
                 val iconCache by FocusSettingsRepository.appIconsState.collectAsState()
                 MyApplicationTheme(appTheme = settingsState.appTheme) {
                     val minimized by isMinimizedState
@@ -1031,6 +1080,11 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                             quizDifficulty = settingsState.quizDifficulty,
                             hapticKeypad = settingsState.hapticKeypad,
                             autoClearWrongAnswer = settingsState.autoClearWrongPin,
+                            activeSubject = subjectState.activeSubject,
+                            subjects = subjectState.visibleSubjects,
+                            onSelectSubject = { sub ->
+                                FocusSubjectRepository.switchSubjectMidSession(this@LockService, sub.id)
+                            },
                             onLaunchApp = { app -> launchAllowedApp(app) },
                             onTimerFinished = { handleScheduledTimerFinished() },
                             onEmergencyUnlock = { focusedMs -> handleScheduledEmergencyUnlock(focusedMs) }
@@ -1053,6 +1107,11 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                             quizDifficulty = settingsState.quizDifficulty,
                             sessionStartTimeMs = startTime,
                             iconCache = iconCache,
+                            activeSubject = subjectState.activeSubject,
+                            subjects = subjectState.visibleSubjects,
+                            onSelectSubject = { sub ->
+                                FocusSubjectRepository.switchSubjectMidSession(this@LockService, sub.id)
+                            },
                             onLaunchApp = { app -> launchAllowedApp(app) },
                             onUnlock = { stopLock() },
                             onUnlockWithDuration = { focusedMs -> stopLock(overrideDurationMs = focusedMs) }
@@ -1524,6 +1583,16 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         }
         pendingHasBlockedNotifications = hasBlockedNotifications
 
+        val finalSubjectData = if (duration > 0L) {
+            FocusSubjectRepository.finalizeSessionSegments(
+                context = appCtx,
+                endTimeMs = endTimeMs,
+                totalDurationMs = duration
+            )
+        } else {
+            null
+        }
+
         if (duration > 0L) {
             val beforeXp = FocusXpRepository.getCurrent(appCtx)
             FocusXpRepository.recordCompletedSession(
@@ -1542,7 +1611,11 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
             FocusStatsRepository.recordCompletedSession(
                 context = appCtx,
                 startTimeMs = capturedStart,
-                durationMs = duration
+                durationMs = duration,
+                subjectId = finalSubjectData?.primarySubjectId,
+                subjectName = finalSubjectData?.primarySubjectName,
+                subjectColorHex = finalSubjectData?.primaryColorHex,
+                segments = finalSubjectData?.segments ?: emptyList()
             )
 
             CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {

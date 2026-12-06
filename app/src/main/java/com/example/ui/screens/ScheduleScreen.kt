@@ -6,8 +6,14 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -109,6 +115,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.FocusSchedule
 import com.example.data.FocusScheduleRepository
 import com.example.data.FocusSettingsState
+import com.example.data.FocusSubject
+import com.example.data.FocusSubjectRepository
 import com.example.data.ScheduleRepeatMode
 import com.example.service.ScheduleAlarmScheduler
 import com.example.ui.components.ScenicPageVariant
@@ -117,6 +125,7 @@ import com.example.ui.components.ThemeScenicBackdropOverlay
 import com.example.ui.components.focusGlassPanel
 import com.example.ui.components.rememberFocusHaptics
 import com.example.ui.components.rememberLazyListScrollOffsetProvider
+import com.example.ui.components.subjectIconForKey
 import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
@@ -136,6 +145,7 @@ fun ScheduleScreen(
     val haptics = rememberFocusHaptics()
 
     val scheduleState by FocusScheduleRepository.observe(context).collectAsStateWithLifecycle()
+    val subjectState by FocusSubjectRepository.observe(context).collectAsStateWithLifecycle()
 
     var editingSchedule by remember { mutableStateOf<FocusSchedule?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -200,32 +210,59 @@ fun ScheduleScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 12.dp)
                         ) {
                             Text(
                                 text = "Schedule",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontFamily = palette.displayFont,
-                                fontSize = 26.sp,
+                                fontSize = 27.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.3).sp,
+                                letterSpacing = (-0.4).sp,
                                 color = palette.textPrimary
                             )
-                            Text(
-                                text = if (nextWindow != null) {
-                                    val rel = FocusScheduleRepository.formatRelativeCountdown(nextWindow.startTimeMs)
-                                    if (nextWindow.isCurrentlyActive) "Active · ${nextWindow.schedule.name}"
-                                    else "Next · ${nextWindow.schedule.name} in $rel"
-                                } else {
-                                    "Automated strict countdown locks"
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontSize = 12.sp,
-                                color = palette.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
+                            if (nextWindow != null) {
+                                val rel = FocusScheduleRepository.formatRelativeCountdown(nextWindow.startTimeMs)
+                                val pillShape = RoundedCornerShape(50)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier
+                                        .clip(pillShape)
+                                        .background(palette.primary.copy(alpha = 0.14f), pillShape)
+                                        .border(0.75.dp, palette.primary.copy(alpha = 0.32f), pillShape)
+                                        .padding(horizontal = 9.dp, vertical = 3.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(palette.primary)
+                                    )
+                                    Text(
+                                        text = if (nextWindow.isCurrentlyActive) "Active · ${nextWindow.schedule.name}"
+                                        else "Next · ${nextWindow.schedule.name} in $rel",
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.primary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = "Automated strict countdown locks",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontSize = 12.sp,
+                                    color = palette.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
 
                         Row(
@@ -260,6 +297,7 @@ fun ScheduleScreen(
                     }
                 },
                 schedules = scheduleState.schedules,
+                subjects = subjectState.visibleSubjects,
                 needsOverlayPermission = !hasOverlayPermission,
                 needsExactAlarmPermission = !hasExactAlarmPermission,
                 onRequestOverlayPermission = {
@@ -314,6 +352,7 @@ fun ScheduleScreen(
         ScheduleEditorDialog(
             initialSchedule = editingSchedule,
             defaultWarningMinutes = settingsState.dynamicIslandScheduleWarningMinutes,
+            subjects = subjectState.visibleSubjects,
             onDismiss = { showCreateDialog = false },
             onSave = { saved ->
                 haptics.confirm()
@@ -329,6 +368,7 @@ private fun SchedulesListContent(
     listState: LazyListState,
     headerContent: @Composable () -> Unit,
     schedules: List<FocusSchedule>,
+    subjects: List<FocusSubject> = emptyList(),
     needsOverlayPermission: Boolean,
     needsExactAlarmPermission: Boolean,
     onRequestOverlayPermission: () -> Unit,
@@ -343,6 +383,17 @@ private fun SchedulesListContent(
     val cardShape = remember { RoundedCornerShape(24.dp) }
     val emptyCardShape = remember { RoundedCornerShape(26.dp) }
     val pillShape = remember { RoundedCornerShape(50) }
+    val subjectById = remember(subjects) { subjects.associateBy { it.id } }
+    val pulseTransition = rememberInfiniteTransition(label = "schedule_active_pulse")
+    val activeDotAlpha by pulseTransition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(900, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "schedule_dot_alpha"
+    )
 
     LazyColumn(
         state = listState,
@@ -540,123 +591,204 @@ private fun SchedulesListContent(
                     val m = durMins % 60
                     if (m > 0) "${h}h ${m}m" else "${h}h"
                 } else "${durMins}m"
+                val boundSubject = schedule.subjectId?.let { subjectById[it] }
+                val barColor = when {
+                    !schedule.enabled -> palette.textSecondary.copy(alpha = 0.24f)
+                    boundSubject != null -> Color(boundSubject.colorHex)
+                    else -> palette.primary
+                }
 
-                Column(
+                Row(
                     modifier = Modifier
                         .widthIn(max = 600.dp)
                         .fillMaxWidth()
+                        .height(IntrinsicSize.Min)
                         .focusGlassPanel(
                             shape = cardShape,
                             palette = palette,
                             elevated = schedule.enabled
                         )
                         .clickable { onEditSchedule(schedule) }
-                        .padding(horizontal = 18.dp, vertical = 15.dp)
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
                         .testTag("schedule_card_${schedule.id}"),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // Left subject/theme accent stripe
+                    Box(
+                        modifier = Modifier
+                            .width(3.5.dp)
+                            .fillMaxHeight()
+                            .padding(vertical = 2.dp)
+                            .clip(CircleShape)
+                            .background(barColor)
+                    )
+
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = schedule.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontSize = 15.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (schedule.enabled) palette.textPrimary else palette.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = schedule.formattedTimeRange(),
-                                fontFamily = JetBrainsMono,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = if (schedule.enabled) palette.primary else palette.textSecondary
-                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = schedule.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontFamily = palette.displayFont,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (schedule.enabled) palette.textPrimary else palette.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = schedule.formattedTimeRange(),
+                                        fontFamily = palette.numeralFont,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (schedule.enabled) barColor else palette.textSecondary
+                                    )
+                                    if (boundSubject != null) {
+                                        val subColor = Color(boundSubject.colorHex)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier
+                                                .clip(pillShape)
+                                                .background(subColor.copy(alpha = 0.14f), pillShape)
+                                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = subjectIconForKey(boundSubject.iconKey),
+                                                contentDescription = null,
+                                                tint = subColor,
+                                                modifier = Modifier.size(10.dp)
+                                            )
+                                            Text(
+                                                text = boundSubject.name,
+                                                fontFamily = JetBrainsMono,
+                                                fontSize = 9.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = subColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                IconButton(
+                                    onClick = { onDeleteSchedule(schedule.id) },
+                                    modifier = Modifier.testTag("delete_schedule_${schedule.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.DeleteOutline,
+                                        contentDescription = "Delete ${schedule.name}",
+                                        tint = palette.textSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Switch(
+                                    checked = schedule.enabled,
+                                    onCheckedChange = { onToggleSchedule(schedule.id, it) },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = palette.onPrimary,
+                                        checkedTrackColor = barColor,
+                                        uncheckedThumbColor = palette.textSecondary,
+                                        uncheckedTrackColor = palette.surfaceElevated
+                                    ),
+                                    modifier = Modifier.testTag("toggle_schedule_${schedule.id}")
+                                )
+                            }
                         }
 
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            IconButton(
-                                onClick = { onDeleteSchedule(schedule.id) },
-                                modifier = Modifier.testTag("delete_schedule_${schedule.id}")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.DeleteOutline,
-                                    contentDescription = "Delete ${schedule.name}",
-                                    tint = palette.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                            val metaSummary = buildString {
+                                append(schedule.repeatSummary())
+                                append(" · ")
+                                append(durLabel)
+                                if (schedule.warningMinutesBefore > 0) {
+                                    append(" · Warn ${schedule.warningMinutesBefore}m")
+                                }
                             }
-                            Switch(
-                                checked = schedule.enabled,
-                                onCheckedChange = { onToggleSchedule(schedule.id, it) },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = palette.onPrimary,
-                                    checkedTrackColor = palette.primary,
-                                    uncheckedThumbColor = palette.textSecondary,
-                                    uncheckedTrackColor = palette.surfaceElevated
-                                ),
-                                modifier = Modifier.testTag("toggle_schedule_${schedule.id}")
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        val metaSummary = buildString {
-                            append(schedule.repeatSummary())
-                            append(" · ")
-                            append(durLabel)
-                            if (schedule.warningMinutesBefore > 0) {
-                                append(" · Warn ${schedule.warningMinutesBefore}m")
-                            }
-                        }
-                        Text(
-                            text = metaSummary,
-                            fontFamily = JetBrainsMono,
-                            fontSize = 11.sp,
-                            color = palette.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 8.dp)
-                        )
-                        if (skippedToday) {
-                            Box(
+                            Text(
+                                text = metaSummary,
+                                fontFamily = JetBrainsMono,
+                                fontSize = 11.sp,
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
-                                    .clip(pillShape)
-                                    .background(palette.warning.copy(alpha = 0.16f), pillShape)
-                                    .clickable { onUnskipSchedule(schedule.id) }
-                                    .padding(horizontal = 9.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = "Skipped today · Restore",
-                                    fontFamily = JetBrainsMono,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = palette.warning
-                                )
-                            }
-                        } else if (schedule.enabled && nextOcc != null) {
-                            val rel = FocusScheduleRepository.formatRelativeCountdown(nextOcc.startTimeMs)
-                            ScheduleMetaPill(
-                                text = if (nextOcc.isCurrentlyActive) "Active now" else "In $rel",
-                                accent = true
+                                    .weight(1f)
+                                    .padding(end = 8.dp)
                             )
+                            if (skippedToday) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(pillShape)
+                                        .background(palette.warning.copy(alpha = 0.16f), pillShape)
+                                        .clickable { onUnskipSchedule(schedule.id) }
+                                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "Skipped today · Restore",
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = palette.warning
+                                    )
+                                }
+                            } else if (schedule.enabled && nextOcc != null) {
+                                val rel = FocusScheduleRepository.formatRelativeCountdown(nextOcc.startTimeMs)
+                                if (nextOcc.isCurrentlyActive) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        modifier = Modifier
+                                            .clip(pillShape)
+                                            .background(palette.primaryContainer, pillShape)
+                                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(6.dp)
+                                                .clip(CircleShape)
+                                                .background(palette.primary.copy(alpha = activeDotAlpha))
+                                        )
+                                        Text(
+                                            text = "Active now",
+                                            fontFamily = JetBrainsMono,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = palette.primary
+                                        )
+                                    }
+                                } else {
+                                    ScheduleMetaPill(
+                                        text = "In $rel",
+                                        accent = true
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -759,6 +891,7 @@ private enum class ScheduleTimeTab { START, STOP }
 private fun ScheduleEditorDialog(
     initialSchedule: FocusSchedule?,
     defaultWarningMinutes: Int,
+    subjects: List<FocusSubject> = emptyList(),
     onDismiss: () -> Unit,
     onSave: (FocusSchedule) -> Unit
 ) {
@@ -803,6 +936,9 @@ private fun ScheduleEditorDialog(
     }
     var warningMinutesBefore by remember(initialSchedule, defaultWarningMinutes) {
         mutableIntStateOf(initialSchedule?.warningMinutesBefore ?: defaultWarningMinutes)
+    }
+    var selectedSubjectId by remember(initialSchedule) {
+        mutableStateOf(initialSchedule?.subjectId)
     }
 
     val durationLabel = remember(startHour, startMinute, endHour, endMinute) {
@@ -1101,6 +1237,120 @@ private fun ScheduleEditorDialog(
                     }
                 }
 
+                // Bento Card 4.5: Optional Work / Subject Binding
+                if (subjects.isNotEmpty()) {
+                    val selectedSub = selectedSubjectId?.let { id -> subjects.firstOrNull { it.id == id } }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(bentoTileBg)
+                            .border(0.75.dp, bentoBorderColor, RoundedCornerShape(20.dp))
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "WORK / SUBJECT",
+                                fontFamily = JetBrainsMono,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 1.1.sp,
+                                color = palette.textSecondary
+                            )
+                            Text(
+                                text = selectedSub?.name ?: "Follow active",
+                                fontFamily = JetBrainsMono,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (selectedSub != null) Color(selectedSub.colorHex) else palette.textSecondary
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val useActiveSelected = selectedSubjectId == null
+                            Box(
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (useActiveSelected) palette.primary
+                                        else palette.surfaceElevated.copy(alpha = 0.72f)
+                                    )
+                                    .clickable {
+                                        haptics.tick()
+                                        selectedSubjectId = null
+                                    }
+                                    .padding(horizontal = 12.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Use Active",
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = if (useActiveSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (useActiveSelected) palette.onPrimary else palette.textSecondary,
+                                    maxLines = 1
+                                )
+                            }
+                            subjects.forEach { sub ->
+                                val isSelected = selectedSubjectId == sub.id
+                                val subColor = Color(sub.colorHex)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier
+                                        .height(32.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            if (isSelected) subColor.copy(alpha = 0.22f)
+                                            else palette.surfaceElevated.copy(alpha = 0.72f)
+                                        )
+                                        .border(
+                                            width = if (isSelected) 1.dp else 0.dp,
+                                            color = if (isSelected) subColor else Color.Transparent,
+                                            shape = RoundedCornerShape(50)
+                                        )
+                                        .clickable {
+                                            haptics.tick()
+                                            selectedSubjectId = sub.id
+                                        }
+                                        .padding(horizontal = 11.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(subColor)
+                                    )
+                                    Icon(
+                                        imageVector = subjectIconForKey(sub.iconKey),
+                                        contentDescription = null,
+                                        tint = if (isSelected) subColor else palette.textSecondary,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = sub.name,
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) palette.textPrimary else palette.textSecondary,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Bento Card 5: Compact Single-Row Island Warning Lead-Time Strip
                 Column(
                     modifier = Modifier
@@ -1221,7 +1471,8 @@ private fun ScheduleEditorDialog(
                                     repeatMode = repeatMode,
                                     customDays = customDays,
                                     skippedDateKey = null,
-                                    warningMinutesBefore = warningMinutesBefore
+                                    warningMinutesBefore = warningMinutesBefore,
+                                    subjectId = selectedSubjectId
                                 )
                             } else {
                                 FocusScheduleRepository.createNewSchedule(
@@ -1232,7 +1483,8 @@ private fun ScheduleEditorDialog(
                                     endMinute = endMinute,
                                     repeatMode = repeatMode,
                                     customDays = customDays,
-                                    warningMinutesBefore = warningMinutesBefore
+                                    warningMinutesBefore = warningMinutesBefore,
+                                    subjectId = selectedSubjectId
                                 )
                             }
                             onSave(result)

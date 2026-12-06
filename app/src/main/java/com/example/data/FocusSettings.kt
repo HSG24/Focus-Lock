@@ -205,6 +205,22 @@ object FocusSettingsRepository {
         "com.xiaomi.mihome"
     )
 
+    val GEMINI_PACKAGES = setOf(
+        "com.google.android.apps.bard",
+        "com.google.android.googlequicksearchbox"
+    )
+
+    val TRAMPOLINE_COLD_START_PACKAGES = setOf(
+        "com.google.android.apps.bard",
+        "com.google.android.googlequicksearchbox"
+    )
+
+    fun companionPackagesFor(packageName: String): Set<String> = when (packageName) {
+        "com.google.android.apps.bard" -> GEMINI_PACKAGES
+        "com.google.android.googlequicksearchbox" -> GOOGLE_PACKAGES + "com.google.android.apps.bard"
+        else -> emptySet()
+    }
+
     @Volatile
     private var _state: MutableStateFlow<FocusSettingsState>? = null
 

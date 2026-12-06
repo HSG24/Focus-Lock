@@ -29,6 +29,8 @@ enum class FocusRank(
     MONK("Monk", 7000, 15000, "TIER 05"),
     SOVEREIGN("Sovereign", 15000, null, "TIER 06");
 
+    fun nextRank(): FocusRank? = entries.getOrNull(ordinal + 1)
+
     companion object {
         fun forXp(totalXp: Int): FocusRank {
             val clamped = totalXp.coerceAtLeast(0)

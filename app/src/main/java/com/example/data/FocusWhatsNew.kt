@@ -36,47 +36,66 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 31
+    const val CURRENT_RELEASE_ID = 32
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 31,
+            releaseId = 32,
             versionLabel = "Latest Update",
-            headline = "Dynamic Island & Glass Polish",
+            headline = "Complete Redesign & Subject Tracking",
             summary = "",
-            items = listOf(
+            items = listOfNotNull(
                 WhatsNewItem(
-                    title = "Smoother Dynamic Island open and close",
+                    title = "Redesigned Dot, Glass & Solar Amber themes",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Clearer glass theme navigation bar",
+                    title = "Work & subject selection before, during, and on schedules",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Cleaner, more polished screen layouts",
+                    title = "Richer Stats page with subject breakdown & focus rhythm",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Stronger glass panels and matching controls",
+                    title = "Redesigned Rank & XP card across Home and Stats",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Fixed Dynamic Island swipe and tap collapse",
+                    title = "Themed quiz keyboards & symmetrical unlock layout",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Animated nav bar icons & fluid screen transitions",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Streamlined minimal Settings hub with quick tiles",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                    WhatsNewItem(
+                        title = "Fixed Dynamic Island center-tap response alongside other islands",
+                        description = "",
+                        category = WhatsNewCategory.FIX
+                    )
+                } else {
+                    null
+                },
+                WhatsNewItem(
+                    title = "Fixed Gemini first-launch closing from Essential Apps",
                     description = "",
                     category = WhatsNewCategory.FIX
                 ),
                 WhatsNewItem(
-                    title = "Redesigned New Schedule screen with cleaner layout",
-                    description = "",
-                    category = WhatsNewCategory.FIX
-                ),
-                WhatsNewItem(
-                    title = "Made quiz letter keyboard taller",
+                    title = "Fixed quiz card overlap & prompt wrapping symmetry",
                     description = "",
                     category = WhatsNewCategory.FIX
                 )

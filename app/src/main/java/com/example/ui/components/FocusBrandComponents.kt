@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -13,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -259,12 +261,19 @@ fun FocusLockEmblem(
     )
 }
 
+enum class FocusNavIconKind {
+    FOCUS,
+    SCHEDULE,
+    STATS
+}
+
 @Immutable
 data class PillNavTab(
     val label: String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
-    val testTag: String
+    val testTag: String,
+    val iconKind: FocusNavIconKind = FocusNavIconKind.FOCUS
 )
 
 /**
@@ -420,33 +429,33 @@ fun FloatingPillBottomBar(
         when {
             palette.isLiquidGlass -> Modifier
                 .shadow(
-                    elevation = 14.dp,
+                    elevation = 16.dp,
                     shape = pillShape,
-                    ambientColor = Color.Black.copy(alpha = 0.65f),
-                    spotColor = Color.Black.copy(alpha = 0.80f)
+                    ambientColor = Color.Black.copy(alpha = 0.70f),
+                    spotColor = Color.Black.copy(alpha = 0.85f)
                 )
                 .clip(pillShape)
-                .background(Color(0x74161A22), pillShape)
+                .background(Color(0x940D1527), pillShape)
                 .drawWithCache {
                     val strokeW = 1.dp.toPx()
                     onDrawWithContent {
                         val r = CornerRadius(size.height / 2f, size.height / 2f)
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                0.0f to Color.White.copy(alpha = 0.12f),
-                                0.24f to Color(0xFFB4C5DD).copy(alpha = 0.045f),
-                                0.68f to Color(0xFF04060A).copy(alpha = 0.14f),
-                                1.0f to Color.White.copy(alpha = 0.075f)
+                                0.0f to Color(0xFF38BDF8).copy(alpha = 0.14f),
+                                0.26f to Color(0xFFA5F3FC).copy(alpha = 0.045f),
+                                0.72f to Color(0xFF040712).copy(alpha = 0.20f),
+                                1.0f to Color(0xFF818CF8).copy(alpha = 0.09f)
                             ),
                             cornerRadius = r
                         )
                         drawContent()
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                0.0f to Color.White.copy(alpha = 0.50f),
-                                0.34f to Color.White.copy(alpha = 0.16f),
-                                0.72f to Color.White.copy(alpha = 0.18f),
-                                1.0f to Color.White.copy(alpha = 0.36f)
+                                0.0f to Color(0xFFE0F2FE).copy(alpha = 0.56f),
+                                0.36f to Color(0xFF38BDF8).copy(alpha = 0.22f),
+                                0.74f to Color(0xFF818CF8).copy(alpha = 0.18f),
+                                1.0f to Color.White.copy(alpha = 0.34f)
                             ),
                             cornerRadius = r,
                             style = Stroke(width = strokeW)
@@ -454,6 +463,12 @@ fun FloatingPillBottomBar(
                     }
                 }
             palette.isNothingDot -> Modifier
+                .shadow(
+                    elevation = 12.dp,
+                    shape = pillShape,
+                    ambientColor = Color.Black.copy(alpha = 0.72f),
+                    spotColor = Color.Black.copy(alpha = 0.85f)
+                )
                 .clip(pillShape)
                 .background(palette.pillGlassFill, pillShape)
                 .drawWithCache {
@@ -463,8 +478,8 @@ fun FloatingPillBottomBar(
                         drawRoundRect(
                             brush = Brush.verticalGradient(
                                 0.0f to Color.White.copy(alpha = 0.16f),
-                                0.45f to palette.borderHighlight.copy(alpha = 0.62f),
-                                1.0f to palette.border.copy(alpha = 0.85f)
+                                0.45f to palette.borderHighlight.copy(alpha = 0.65f),
+                                1.0f to palette.border.copy(alpha = 0.88f)
                             ),
                             cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
                             style = Stroke(width = strokeW)
@@ -472,6 +487,12 @@ fun FloatingPillBottomBar(
                     }
                 }
             else -> Modifier
+                .shadow(
+                    elevation = 12.dp,
+                    shape = pillShape,
+                    ambientColor = Color.Black.copy(alpha = 0.72f),
+                    spotColor = Color.Black.copy(alpha = 0.85f)
+                )
                 .clip(pillShape)
                 .background(palette.pillGlassFill, pillShape)
                 .drawWithCache {
@@ -480,9 +501,9 @@ fun FloatingPillBottomBar(
                         drawContent()
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                0.0f to palette.primary.copy(alpha = 0.40f),
-                                0.35f to palette.borderHighlight.copy(alpha = 0.55f),
-                                1.0f to palette.border.copy(alpha = 0.75f)
+                                0.0f to palette.primary.copy(alpha = 0.44f),
+                                0.38f to palette.borderHighlight.copy(alpha = 0.58f),
+                                1.0f to palette.border.copy(alpha = 0.78f)
                             ),
                             cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
                             style = Stroke(width = strokeW)
@@ -495,6 +516,14 @@ fun FloatingPillBottomBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    0.0f to Color.Transparent,
+                    0.35f to palette.background.copy(alpha = 0.68f),
+                    0.78f to palette.background.copy(alpha = 0.92f),
+                    1.0f to palette.background
+                )
+            )
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
@@ -506,11 +535,11 @@ fun FloatingPillBottomBar(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             modifier = Modifier.testTag("split_floating_nav_container")
         ) {
-            // 1. Compact 3-Tab Pill (Focus, Schedule, Stats) — right end pulls slightly toward Settings during switch
+            // 1. Compact 3-Tab Pill (Focus, Schedule, Stats) — Icon-Above-Label stacked ergonomics
             Box(
                 modifier = Modifier
-                    .widthIn(min = 224.dp, max = 252.dp)
-                    .height(50.dp)
+                    .widthIn(min = 236.dp, max = 268.dp)
+                    .height(58.dp)
                     .graphicsLayer {
                         // Right end stretches & eases subtly rightward toward the Settings circle during transition
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
@@ -562,8 +591,8 @@ fun FloatingPillBottomBar(
                         modifier = Modifier
                             .fillMaxSize()
                             .drawWithCache {
-                                val liquidBrushColors = listOf(Color(0xECE4E9F1), Color(0xDABEC6D2))
-                                val solarBrushColors = listOf(Color(0xFFFFC947), Color(0xFFFFA014))
+                                val liquidBrushColors = listOf(Color(0xFF56CCF2), Color(0xFF38BDF8))
+                                val solarBrushColors = listOf(Color(0xFFFFBC38), Color(0xFFFF910A))
                                 onDrawBehind {
                                     val pillAlpha = (1f - settingsProgress).coerceIn(0f, 1f)
                                     if (pillAlpha <= 0.01f) return@onDrawBehind
@@ -647,8 +676,8 @@ fun FloatingPillBottomBar(
                                 isSelected = isActiveMainTab,
                                 spanProvider = { computePillSpan() },
                                 indicatorShape = indicatorShape,
-                                selectedColor = if (palette.isLiquidGlass) Color(0xFF0A0D12) else palette.onPrimary,
-                                unselectedColor = if (palette.isLiquidGlass) Color(0xFFD0D7E3) else palette.textSecondary,
+                                selectedColor = palette.onPrimary,
+                                unselectedColor = if (palette.isLiquidGlass) Color(0xFFC8DAF4) else palette.textSecondary,
                                 onClick = {
                                     if (!isActiveMainTab) {
                                         haptics.segment()
@@ -669,9 +698,8 @@ fun FloatingPillBottomBar(
             val settingsPressScale = rememberSpringPressScale(settingsInteraction, pressedScale = 0.90f)
             val settingsIconTint by animateColorAsState(
                 targetValue = when {
-                    isSettingsSelected && palette.isLiquidGlass -> Color(0xFF0A0D12)
                     isSettingsSelected -> palette.onPrimary
-                    palette.isLiquidGlass -> Color(0xFFD0D7E3)
+                    palette.isLiquidGlass -> Color(0xFFC8DAF4)
                     else -> palette.textSecondary
                 },
                 animationSpec = spring(
@@ -683,7 +711,7 @@ fun FloatingPillBottomBar(
 
             Box(
                 modifier = Modifier
-                    .size(50.dp)
+                    .size(58.dp)
                     .graphicsLayer {
                         // Settings circle glides leftward toward the main nav pill with subtle liquid stretch during switch
                         translationX = -pull * 6.dp.toPx()
@@ -710,8 +738,8 @@ fun FloatingPillBottomBar(
                     modifier = Modifier
                         .fillMaxSize()
                         .drawWithCache {
-                            val liquidBrushColors = listOf(Color(0xECE4E9F1), Color(0xDABEC6D2))
-                            val solarBrushColors = listOf(Color(0xFFFFC947), Color(0xFFFFA014))
+                            val liquidBrushColors = listOf(Color(0xFF56CCF2), Color(0xFF38BDF8))
+                            val solarBrushColors = listOf(Color(0xFFFFBC38), Color(0xFFFF910A))
                             onDrawBehind {
                                 val alpha = settingsProgress.coerceIn(0f, 1f)
                                 if (alpha <= 0.01f) return@onDrawBehind
@@ -763,18 +791,13 @@ fun FloatingPillBottomBar(
                         }
                 )
 
-                Icon(
-                    imageVector = if (isSettingsSelected) {
-                        androidx.compose.material.icons.Icons.Filled.Settings
-                    } else {
-                        androidx.compose.material.icons.Icons.Outlined.Settings
-                    },
-                    contentDescription = "Settings",
+                AnimatedSettingsGearIcon(
+                    isSelected = isSettingsSelected,
                     tint = settingsIconTint,
+                    rotationDeg = settingsGearRotation,
                     modifier = Modifier
-                        .size(19.dp)
+                        .size(21.dp)
                         .graphicsLayer {
-                            rotationZ = settingsGearRotation
                             translationX = -pull * 1.5.dp.toPx()
                         }
                 )
@@ -797,6 +820,7 @@ private fun PillTabItem(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressScale = rememberSpringPressScale(interactionSource, pressedScale = 0.92f)
+    var clickPulseCount by remember { mutableIntStateOf(0) }
     val contentColor by animateColorAsState(
         targetValue = if (isSelected) selectedColor else unselectedColor,
         animationSpec = spring(
@@ -806,13 +830,16 @@ private fun PillTabItem(
         label = "pill_tab_color"
     )
 
-    Row(
+    Column(
         modifier = modifier
             .clip(indicatorShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = {
+                    clickPulseCount++
+                    onClick()
+                }
             )
             .graphicsLayer {
                 val (spanL, spanR) = spanProvider()
@@ -832,25 +859,237 @@ private fun PillTabItem(
                 scaleY = bounceScale
             }
             .testTag(tab.testTag),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(
-            imageVector = if (isSelected) tab.selectedIcon else tab.unselectedIcon,
-            contentDescription = tab.label,
+        AnimatedNavTabIcon(
+            kind = tab.iconKind,
+            isSelected = isSelected,
+            clickPulseCount = clickPulseCount,
             tint = contentColor,
-            modifier = Modifier.size(15.dp)
+            modifier = Modifier.size(18.dp)
         )
-        Box(modifier = Modifier.width(3.5.dp))
+        Box(modifier = Modifier.height(2.5.dp))
         Text(
             text = tab.label,
             style = MaterialTheme.typography.labelMedium,
-            fontSize = 10.5.sp,
-            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+            fontSize = 10.sp,
+            letterSpacing = 0.25.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
             color = contentColor,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+@Composable
+private fun AnimatedNavTabIcon(
+    kind: FocusNavIconKind,
+    isSelected: Boolean,
+    clickPulseCount: Int,
+    tint: Color,
+    modifier: Modifier = Modifier
+) {
+    val activation = remember { Animatable(if (isSelected) 1f else 0f) }
+    val pulse = remember { Animatable(0f) }
+
+    LaunchedEffect(isSelected) {
+        activation.animateTo(
+            targetValue = if (isSelected) 1f else 0f,
+            animationSpec = spring(dampingRatio = 0.68f, stiffness = 420f)
+        )
+    }
+
+    LaunchedEffect(clickPulseCount, isSelected) {
+        if (clickPulseCount > 0 || isSelected) {
+            pulse.snapTo(0f)
+            pulse.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.56f, stiffness = 360f)
+            )
+            pulse.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(dampingRatio = 0.80f, stiffness = 320f)
+            )
+        }
+    }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        val strokeW = (w * 0.10f).coerceAtLeast(1.6f)
+        val act = activation.value
+        val bounce = pulse.value
+
+        when (kind) {
+            FocusNavIconKind.FOCUS -> {
+                // Clean architectural Focus Shield Lock with animating shackle & inner beacon
+                val bodyW = w * 0.62f
+                val bodyH = h * 0.46f
+                val bodyLeft = cx - bodyW / 2f
+                val bodyTop = cy - bodyH * 0.10f + bounce * h * 0.04f
+                val corner = w * 0.15f
+                // Shackle bounces slightly upward on click before snapping shut when active
+                val shackleLift = (1f - act) * h * 0.06f + bounce * h * 0.09f
+                val shackleW = bodyW * 0.56f
+                val shackleTop = cy - h * 0.40f - shackleLift
+
+                drawArc(
+                    color = tint,
+                    startAngle = 180f,
+                    sweepAngle = 180f,
+                    useCenter = false,
+                    topLeft = Offset(cx - shackleW / 2f, shackleTop),
+                    size = Size(shackleW, shackleW * 1.15f),
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                )
+                if (act > 0.25f) {
+                    drawRoundRect(
+                        color = tint.copy(alpha = 0.22f * act),
+                        topLeft = Offset(bodyLeft, bodyTop),
+                        size = Size(bodyW, bodyH),
+                        cornerRadius = CornerRadius(corner, corner)
+                    )
+                }
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(bodyLeft, bodyTop),
+                    size = Size(bodyW, bodyH),
+                    cornerRadius = CornerRadius(corner, corner),
+                    style = Stroke(width = strokeW, join = StrokeJoin.Round)
+                )
+                // Inner keyhole beacon expands crisply on selection
+                drawCircle(
+                    color = tint,
+                    radius = w * (0.075f + 0.025f * act + 0.03f * bounce),
+                    center = Offset(cx, bodyTop + bodyH * 0.52f)
+                )
+            }
+
+            FocusNavIconKind.SCHEDULE -> {
+                // Precision Chrono Dial with sweeping minute hand on click
+                val r = minOf(w, h) * 0.39f
+                if (act > 0.2f) {
+                    drawCircle(
+                        color = tint.copy(alpha = 0.16f * act),
+                        radius = r,
+                        center = Offset(cx, cy)
+                    )
+                }
+                drawCircle(
+                    color = tint,
+                    radius = r,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = strokeW)
+                )
+                // Hour hand + animated minute hand
+                val hourRad = (-135f) * (PI / 180.0)
+                drawLine(
+                    color = tint,
+                    start = Offset(cx, cy),
+                    end = Offset(cx + (r * 0.44f * cos(hourRad)).toFloat(), cy + (r * 0.44f * sin(hourRad)).toFloat()),
+                    strokeWidth = strokeW,
+                    cap = StrokeCap.Round
+                )
+                val minDeg = -90f + bounce * 180f + act * 30f
+                val minRad = minDeg * (PI / 180.0)
+                drawLine(
+                    color = tint,
+                    start = Offset(cx, cy),
+                    end = Offset(cx + (r * 0.64f * cos(minRad)).toFloat(), cy + (r * 0.64f * sin(minRad)).toFloat()),
+                    strokeWidth = strokeW * 0.92f,
+                    cap = StrokeCap.Round
+                )
+                drawCircle(color = tint, radius = strokeW * 0.68f, center = Offset(cx, cy))
+            }
+
+            FocusNavIconKind.STATS -> {
+                // 3-Bar Precision Telemetry Graph that animates upward in a stagger wave on click
+                val barW = w * 0.165f
+                val baseBottom = h * 0.84f
+                val h1 = h * (0.34f + 0.10f * bounce)
+                val h2 = h * (0.64f + 0.14f * bounce + 0.05f * act)
+                val h3 = h * (0.46f + 0.12f * bounce)
+                val xs = floatArrayOf(cx - w * 0.27f, cx, cx + w * 0.27f)
+                val hs = floatArrayOf(h1, h2, h3)
+                for (i in 0..2) {
+                    val top = (baseBottom - hs[i]).coerceAtLeast(h * 0.10f)
+                    val barRectH = (baseBottom - top).coerceAtLeast(barW)
+                    if (act > 0.2f || i == 1) {
+                        drawRoundRect(
+                            color = tint.copy(alpha = if (i == 1 || act > 0.5f) 1f else 0.72f),
+                            topLeft = Offset(xs[i] - barW / 2f, top),
+                            size = Size(barW, barRectH),
+                            cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+                        )
+                    } else {
+                        drawRoundRect(
+                            color = tint,
+                            topLeft = Offset(xs[i] - barW / 2f, top),
+                            size = Size(barW, barRectH),
+                            cornerRadius = CornerRadius(barW / 2f, barW / 2f),
+                            style = Stroke(width = strokeW * 0.85f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AnimatedSettingsGearIcon(
+    isSelected: Boolean,
+    tint: Color,
+    rotationDeg: Float,
+    modifier: Modifier = Modifier
+) {
+    Canvas(
+        modifier = modifier.graphicsLayer {
+            rotationZ = rotationDeg
+        }
+    ) {
+        val w = size.width
+        val h = size.height
+        val cx = w / 2f
+        val cy = h / 2f
+        val strokeW = (w * 0.095f).coerceAtLeast(1.6f)
+        val innerR = minOf(w, h) * 0.155f
+        val midR = minOf(w, h) * 0.30f
+        val outerR = minOf(w, h) * 0.42f
+
+        if (isSelected) {
+            drawCircle(
+                color = tint.copy(alpha = 0.20f),
+                radius = midR,
+                center = Offset(cx, cy)
+            )
+        }
+        drawCircle(
+            color = tint,
+            radius = midR,
+            center = Offset(cx, cy),
+            style = Stroke(width = strokeW)
+        )
+        drawCircle(
+            color = tint,
+            radius = innerR,
+            center = Offset(cx, cy),
+            style = Stroke(width = strokeW * 0.85f)
+        )
+        for (i in 0 until 6) {
+            val rad = (i * 60.0) * PI / 180.0
+            drawLine(
+                color = tint,
+                start = Offset(cx + (midR * cos(rad)).toFloat(), cy + (midR * sin(rad)).toFloat()),
+                end = Offset(cx + (outerR * cos(rad)).toFloat(), cy + (outerR * sin(rad)).toFloat()),
+                strokeWidth = strokeW * 1.15f,
+                cap = StrokeCap.Round
+            )
+        }
     }
 }

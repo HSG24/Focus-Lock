@@ -91,7 +91,9 @@ data class FocusSchedule(
     /** yyyy-MM-dd key of an occurrence that has already used its one-time 10-minute delay */
     val delayedOccurrenceDateKey: String? = null,
     /** Minutes by which [delayedOccurrenceDateKey] was postponed (e.g. 10) */
-    val delayedOffsetMinutes: Int = 0
+    val delayedOffsetMinutes: Int = 0,
+    /** Optional FocusSubject ID auto-selected when this scheduled block begins */
+    val subjectId: String? = null
 ) {
     fun durationMinutes(): Int {
         val startTotal = startHour * 60 + startMinute
@@ -259,7 +261,8 @@ object FocusScheduleRepository {
         endMinute: Int,
         repeatMode: ScheduleRepeatMode,
         customDays: Set<Int>,
-        warningMinutesBefore: Int = 10
+        warningMinutesBefore: Int = 10,
+        subjectId: String? = null
     ): FocusSchedule = FocusSchedule(
         id = "sched_${UUID.randomUUID().toString().take(8)}",
         name = name.trim().ifBlank { "Focus Block" },
@@ -271,7 +274,8 @@ object FocusScheduleRepository {
         customDays = customDays,
         enabled = true,
         skippedDateKey = null,
-        warningMinutesBefore = warningMinutesBefore.coerceIn(0, 60)
+        warningMinutesBefore = warningMinutesBefore.coerceIn(0, 60),
+        subjectId = subjectId?.takeIf { it.isNotBlank() }
     )
 
     fun deleteSchedule(context: Context, scheduleId: String) {
@@ -636,6 +640,9 @@ object FocusScheduleRepository {
                         put("delayedOccurrenceDateKey", s.delayedOccurrenceDateKey)
                         put("delayedOffsetMinutes", s.delayedOffsetMinutes)
                     }
+                    if (!s.subjectId.isNullOrBlank()) {
+                        put("subjectId", s.subjectId)
+                    }
                 }
             )
         }
@@ -674,7 +681,8 @@ object FocusScheduleRepository {
                             skippedDateKey = o.optString("skippedDateKey", "").takeIf { it.isNotBlank() },
                             warningMinutesBefore = o.optInt("warningMinutesBefore", 10).coerceIn(0, 60),
                             delayedOccurrenceDateKey = o.optString("delayedOccurrenceDateKey", "").takeIf { it.isNotBlank() },
-                            delayedOffsetMinutes = o.optInt("delayedOffsetMinutes", 0).coerceIn(0, 60)
+                            delayedOffsetMinutes = o.optInt("delayedOffsetMinutes", 0).coerceIn(0, 60),
+                            subjectId = o.optString("subjectId", "").takeIf { it.isNotBlank() }
                         )
                     )
                 }

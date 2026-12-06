@@ -398,8 +398,9 @@ fun FocusHeatmapCard(
                                 }
                             }
                             val sessWord = if (cell.sessionCount == 1) "session" else "sessions"
+                            val topSubText = cell.topSubjectName?.let { " · Top: $it" } ?: ""
                             Text(
-                                text = "${FocusStatsRepository.formatDurationHero(cell.durationMs)} · ${cell.sessionCount} $sessWord",
+                                text = "${FocusStatsRepository.formatDurationHero(cell.durationMs)} · ${cell.sessionCount} $sessWord$topSubText",
                                 fontFamily = JetBrainsMono,
                                 fontSize = 11.5.sp,
                                 color = palette.textSecondary,

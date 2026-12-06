@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CenterFocusWeak
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
@@ -104,6 +106,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AllowedApp
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
+import com.example.data.FocusSubjectRepository
+import com.example.data.FocusStatsRepository
 import com.example.data.FocusXpRepository
 import com.example.data.InstalledAppInfo
 import com.example.data.LockAppLayout
@@ -131,6 +135,7 @@ import com.example.ui.components.SettingsActionButton
 import com.example.ui.components.SettingsButtonStyle
 import com.example.ui.components.SettingsNavRow
 import com.example.ui.components.SettingsSubPageHeader
+import com.example.ui.components.SubjectQuickPickerSheet
 import com.example.ui.components.ThemeBackdropLayer
 import com.example.ui.components.ThemeScenicBackdropOverlay
 import com.example.ui.components.ThemedDivider
@@ -138,9 +143,12 @@ import com.example.ui.components.ThemedSettingsSectionCard
 import com.example.ui.components.ThemedSettingsSwitchRow
 import com.example.ui.components.WhatsNewBottomSheet
 import com.example.ui.components.WidgetStudioSubPage
+import com.example.ui.components.focusGlassPanel
 import com.example.ui.components.performClockTickHaptic
 import com.example.ui.components.performKeyTapHaptic
 import com.example.ui.components.rememberFocusHaptics
+import com.example.ui.components.rememberSpringPressScale
+import com.example.ui.components.subjectIconForKey
 import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
@@ -178,11 +186,14 @@ fun SettingsScreen(
 
     val iconCache by FocusSettingsRepository.appIconsState.collectAsStateWithLifecycle()
     val xpState by FocusXpRepository.observe(context).collectAsStateWithLifecycle()
+    val subjectState by FocusSubjectRepository.observe(context).collectAsStateWithLifecycle()
+    val statsState by FocusStatsRepository.observe(context).collectAsStateWithLifecycle()
     val blockerState by NotificationBlockerRepository.observe(context).collectAsStateWithLifecycle()
 
     var activeSubPage by remember { mutableStateOf(SettingsSubPage.HUB) }
     var showAddAppDialog by remember { mutableStateOf(false) }
     var showGoalDialog by remember { mutableStateOf(false) }
+    var showSubjectsSheet by remember { mutableStateOf(false) }
     var showLocalWhatsNewSheet by remember { mutableStateOf(false) }
     var showLocalBackupScreen by remember { mutableStateOf(false) }
     var showDiCalibrationScreen by remember { mutableStateOf(false) }
@@ -507,12 +518,24 @@ fun SettingsScreen(
         ) { page ->
             when (page) {
                 SettingsSubPage.HUB -> {
+                    val todaySubjectTotals = remember(statsState.sessions, subjectState.subjects) {
+                        val todayCal = java.util.Calendar.getInstance()
+                        val map = HashMap<String, Long>()
+                        for (s in statsState.sessions) {
+                            if (!com.example.isSameDay(s.startTime, todayCal)) continue
+                            for (seg in FocusStatsRepository.resolveEffectiveSegments(s, subjectState.subjects)) {
+                                map[seg.subjectId] = (map[seg.subjectId] ?: 0L) + seg.durationMs
+                            }
+                        }
+                        map
+                    }
+
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(hubScrollState)
                             .padding(start = 20.dp, top = 0.dp, end = 20.dp, bottom = 118.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -525,23 +548,57 @@ fun SettingsScreen(
                                 text = "Settings",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontFamily = palette.displayFont,
-                                fontSize = 26.sp,
+                                fontSize = 27.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.3).sp,
+                                letterSpacing = (-0.4).sp,
                                 color = palette.textPrimary
                             )
-                            Text(
-                                text = "v$installedVersion",
-                                fontFamily = JetBrainsMono,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = palette.textSecondary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(palette.surfaceElevated.copy(alpha = 0.85f), RoundedCornerShape(50))
-                                    .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.65f), RoundedCornerShape(50))
-                                    .padding(horizontal = 11.dp, vertical = 5.dp)
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                val allReady = readyPermissionsCount == totalPermissionsCount
+                                val statusTint = if (allReady) palette.success else palette.warning
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(statusTint.copy(alpha = 0.13f), RoundedCornerShape(50))
+                                        .border(0.75.dp, statusTint.copy(alpha = 0.35f), RoundedCornerShape(50))
+                                        .clickable {
+                                            haptics.tap()
+                                            activeSubPage = SettingsSubPage.PERMISSIONS
+                                        }
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(statusTint)
+                                    )
+                                    Text(
+                                        text = if (allReady) "Ready" else "$readyPermissionsCount/$totalPermissionsCount",
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = statusTint
+                                    )
+                                }
+                                Text(
+                                    text = "v$installedVersion",
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = palette.textSecondary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(palette.surfaceElevated.copy(alpha = 0.85f), RoundedCornerShape(50))
+                                        .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
                         }
                             // 1. APPEARANCE
                             ThemedSettingsSectionCard(title = "APPEARANCE") {
@@ -553,66 +610,82 @@ fun SettingsScreen(
                                     palette = palette,
                                     modifier = Modifier.padding(horizontal = 16.dp)
                                 )
-                                SettingsNavRow(
-                                    icon = Icons.Outlined.Widgets,
-                                    title = "Home Screen Widgets",
-                                    subtitle = "Customize style & add directly to home",
-                                    badgeText = "6",
-                                    onClick = { activeSubPage = SettingsSubPage.WIDGET_STUDIO },
-                                    testTag = "settings_nav_widget_studio"
-                                )
-                                ThemedDivider(
-                                    palette = palette,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-                                if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
-                                    val totalIslandModules = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) 5 else 4
-                                    val enabledIslandCount = listOfNotNull(
-                                        settingsState.dynamicIslandCatEnabled,
-                                        settingsState.dynamicIslandEssentialAppEnabled,
-                                        settingsState.dynamicIslandScheduleWarningEnabled,
-                                        settingsState.dynamicIslandCelebrationEnabled,
-                                        if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
-                                            settingsState.dynamicIslandNotificationSummaryEnabled
-                                        } else {
-                                            null
-                                        }
-                                    ).count { it }
-                                    SettingsNavRow(
-                                        icon = Icons.Outlined.CenterFocusWeak,
-                                        title = "Dynamic Island",
-                                        subtitle = if (settingsState.dynamicIslandEnabled) {
-                                            "${settingsState.dynamicIslandTheme.displayName} style · Focus Cat & alerts"
-                                        } else {
-                                            "Turned off"
-                                        },
-                                        badgeText = if (settingsState.dynamicIslandEnabled) "$enabledIslandCount/$totalIslandModules" else "Off",
-                                        onClick = { activeSubPage = SettingsSubPage.DYNAMIC_ISLAND },
-                                        testTag = "settings_nav_dynamic_island"
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    SettingsStudioTile(
+                                        icon = Icons.Outlined.Widgets,
+                                        title = "Widgets",
+                                        subtitle = "Home studio",
+                                        badgeText = "6",
+                                        onClick = { activeSubPage = SettingsSubPage.WIDGET_STUDIO },
+                                        testTag = "settings_nav_widget_studio",
+                                        modifier = Modifier.weight(1f)
                                     )
-                                } else {
-                                    val enabledLivePillCount = listOf(
-                                        settingsState.livePillEssentialAppTimerEnabled,
-                                        settingsState.livePillScheduleTimerEnabled,
-                                        settingsState.livePillScheduleHeadsUpEnabled
-                                    ).count { it }
-                                    SettingsNavRow(
-                                        icon = Icons.Outlined.CenterFocusWeak,
-                                        title = "Live Pill",
-                                        subtitle = if (settingsState.livePillEnabled) {
-                                            "Android 16 Live Updates · status bar timer"
-                                        } else {
-                                            "Turned off"
-                                        },
-                                        badgeText = if (settingsState.livePillEnabled) "$enabledLivePillCount/3" else "Off",
-                                        onClick = { activeSubPage = SettingsSubPage.LIVE_PILL },
-                                        testTag = "settings_nav_live_pill"
-                                    )
+                                    if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                                        val totalIslandModules = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) 5 else 4
+                                        val enabledIslandCount = listOfNotNull(
+                                            settingsState.dynamicIslandCatEnabled,
+                                            settingsState.dynamicIslandEssentialAppEnabled,
+                                            settingsState.dynamicIslandScheduleWarningEnabled,
+                                            settingsState.dynamicIslandCelebrationEnabled,
+                                            if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                                                settingsState.dynamicIslandNotificationSummaryEnabled
+                                            } else {
+                                                null
+                                            }
+                                        ).count { it }
+                                        SettingsStudioTile(
+                                            icon = Icons.Outlined.CenterFocusWeak,
+                                            title = "Dynamic Island",
+                                            subtitle = if (settingsState.dynamicIslandEnabled) {
+                                                settingsState.dynamicIslandTheme.displayName
+                                            } else {
+                                                "Off"
+                                            },
+                                            badgeText = if (settingsState.dynamicIslandEnabled) "$enabledIslandCount/$totalIslandModules" else "Off",
+                                            onClick = { activeSubPage = SettingsSubPage.DYNAMIC_ISLAND },
+                                            testTag = "settings_nav_dynamic_island",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    } else {
+                                        val enabledLivePillCount = listOf(
+                                            settingsState.livePillEssentialAppTimerEnabled,
+                                            settingsState.livePillScheduleTimerEnabled,
+                                            settingsState.livePillScheduleHeadsUpEnabled
+                                        ).count { it }
+                                        SettingsStudioTile(
+                                            icon = Icons.Outlined.CenterFocusWeak,
+                                            title = "Live Pill",
+                                            subtitle = if (settingsState.livePillEnabled) "Status timer" else "Off",
+                                            badgeText = if (settingsState.livePillEnabled) "$enabledLivePillCount/3" else "Off",
+                                            onClick = { activeSubPage = SettingsSubPage.LIVE_PILL },
+                                            testTag = "settings_nav_live_pill",
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
                             }
 
                             // 2. FOCUS
                             ThemedSettingsSectionCard(title = "FOCUS") {
+                                val activeSub = subjectState.activeSubject
+                                SettingsNavRow(
+                                    icon = subjectIconForKey(activeSub.iconKey),
+                                    title = "Work & Subjects",
+                                    subtitle = "${subjectState.visibleSubjects.size} subjects · Active: ${activeSub.name}",
+                                    badgeText = activeSub.name,
+                                    badgeColor = Color(activeSub.colorHex),
+                                    onClick = { showSubjectsSheet = true },
+                                    testTag = "settings_nav_subjects"
+                                )
+                                ThemedDivider(
+                                    palette = palette,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
                                 SettingsNavRow(
                                     icon = Icons.Outlined.Flag,
                                     title = "Daily Focus Goal",
@@ -720,47 +793,67 @@ fun SettingsScreen(
 
                             // 4. APP & DATA
                             ThemedSettingsSectionCard(title = "APP & DATA") {
-                                SettingsNavRow(
-                                    icon = Icons.Outlined.Restore,
-                                    title = "Backup & Restore",
-                                    subtitle = "Save or restore settings, stats & schedules",
-                                    onClick = {
-                                        if (onOpenBackupRestore != null) {
-                                            onOpenBackupRestore()
-                                        } else {
-                                            showLocalBackupScreen = true
-                                        }
-                                    },
-                                    testTag = "open_backup_restore_button"
-                                )
-                                ThemedDivider(
-                                    palette = palette,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
-                                )
-                                SettingsNavRow(
-                                    icon = Icons.Outlined.AutoAwesome,
-                                    title = "What's New",
-                                    subtitle = "Highlights from the latest update",
-                                    onClick = {
-                                        if (onOpenWhatsNew != null) {
-                                            onOpenWhatsNew()
-                                        } else {
-                                            showLocalWhatsNewSheet = true
-                                        }
-                                    },
-                                    testTag = "whats_new_settings_button"
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    SettingsStudioTile(
+                                        icon = Icons.Outlined.Restore,
+                                        title = "Backup",
+                                        subtitle = "Export & restore",
+                                        badgeText = null,
+                                        onClick = {
+                                            if (onOpenBackupRestore != null) {
+                                                onOpenBackupRestore()
+                                            } else {
+                                                showLocalBackupScreen = true
+                                            }
+                                        },
+                                        testTag = "open_backup_restore_button",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    SettingsStudioTile(
+                                        icon = Icons.Outlined.AutoAwesome,
+                                        title = "What's New",
+                                        subtitle = "Latest release",
+                                        badgeText = "v$installedVersion",
+                                        onClick = {
+                                            if (onOpenWhatsNew != null) {
+                                                onOpenWhatsNew()
+                                            } else {
+                                                showLocalWhatsNewSheet = true
+                                            }
+                                        },
+                                        testTag = "whats_new_settings_button",
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                                 ThemedDivider(
                                     palette = palette,
                                     modifier = Modifier.padding(horizontal = 16.dp)
                                 )
 
-                            AppUpdatesFooter(
-                                updateUiState = updateUiState,
-                                onCheckForUpdates = onCheckForUpdates,
-                                onOpenUpdateSheet = onOpenUpdateSheet
-                            )
+                                AppUpdatesFooter(
+                                    updateUiState = updateUiState,
+                                    onCheckForUpdates = onCheckForUpdates,
+                                    onOpenUpdateSheet = onOpenUpdateSheet
+                                )
+                            }
                         }
+
+                    if (showSubjectsSheet) {
+                        SubjectQuickPickerSheet(
+                            subjects = subjectState.visibleSubjects,
+                            activeSubjectId = subjectState.activeSubjectId,
+                            todayPerSubjectMs = todaySubjectTotals,
+                            onSelectSubject = { sub ->
+                                FocusSubjectRepository.selectActiveSubject(context, sub.id)
+                                showSubjectsSheet = false
+                            },
+                            onDismiss = { showSubjectsSheet = false }
+                        )
                     }
                 }
 
@@ -1007,6 +1100,93 @@ fun SettingsScreen(
             DynamicIslandCalibrationScreen(
                 settingsState = settingsState,
                 onDone = { showDiCalibrationScreen = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsStudioTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    badgeText: String?,
+    onClick: () -> Unit,
+    testTag: String,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalFocusTheme.current
+    val haptics = rememberFocusHaptics()
+    val interaction = remember { MutableInteractionSource() }
+    val scale = rememberSpringPressScale(interaction, pressedScale = 0.96f)
+    val tileShape = remember { RoundedCornerShape(18.dp) }
+
+    Column(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(tileShape)
+            .background(palette.surfaceElevated.copy(alpha = if (palette.isLiquidGlass) 0.56f else 0.82f), tileShape)
+            .border(0.85.dp, palette.border, tileShape)
+            .clickable(interactionSource = interaction, indication = null) {
+                haptics.tap()
+                onClick()
+            }
+            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .testTag(testTag),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(palette.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = palette.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            if (badgeText != null) {
+                Text(
+                    text = badgeText,
+                    fontFamily = JetBrainsMono,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.primary.copy(alpha = 0.13f), RoundedCornerShape(50))
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                )
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = title,
+                fontFamily = palette.displayFont,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                fontSize = 11.sp,
+                color = palette.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

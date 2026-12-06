@@ -49,9 +49,50 @@ enum class StatsSyncStatus {
 data class CachedSessionRecord(
     val id: String,
     val startTime: Long,
-    val duration: Long
+    val duration: Long,
+    val subjectId: String? = null,
+    val subjectName: String? = null,
+    val subjectColorHex: Long? = null,
+    val segments: List<SessionSubjectSegment> = emptyList()
 ) {
-    fun toSession(): Session = Session(startTime = startTime, duration = duration)
+    fun toSession(): Session = Session(
+        startTime = startTime,
+        duration = duration,
+        subjectId = subjectId,
+        subjectName = subjectName,
+        subjectColorHex = subjectColorHex,
+        segments = segments
+    )
+}
+
+@Immutable
+data class SubjectChartSlice(
+    val subjectId: String,
+    val subjectName: String,
+    val colorHex: Long,
+    val durationMs: Long
+)
+
+@Immutable
+data class SubjectBreakdownItem(
+    val subjectId: String,
+    val subjectName: String,
+    val colorHex: Long,
+    val iconKey: String,
+    val totalMs: Long,
+    val shareFraction: Float,
+    val sessionCount: Int,
+    val dailyTargetMinutes: Long = 0L
+)
+
+@Immutable
+data class TimeOfDayDistribution(
+    val morningMs: Long = 0L,
+    val afternoonMs: Long = 0L,
+    val eveningMs: Long = 0L,
+    val nightMs: Long = 0L
+) {
+    val totalMs: Long get() = morningMs + afternoonMs + eveningMs + nightMs
 }
 
 @Immutable
@@ -70,7 +111,8 @@ data class StatsChartBucket(
     val tooltipTitle: String,
     val durationMs: Long,
     val sessionCount: Int,
-    val isCurrentPeriod: Boolean = false
+    val isCurrentPeriod: Boolean = false,
+    val subjectStacks: List<SubjectChartSlice> = emptyList()
 )
 
 @Immutable
@@ -103,7 +145,15 @@ data class StatsPeriodReport(
     val canStepForward: Boolean,
     val isCurrentPeriod: Boolean,
     val chartBuckets: List<StatsChartBucket>,
-    val weekStrip: List<WeekStripDay>
+    val weekStrip: List<WeekStripDay>,
+    val selectedSubjectId: String? = null,
+    val previousPeriodTotalMs: Long = 0L,
+    val deltaPercent: Int? = null,
+    val peakWindowLabel: String = "—",
+    val activeDaysInPeriod: Int = 0,
+    val subjectBreakdown: List<SubjectBreakdownItem> = emptyList(),
+    val timeOfDay: TimeOfDayDistribution = TimeOfDayDistribution(),
+    val recentPeriodSessions: List<Session> = emptyList()
 )
 
 @Immutable
@@ -126,7 +176,9 @@ data class HeatmapDayCell(
     val intensityLevel: Int,
     val isToday: Boolean,
     val isFuture: Boolean,
-    val isGoalMet: Boolean
+    val isGoalMet: Boolean,
+    val topSubjectName: String? = null,
+    val topSubjectColorHex: Long? = null
 )
 
 @Immutable
@@ -240,7 +292,11 @@ object FocusStatsRepository {
     fun recordCompletedSession(
         context: Context,
         startTimeMs: Long,
-        durationMs: Long
+        durationMs: Long,
+        subjectId: String? = null,
+        subjectName: String? = null,
+        subjectColorHex: Long? = null,
+        segments: List<SessionSubjectSegment> = emptyList()
     ) {
         if (startTimeMs <= 0L || durationMs <= 0L) return
         val appCtx = context.applicationContext
@@ -251,7 +307,11 @@ object FocusStatsRepository {
         val newRecord = CachedSessionRecord(
             id = recordId,
             startTime = startTimeMs,
-            duration = durationMs
+            duration = durationMs,
+            subjectId = subjectId,
+            subjectName = subjectName,
+            subjectColorHex = subjectColorHex,
+            segments = segments
         )
 
         synchronized(cacheLock) {
@@ -420,7 +480,21 @@ object FocusStatsRepository {
                     val startTime = obj.optLong("startTime", 0L)
                     val duration = obj.optLong("duration", 0L)
                     if (id.isNotBlank() && startTime > 0L && duration > 0L) {
-                        add(CachedSessionRecord(id = id, startTime = startTime, duration = duration))
+                        val subId = obj.optString("subjectId", "").takeIf { it.isNotBlank() }
+                        val subName = obj.optString("subjectName", "").takeIf { it.isNotBlank() }
+                        val subColor = if (obj.has("subjectColorHex")) obj.optLong("subjectColorHex") else null
+                        val segments = FocusSubjectRepository.parseSegmentsArray(obj.optJSONArray("segments"))
+                        add(
+                            CachedSessionRecord(
+                                id = id,
+                                startTime = startTime,
+                                duration = duration,
+                                subjectId = subId,
+                                subjectName = subName,
+                                subjectColorHex = subColor,
+                                segments = segments
+                            )
+                        )
                     }
                 }
             }
@@ -435,6 +509,12 @@ object FocusStatsRepository {
                     put("id", item.id)
                     put("startTime", item.startTime)
                     put("duration", item.duration)
+                    if (!item.subjectId.isNullOrBlank()) put("subjectId", item.subjectId)
+                    if (!item.subjectName.isNullOrBlank()) put("subjectName", item.subjectName)
+                    if (item.subjectColorHex != null) put("subjectColorHex", item.subjectColorHex)
+                    if (item.segments.isNotEmpty()) {
+                        put("segments", FocusSubjectRepository.serializeSegmentsArray(item.segments))
+                    }
                 }
             )
         }
@@ -471,77 +551,281 @@ object FocusStatsRepository {
     // Period Aggregation & Infographic Chart Bucketing (Day 24h / Week / Month)
     // -------------------------------------------------------------------------
 
+    fun resolveEffectiveSegments(
+        session: Session,
+        knownSubjects: List<FocusSubject> = emptyList()
+    ): List<SessionSubjectSegment> {
+        if (session.segments.isNotEmpty()) {
+            return session.segments.map { seg ->
+                val live = knownSubjects.firstOrNull { it.id == seg.subjectId }
+                if (live != null) {
+                    seg.copy(subjectName = live.name, colorHex = live.colorHex)
+                } else {
+                    seg
+                }
+            }
+        }
+        val sid = session.subjectId ?: FocusSubjectRepository.GENERAL_SUBJECT_ID
+        val live = knownSubjects.firstOrNull { it.id == sid }
+        val sname = live?.name ?: session.subjectName ?: FocusSubjectRepository.GENERAL_SUBJECT.name
+        val scolor = live?.colorHex ?: session.subjectColorHex ?: FocusSubjectRepository.GENERAL_SUBJECT.colorHex
+        return listOf(
+            SessionSubjectSegment(
+                subjectId = sid,
+                subjectName = sname,
+                colorHex = scolor,
+                startTimeMs = session.startTime,
+                durationMs = session.duration
+            )
+        )
+    }
+
+    private fun filterSessionsBySubject(
+        sessions: List<Session>,
+        subjectFilterId: String?,
+        knownSubjects: List<FocusSubject>
+    ): List<Session> {
+        if (subjectFilterId.isNullOrBlank()) return sessions
+        return sessions.mapNotNull { session ->
+            val segs = resolveEffectiveSegments(session, knownSubjects)
+                .filter { it.subjectId == subjectFilterId && it.durationMs > 0L }
+            if (segs.isEmpty()) {
+                null
+            } else {
+                val matchedDuration = segs.sumOf { it.durationMs }
+                val first = segs.first()
+                Session(
+                    startTime = first.startTimeMs.takeIf { it > 0L } ?: session.startTime,
+                    duration = matchedDuration,
+                    subjectId = first.subjectId,
+                    subjectName = first.subjectName,
+                    subjectColorHex = first.colorHex,
+                    segments = segs
+                )
+            }
+        }
+    }
+
+    private fun computeSubjectBreakdown(
+        periodSessions: List<Session>,
+        knownSubjects: List<FocusSubject>
+    ): List<SubjectBreakdownItem> {
+        if (periodSessions.isEmpty()) return emptyList()
+        data class Acc(
+            val name: String,
+            val colorHex: Long,
+            val iconKey: String,
+            val dailyTarget: Long,
+            var totalMs: Long = 0L,
+            val sessionKeys: HashSet<Long> = HashSet()
+        )
+        val map = LinkedHashMap<String, Acc>()
+        var grandTotal = 0L
+        for (session in periodSessions) {
+            val segs = resolveEffectiveSegments(session, knownSubjects)
+            for (seg in segs) {
+                if (seg.durationMs <= 0L) continue
+                grandTotal += seg.durationMs
+                val sub = knownSubjects.firstOrNull { it.id == seg.subjectId }
+                val acc = map.getOrPut(seg.subjectId) {
+                    Acc(
+                        name = sub?.name ?: seg.subjectName,
+                        colorHex = sub?.colorHex ?: seg.colorHex,
+                        iconKey = sub?.iconKey ?: "bolt",
+                        dailyTarget = sub?.dailyTargetMinutes ?: 0L
+                    )
+                }
+                acc.totalMs += seg.durationMs
+                acc.sessionKeys.add(session.startTime)
+            }
+        }
+        val safeTotal = grandTotal.coerceAtLeast(1L).toFloat()
+        return map.entries
+            .sortedByDescending { it.value.totalMs }
+            .map { (id, acc) ->
+                SubjectBreakdownItem(
+                    subjectId = id,
+                    subjectName = acc.name,
+                    colorHex = acc.colorHex,
+                    iconKey = acc.iconKey,
+                    totalMs = acc.totalMs,
+                    shareFraction = (acc.totalMs.toFloat() / safeTotal).coerceIn(0f, 1f),
+                    sessionCount = acc.sessionKeys.size,
+                    dailyTargetMinutes = acc.dailyTarget
+                )
+            }
+    }
+
+    private fun computeSubjectStacksForSessions(
+        bucketSessions: List<Session>,
+        knownSubjects: List<FocusSubject>
+    ): List<SubjectChartSlice> {
+        if (bucketSessions.isEmpty()) return emptyList()
+        val totals = LinkedHashMap<String, SubjectChartSlice>()
+        for (s in bucketSessions) {
+            for (seg in resolveEffectiveSegments(s, knownSubjects)) {
+                if (seg.durationMs <= 0L) continue
+                val existing = totals[seg.subjectId]
+                totals[seg.subjectId] = if (existing == null) {
+                    SubjectChartSlice(seg.subjectId, seg.subjectName, seg.colorHex, seg.durationMs)
+                } else {
+                    existing.copy(durationMs = existing.durationMs + seg.durationMs)
+                }
+            }
+        }
+        return totals.values.sortedByDescending { it.durationMs }
+    }
+
+    private fun computeTimeOfDayDistribution(sessions: List<Session>): TimeOfDayDistribution {
+        var morning = 0L
+        var afternoon = 0L
+        var evening = 0L
+        var night = 0L
+        val cal = Calendar.getInstance()
+        for (s in sessions) {
+            if (s.duration <= 0L) continue
+            cal.timeInMillis = s.startTime
+            when (cal.get(Calendar.HOUR_OF_DAY)) {
+                in 5..11 -> morning += s.duration
+                in 12..16 -> afternoon += s.duration
+                in 17..20 -> evening += s.duration
+                else -> night += s.duration
+            }
+        }
+        return TimeOfDayDistribution(
+            morningMs = morning,
+            afternoonMs = afternoon,
+            eveningMs = evening,
+            nightMs = night
+        )
+    }
+
+    private fun computePeakHourLabel(sessions: List<Session>): String {
+        if (sessions.isEmpty()) return "—"
+        val hourly = LongArray(24)
+        val cal = Calendar.getInstance()
+        for (s in sessions) {
+            if (s.duration <= 0L) continue
+            cal.timeInMillis = s.startTime
+            val h = cal.get(Calendar.HOUR_OF_DAY).coerceIn(0, 23)
+            hourly[h] += s.duration
+        }
+        val bestHour = hourly.indices.maxByOrNull { hourly[it] } ?: return "—"
+        if (hourly[bestHour] <= 0L) return "—"
+        return "${formatHourCompact(bestHour)}–${formatHourCompact((bestHour + 1) % 24)}"
+    }
+
+    private fun computeDeltaPercent(currentMs: Long, previousMs: Long): Int? {
+        if (previousMs <= 0L) return if (currentMs > 0L) 100 else null
+        return (((currentMs - previousMs).toFloat() / previousMs.toFloat()) * 100f).toInt()
+            .coerceIn(-99, 999)
+    }
+
     fun buildPeriodReport(
         sessions: List<Session>,
         timeframe: StatsTimeframe,
         selectedDate: Calendar,
         dailyGoalMinutes: Long,
-        nowCal: Calendar = Calendar.getInstance()
+        nowCal: Calendar = Calendar.getInstance(),
+        subjectFilterId: String? = null,
+        knownSubjects: List<FocusSubject> = emptyList()
     ): StatsPeriodReport {
         val safeGoalMinutes = dailyGoalMinutes.coerceAtLeast(1L)
         val dailyTargetMs = safeGoalMinutes * 60_000L
-        val currentStreak = calculateStreak(sessions)
-        val maxStreak = calculateMaxStreak(sessions)
+        val filteredSessions = filterSessionsBySubject(sessions, subjectFilterId, knownSubjects)
+        val currentStreak = calculateStreak(filteredSessions)
+        val maxStreak = calculateMaxStreak(filteredSessions)
 
         val todayStart = startOfDayCalendar(nowCal)
-        val weekStrip = buildWeekStrip(sessions, selectedDate, todayStart)
+        val weekStrip = buildWeekStrip(filteredSessions, selectedDate, todayStart)
 
         return when (timeframe) {
             StatsTimeframe.DAY -> buildDayReport(
-                sessions = sessions,
+                allSessions = sessions,
+                sessions = filteredSessions,
                 selectedDate = selectedDate,
                 todayStart = todayStart,
                 dailyTargetMs = dailyTargetMs,
                 currentStreak = currentStreak,
                 maxStreak = maxStreak,
-                weekStrip = weekStrip
+                weekStrip = weekStrip,
+                subjectFilterId = subjectFilterId,
+                knownSubjects = knownSubjects
             )
             StatsTimeframe.WEEK -> buildWeekReport(
-                sessions = sessions,
+                allSessions = sessions,
+                sessions = filteredSessions,
                 selectedDate = selectedDate,
                 todayStart = todayStart,
                 dailyTargetMs = dailyTargetMs,
                 currentStreak = currentStreak,
                 maxStreak = maxStreak,
-                weekStrip = weekStrip
+                weekStrip = weekStrip,
+                subjectFilterId = subjectFilterId,
+                knownSubjects = knownSubjects
             )
             StatsTimeframe.MONTH -> buildMonthReport(
-                sessions = sessions,
+                allSessions = sessions,
+                sessions = filteredSessions,
                 selectedDate = selectedDate,
                 todayStart = todayStart,
                 dailyTargetMs = dailyTargetMs,
                 currentStreak = currentStreak,
                 maxStreak = maxStreak,
-                weekStrip = weekStrip
+                weekStrip = weekStrip,
+                subjectFilterId = subjectFilterId,
+                knownSubjects = knownSubjects
             )
         }
     }
 
     private fun buildDayReport(
+        allSessions: List<Session>,
         sessions: List<Session>,
         selectedDate: Calendar,
         todayStart: Calendar,
         dailyTargetMs: Long,
         currentStreak: Int,
         maxStreak: Int,
-        weekStrip: List<WeekStripDay>
+        weekStrip: List<WeekStripDay>,
+        subjectFilterId: String?,
+        knownSubjects: List<FocusSubject>
     ): StatsPeriodReport {
         val dayStart = startOfDayCalendar(selectedDate)
         val dayEndMs = dayStart.timeInMillis + 24L * 60L * 60L * 1000L
+        val prevDayStart = (dayStart.clone() as Calendar).apply { add(Calendar.DATE, -1) }
+        val unfilteredDaySessions = allSessions.filter { isSameDay(it.startTime, dayStart) }
         val daySessions = sessions.filter { isSameDay(it.startTime, dayStart) }
+        val prevDaySessions = sessions.filter { isSameDay(it.startTime, prevDayStart) }
         val totalMs = daySessions.sumOf { it.duration }
+        val prevTotalMs = prevDaySessions.sumOf { it.duration }
         val count = daySessions.size
         val avgMs = if (count > 0) totalMs / count else 0L
         val longestMs = daySessions.maxOfOrNull { it.duration } ?: 0L
 
         val hourDurations = LongArray(24)
         val hourCounts = IntArray(24)
+        val hourSubjectMap = Array(24) { LinkedHashMap<String, SubjectChartSlice>() }
         val cal = Calendar.getInstance()
 
         for (session in daySessions) {
             cal.timeInMillis = session.startTime
             val startHour = cal.get(Calendar.HOUR_OF_DAY).coerceIn(0, 23)
             hourCounts[startHour]++
+
+            for (seg in resolveEffectiveSegments(session, knownSubjects)) {
+                if (seg.durationMs <= 0L) continue
+                val segCalStart = if (seg.startTimeMs > 0L) seg.startTimeMs else session.startTime
+                cal.timeInMillis = segCalStart
+                val segHour = cal.get(Calendar.HOUR_OF_DAY).coerceIn(0, 23)
+                val map = hourSubjectMap[segHour]
+                val prev = map[seg.subjectId]
+                map[seg.subjectId] = if (prev == null) {
+                    SubjectChartSlice(seg.subjectId, seg.subjectName, seg.colorHex, seg.durationMs)
+                } else {
+                    prev.copy(durationMs = prev.durationMs + seg.durationMs)
+                }
+            }
 
             var cursorMs = session.startTime
             var remainingMs = session.duration.coerceAtLeast(0L)
@@ -585,7 +869,8 @@ object FocusStatsRepository {
                 tooltipTitle = "$startLabel – $endLabel",
                 durationMs = hourDurations[hour],
                 sessionCount = hourCounts[hour],
-                isCurrentPeriod = hour == currentHour
+                isCurrentPeriod = hour == currentHour,
+                subjectStacks = hourSubjectMap[hour].values.sortedByDescending { it.durationMs }
             )
         }
 
@@ -624,26 +909,46 @@ object FocusStatsRepository {
             canStepForward = dayStart.before(todayStart),
             isCurrentPeriod = isToday,
             chartBuckets = buckets,
-            weekStrip = weekStrip
+            weekStrip = weekStrip,
+            selectedSubjectId = subjectFilterId,
+            previousPeriodTotalMs = prevTotalMs,
+            deltaPercent = computeDeltaPercent(totalMs, prevTotalMs),
+            peakWindowLabel = computePeakHourLabel(daySessions),
+            activeDaysInPeriod = if (totalMs > 0L) 1 else 0,
+            subjectBreakdown = computeSubjectBreakdown(unfilteredDaySessions, knownSubjects),
+            timeOfDay = computeTimeOfDayDistribution(daySessions),
+            recentPeriodSessions = daySessions.sortedByDescending { it.startTime }.take(8)
         )
     }
 
     private fun buildWeekReport(
+        allSessions: List<Session>,
         sessions: List<Session>,
         selectedDate: Calendar,
         todayStart: Calendar,
         dailyTargetMs: Long,
         currentStreak: Int,
         maxStreak: Int,
-        weekStrip: List<WeekStripDay>
+        weekStrip: List<WeekStripDay>,
+        subjectFilterId: String?,
+        knownSubjects: List<FocusSubject>
     ): StatsPeriodReport {
         val slice = findMonthClippedWeek(selectedDate)
         val currentSlice = findMonthClippedWeek(todayStart)
+        val prevDayCal = (slice.startCal.clone() as Calendar).apply { add(Calendar.DATE, -1) }
+        val prevSlice = findMonthClippedWeek(prevDayCal)
 
+        val unfilteredWeekSessions = allSessions.filter {
+            it.startTime >= slice.startCal.timeInMillis && it.startTime < slice.endExclusiveCal.timeInMillis
+        }
         val weekSessions = sessions.filter {
             it.startTime >= slice.startCal.timeInMillis && it.startTime < slice.endExclusiveCal.timeInMillis
         }
+        val prevWeekSessions = sessions.filter {
+            it.startTime >= prevSlice.startCal.timeInMillis && it.startTime < prevSlice.endExclusiveCal.timeInMillis
+        }
         val totalMs = weekSessions.sumOf { it.duration }
+        val prevTotalMs = prevWeekSessions.sumOf { it.duration }
         val count = weekSessions.size
         val avgMs = if (count > 0) totalMs / count else 0L
         val longestMs = weekSessions.maxOfOrNull { it.duration } ?: 0L
@@ -663,7 +968,8 @@ object FocusStatsRepository {
                     tooltipTitle = tooltipDateFmt.format(dayCal.time),
                     durationMs = dayMs,
                     sessionCount = daySessions.size,
-                    isCurrentPeriod = isSameDayCalendar(dayCal, todayStart)
+                    isCurrentPeriod = isSameDayCalendar(dayCal, todayStart),
+                    subjectStacks = computeSubjectStacksForSessions(daySessions, knownSubjects)
                 )
             }
         }.mapIndexed { idx, bucket -> bucket.copy(index = idx) }
@@ -685,6 +991,7 @@ object FocusStatsRepository {
             .toInt()
             .coerceIn(0, 999)
         val remainingMs = (weekTargetMs - totalMs).coerceAtLeast(0L)
+        val activeDays = buckets.count { it.durationMs > 0L }
 
         return StatsPeriodReport(
             timeframe = StatsTimeframe.WEEK,
@@ -704,28 +1011,47 @@ object FocusStatsRepository {
             canStepForward = slice.startCal.before(currentSlice.startCal),
             isCurrentPeriod = isCurrentWeek,
             chartBuckets = buckets,
-            weekStrip = weekStrip
+            weekStrip = weekStrip,
+            selectedSubjectId = subjectFilterId,
+            previousPeriodTotalMs = prevTotalMs,
+            deltaPercent = computeDeltaPercent(totalMs, prevTotalMs),
+            peakWindowLabel = computePeakHourLabel(weekSessions),
+            activeDaysInPeriod = activeDays,
+            subjectBreakdown = computeSubjectBreakdown(unfilteredWeekSessions, knownSubjects),
+            timeOfDay = computeTimeOfDayDistribution(weekSessions),
+            recentPeriodSessions = weekSessions.sortedByDescending { it.startTime }.take(8)
         )
     }
 
     private fun buildMonthReport(
+        allSessions: List<Session>,
         sessions: List<Session>,
         selectedDate: Calendar,
         todayStart: Calendar,
         dailyTargetMs: Long,
         currentStreak: Int,
         maxStreak: Int,
-        weekStrip: List<WeekStripDay>
+        weekStrip: List<WeekStripDay>,
+        subjectFilterId: String?,
+        knownSubjects: List<FocusSubject>
     ): StatsPeriodReport {
         val monthStart = startOfMonthCalendar(selectedDate)
         val nextMonthStart = (monthStart.clone() as Calendar).apply { add(Calendar.MONTH, 1) }
+        val prevMonthStart = (monthStart.clone() as Calendar).apply { add(Calendar.MONTH, -1) }
         val currentMonthStart = startOfMonthCalendar(todayStart)
         val daysInMonth = monthStart.getActualMaximum(Calendar.DAY_OF_MONTH)
 
+        val unfilteredMonthSessions = allSessions.filter {
+            it.startTime >= monthStart.timeInMillis && it.startTime < nextMonthStart.timeInMillis
+        }
         val monthSessions = sessions.filter {
             it.startTime >= monthStart.timeInMillis && it.startTime < nextMonthStart.timeInMillis
         }
+        val prevMonthSessions = sessions.filter {
+            it.startTime >= prevMonthStart.timeInMillis && it.startTime < monthStart.timeInMillis
+        }
         val totalMs = monthSessions.sumOf { it.duration }
+        val prevTotalMs = prevMonthSessions.sumOf { it.duration }
         val count = monthSessions.size
         val avgMs = if (count > 0) totalMs / count else 0L
         val longestMs = monthSessions.maxOfOrNull { it.duration } ?: 0L
@@ -746,7 +1072,8 @@ object FocusStatsRepository {
                     tooltipTitle = tooltipDateFmt.format(dayCal.time),
                     durationMs = dayMs,
                     sessionCount = daySessions.size,
-                    isCurrentPeriod = isSameDayCalendar(dayCal, todayStart)
+                    isCurrentPeriod = isSameDayCalendar(dayCal, todayStart),
+                    subjectStacks = computeSubjectStacksForSessions(daySessions, knownSubjects)
                 )
             }
         }
@@ -759,6 +1086,7 @@ object FocusStatsRepository {
             .toInt()
             .coerceIn(0, 999)
         val remainingMs = (monthTargetMs - totalMs).coerceAtLeast(0L)
+        val activeDays = buckets.count { it.durationMs > 0L }
 
         return StatsPeriodReport(
             timeframe = StatsTimeframe.MONTH,
@@ -778,7 +1106,15 @@ object FocusStatsRepository {
             canStepForward = monthStart.before(currentMonthStart),
             isCurrentPeriod = isSameDayCalendar(monthStart, currentMonthStart),
             chartBuckets = buckets,
-            weekStrip = weekStrip
+            weekStrip = weekStrip,
+            selectedSubjectId = subjectFilterId,
+            previousPeriodTotalMs = prevTotalMs,
+            deltaPercent = computeDeltaPercent(totalMs, prevTotalMs),
+            peakWindowLabel = computePeakHourLabel(monthSessions),
+            activeDaysInPeriod = activeDays,
+            subjectBreakdown = computeSubjectBreakdown(unfilteredMonthSessions, knownSubjects),
+            timeOfDay = computeTimeOfDayDistribution(monthSessions),
+            recentPeriodSessions = monthSessions.sortedByDescending { it.startTime }.take(8)
         )
     }
 
@@ -941,10 +1277,13 @@ object FocusStatsRepository {
         sessions: List<Session>,
         dailyGoalMinutes: Long,
         weeksCount: Int = 14,
-        nowCal: Calendar = Calendar.getInstance()
+        nowCal: Calendar = Calendar.getInstance(),
+        subjectFilterId: String? = null,
+        knownSubjects: List<FocusSubject> = emptyList()
     ): FocusHeatmapData {
         val safeWeeks = weeksCount.coerceIn(4, 26)
         val dailyTargetMs = dailyGoalMinutes.coerceAtLeast(1L) * 60_000L
+        val effectiveSessions = filterSessionsBySubject(sessions, subjectFilterId, knownSubjects)
         val todayStart = startOfDayCalendar(nowCal)
         val currentWeekMonday = startOfMondayWeekCalendar(todayStart)
         val startMonday = (currentWeekMonday.clone() as Calendar).apply {
@@ -953,15 +1292,24 @@ object FocusStatsRepository {
 
         val dayTotals = HashMap<String, Long>()
         val dayCounts = HashMap<String, Int>()
+        val daySubjectTotals = HashMap<String, MutableMap<String, Pair<String, Long>>>()
+        val daySubjectColors = HashMap<String, Long>()
         val keyFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val dateLabelFmt = SimpleDateFormat("EEE, MMM d", Locale.US)
         val monthFmt = SimpleDateFormat("MMM", Locale.US)
 
-        for (session in sessions) {
+        for (session in effectiveSessions) {
             if (session.startTime <= 0L || session.duration <= 0L) continue
             val key = keyFmt.format(Date(session.startTime))
             dayTotals[key] = (dayTotals[key] ?: 0L) + session.duration
             dayCounts[key] = (dayCounts[key] ?: 0) + 1
+            val subMap = daySubjectTotals.getOrPut(key) { HashMap() }
+            for (seg in resolveEffectiveSegments(session, knownSubjects)) {
+                if (seg.durationMs <= 0L) continue
+                daySubjectColors[seg.subjectId] = seg.colorHex
+                val cur = subMap[seg.subjectId]
+                subMap[seg.subjectId] = seg.subjectName to ((cur?.second ?: 0L) + seg.durationMs)
+            }
         }
 
         val weeks = ArrayList<HeatmapWeekColumn>(safeWeeks)
@@ -998,6 +1346,7 @@ object FocusStatsRepository {
                 val key = keyFmt.format(dayCal.time)
                 val durationMs = if (isFuture) 0L else (dayTotals[key] ?: 0L)
                 val count = if (isFuture) 0 else (dayCounts[key] ?: 0)
+                val topSubEntry = if (isFuture) null else daySubjectTotals[key]?.maxByOrNull { it.value.second }
                 val ratio = if (durationMs > 0L) {
                     durationMs.toFloat() / dailyTargetMs.toFloat()
                 } else {
@@ -1030,7 +1379,9 @@ object FocusStatsRepository {
                         intensityLevel = level,
                         isToday = isToday,
                         isFuture = isFuture,
-                        isGoalMet = isGoalMet
+                        isGoalMet = isGoalMet,
+                        topSubjectName = topSubEntry?.value?.first,
+                        topSubjectColorHex = topSubEntry?.key?.let { daySubjectColors[it] }
                     )
                 )
             }

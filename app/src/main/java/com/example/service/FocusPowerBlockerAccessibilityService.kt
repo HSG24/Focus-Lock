@@ -4,9 +4,12 @@ import android.accessibilityservice.AccessibilityService
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.example.BuildConfig
 import com.example.LockService
 import com.example.data.FocusSettingsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,10 +25,21 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
     private var lastHomeSnapBackTimestampMs: Long = 0L
 
     @Volatile
+    private var lastExternalWindowElevateMs: Long = 0L
+
+    @Volatile
     private var cachedHomePackages: Set<String> = emptySet()
 
     @Volatile
     private var cachedHomePackagesAtMs: Long = 0L
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingColdHomeCheck: Runnable? = null
+
+    private fun cancelPendingColdHomeCheck() {
+        pendingColdHomeCheck?.let { mainHandler.removeCallbacks(it) }
+        pendingColdHomeCheck = null
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -34,6 +48,7 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
+        cancelPendingColdHomeCheck()
         if (activeInstance === this) {
             activeInstance = null
         }
@@ -42,6 +57,7 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        cancelPendingColdHomeCheck()
         if (activeInstance === this) {
             activeInstance = null
         }
@@ -69,10 +85,27 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        if (LockService.currentSessionStartTimeMs <= 0L) return
 
         val eventType = event.eventType
         val pkg = event.packageName?.toString().orEmpty()
+
+        // Extra-features Dynamic Island Z-order protection:
+        // When another app window opens (or another accessibility island refreshes on window change),
+        // re-elevate our visible collapsed island cleanly so its center cutout remains clickable.
+        if (BuildConfig.ENABLE_DYNAMIC_ISLAND &&
+            eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            pkg.isNotBlank() &&
+            pkg != packageName &&
+            DynamicIslandService.isRunning
+        ) {
+            val now = System.currentTimeMillis()
+            if (now - lastExternalWindowElevateMs >= 1_200L) {
+                lastExternalWindowElevateMs = now
+                DynamicIslandService.requestExternalWindowZOrderCheck()
+            }
+        }
+
+        if (LockService.currentSessionStartTimeMs <= 0L) return
 
         // Essential app escape protection: if Focus Lock is minimized for an essential app
         // and the user presses Home / switches to the launcher, snap right back to Focus Lock.
@@ -86,8 +119,31 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
             if (pkg in homePackages) {
                 val now = System.currentTimeMillis()
                 val elapsedSinceMinimize = now - LockService.minimizeTimestampMs
+                val inColdTrampoline = elapsedSinceMinimize < 2_500L &&
+                    LockService.currentEssentialAppPackage in FocusSettingsRepository.TRAMPOLINE_COLD_START_PACKAGES
                 val readyToSnap = LockService.hasObservedEssentialAppResume || elapsedSinceMinimize >= 1_200L
-                if (readyToSnap && now - lastHomeSnapBackTimestampMs >= 250L) {
+                if (inColdTrampoline && readyToSnap) {
+                    cancelPendingColdHomeCheck()
+                    val check = Runnable {
+                        if (LockService.isRunning && LockService.isMinimizedNow) {
+                            val activePkg = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull()
+                            if (activePkg == null || activePkg in homePackages) {
+                                lastHomeSnapBackTimestampMs = System.currentTimeMillis()
+                                runCatching {
+                                    startService(
+                                        Intent(this, LockService::class.java).apply {
+                                            action = LockService.ACTION_MAXIMIZE
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    pendingColdHomeCheck = check
+                    mainHandler.postDelayed(check, 360L)
+                    return
+                } else if (readyToSnap && now - lastHomeSnapBackTimestampMs >= 250L) {
+                    cancelPendingColdHomeCheck()
                     lastHomeSnapBackTimestampMs = now
                     runCatching {
                         startService(
@@ -98,6 +154,9 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
                     }
                     return
                 }
+            } else {
+                // Non-home package took focus (e.g. cold-started host after trampoline) -> cancel pending home check
+                cancelPendingColdHomeCheck()
             }
         }
 

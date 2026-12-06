@@ -112,6 +112,9 @@ import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.geometry.RoundRect
 
 @Composable
 fun StatsSyncStatusBadge(
@@ -938,6 +941,46 @@ fun UnifiedHeroInfographicCard(
                         color = palette.textPrimary,
                         modifier = Modifier.testTag("hero_focus_time_value")
                     )
+
+                    if (selectedBucket == null) {
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            report.deltaPercent?.let { delta ->
+                                val isPos = delta >= 0
+                                val compLabel = when (report.timeframe) {
+                                    StatsTimeframe.DAY -> "vs yday"
+                                    StatsTimeframe.WEEK -> "vs prev wk"
+                                    StatsTimeframe.MONTH -> "vs prev mo"
+                                }
+                                Text(
+                                    text = "${if (isPos) "↑ +" else "↓ "}$delta% $compLabel",
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (isPos) palette.success else palette.warning,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background((if (isPos) palette.success else palette.warning).copy(alpha = 0.13f))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                            if (report.peakWindowLabel != "—") {
+                                Text(
+                                    text = "Peak ${report.peakWindowLabel}",
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 10.sp,
+                                    color = palette.textSecondary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(palette.surfaceElevated)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
+                        }
+                    }
                 }
 
                 // Sleek borderless goal edit pill
@@ -1033,7 +1076,7 @@ fun UnifiedHeroInfographicCard(
                                     listOf(palette.success.copy(alpha = 0.85f), palette.success)
                                 )
                                 palette.isLiquidGlass -> Brush.horizontalGradient(
-                                    listOf(Color(0xFF8A99B2), Color(0xFFE3EBF8))
+                                    listOf(Color(0xFF38BDF8), Color(0xFF818CF8))
                                 )
                                 else -> Brush.horizontalGradient(
                                     listOf(palette.primaryDeep, palette.primary)
@@ -1368,16 +1411,16 @@ private fun FitbitPillBarChart(
                                 // Theme-matched luminous selection colors (high contrast, zero borders)
                                 val selectedHighlightTop = when (palette.theme) {
                                     AppVisualTheme.NOTHING_DOT -> Color(0xFFFF8A90)
-                                    AppVisualTheme.LIQUID_GLASS -> Color(0xFFFFFFFF)
+                                    AppVisualTheme.LIQUID_GLASS -> Color(0xFFE0F2FE)
                                     AppVisualTheme.SOLAR_AMBER -> Color(0xFFFFE596)
                                 }
                                 val selectedHighlightBottom = when (palette.theme) {
                                     AppVisualTheme.NOTHING_DOT -> palette.primary
-                                    AppVisualTheme.LIQUID_GLASS -> Color(0xFFB4C8E8)
+                                    AppVisualTheme.LIQUID_GLASS -> Color(0xFF38BDF8)
                                     AppVisualTheme.SOLAR_AMBER -> palette.primary
                                 }
                                 val spotlightTint = when (palette.theme) {
-                                    AppVisualTheme.LIQUID_GLASS -> Color(0xFFD8E4FA)
+                                    AppVisualTheme.LIQUID_GLASS -> Color(0xFF38BDF8)
                                     else -> palette.primary
                                 }
                                 val beaconCoreColor = when (palette.theme) {
@@ -1488,13 +1531,38 @@ private fun FitbitPillBarChart(
                                                 center = Offset(centerX, beaconY)
                                             )
                                         } else {
-                                            when (palette.theme) {
+                                            if (bucket.subjectStacks.size > 1) {
+                                                val barClip = Path().apply {
+                                                    addRoundRect(
+                                                        RoundRect(
+                                                            left = activeLeftX,
+                                                            top = topY,
+                                                            right = activeLeftX + activeBarW,
+                                                            bottom = topY + barH,
+                                                            cornerRadius = activeRadius
+                                                        )
+                                                    )
+                                                }
+                                                val stackTotal = bucket.subjectStacks.sumOf { it.durationMs }.coerceAtLeast(1L).toFloat()
+                                                clipPath(barClip) {
+                                                    var curBottom = topY + barH
+                                                    bucket.subjectStacks.forEach { stack ->
+                                                        val sliceH = barH * (stack.durationMs / stackTotal)
+                                                        drawRect(
+                                                            color = Color(stack.colorHex).copy(alpha = if (dimmed) 0.25f else 0.92f),
+                                                            topLeft = Offset(activeLeftX, curBottom - sliceH),
+                                                            size = Size(activeBarW, sliceH + 0.5f)
+                                                        )
+                                                        curBottom -= sliceH
+                                                    }
+                                                }
+                                            } else when (palette.theme) {
                                                 AppVisualTheme.LIQUID_GLASS -> {
                                                     drawRoundRect(
                                                         brush = Brush.verticalGradient(
                                                             colors = listOf(
-                                                                Color(0xFFD2DCEB).copy(alpha = if (dimmed) 0.20f else 0.80f),
-                                                                Color(0xFF5D6B84).copy(alpha = if (dimmed) 0.11f else 0.42f)
+                                                                Color(0xFF38BDF8).copy(alpha = if (dimmed) 0.25f else 0.92f),
+                                                                Color(0xFF818CF8).copy(alpha = if (dimmed) 0.14f else 0.52f)
                                                             ),
                                                             startY = topY,
                                                             endY = topPad + plotH
@@ -1505,10 +1573,12 @@ private fun FitbitPillBarChart(
                                                     )
                                                 }
                                                 else -> {
+                                                    val singleStackCol = bucket.subjectStacks.firstOrNull()?.colorHex?.let { Color(it) }
+                                                    val baseCol = singleStackCol ?: palette.primary
                                                     val barCol = when {
-                                                        dimmed -> palette.primary.copy(alpha = 0.22f)
-                                                        bucket.isCurrentPeriod -> palette.primary
-                                                        else -> palette.primary.copy(alpha = 0.82f)
+                                                        dimmed -> baseCol.copy(alpha = 0.22f)
+                                                        bucket.isCurrentPeriod -> baseCol
+                                                        else -> baseCol.copy(alpha = 0.84f)
                                                     }
                                                     drawRoundRect(
                                                         color = barCol,

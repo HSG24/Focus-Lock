@@ -10,11 +10,14 @@ import com.example.data.FocusQuizEngine
 import com.example.data.FocusScheduleRepository
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusStatsRepository
+import com.example.data.FocusSubjectRepository
 import com.example.data.FocusWhatsNewCatalog
 import com.example.data.FocusXpRepository
 import com.example.data.LockAppLayout
 import com.example.data.QuizDifficulty
 import com.example.data.ScheduleRepeatMode
+import com.example.data.SessionSubjectSegment
+import com.example.data.StatsTimeframe
 import com.example.service.ActiveIslandKind
 import com.example.service.DynamicIslandManager
 import com.example.ui.components.DynamicIslandDimensions
@@ -148,18 +151,13 @@ class FocusFinalReleaseTest {
     }
 
     @Test
-    fun whatsNew_containsLatestHighlightsInRelease31() {
-        assertEquals(31, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
+    fun whatsNew_containsLatestHighlightsInRelease32() {
+        assertEquals(32, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
         assertEquals(1, FocusWhatsNewCatalog.releases.size)
         val items = FocusWhatsNewCatalog.releases.first().items
-        assertEquals(7, items.size)
-        assertEquals("Smoother Dynamic Island open and close", items[0].title)
-        assertEquals("Clearer glass theme navigation bar", items[1].title)
-        assertEquals("Cleaner, more polished screen layouts", items[2].title)
-        assertEquals("Stronger glass panels and matching controls", items[3].title)
-        assertEquals("Fixed Dynamic Island swipe and tap collapse", items[4].title)
-        assertEquals("Redesigned New Schedule screen with cleaner layout", items[5].title)
-        assertEquals("Made quiz letter keyboard taller", items[6].title)
+        val expectedCount = if (BuildConfig.ENABLE_DYNAMIC_ISLAND) 10 else 9
+        assertEquals(expectedCount, items.size)
+        assertEquals("Redesigned Dot, Glass & Solar Amber themes", items[0].title)
         assertTrue(items.all { it.description.isEmpty() })
     }
 
@@ -259,6 +257,10 @@ class FocusFinalReleaseTest {
         FocusSettingsRepository.setDynamicIslandEnabled(context, true)
         DynamicIslandManager.hideSettingsPreview(context)
         DynamicIslandManager.showSettingsPreview(context)
+        if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+            assertEquals(ActiveIslandKind.NONE, DynamicIslandManager.uiState.value.activeKind)
+            return
+        }
         assertEquals(ActiveIslandKind.SETTINGS_PREVIEW, DynamicIslandManager.uiState.value.activeKind)
 
         DynamicIslandManager.showAlignmentGuide(context)
@@ -282,5 +284,91 @@ class FocusFinalReleaseTest {
         assertEquals(336f, LockAppsTrayMetrics.computeLockTrayContentWidthDp(412f), 0.01f)
         // 800dp tablet: min(800 - 44, 400) - 32 = 368dp
         assertEquals(368f, LockAppsTrayMetrics.computeLockTrayContentWidthDp(800f), 0.01f)
+    }
+
+    @Test
+    fun subjectRepository_midSessionSwitchingConservesTotalDurationExactly() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val start = 1_700_000_000_000L
+        FocusSubjectRepository.startSessionTracking(
+            context = context,
+            preferredSubjectId = "sub_study",
+            startTimeMs = start
+        )
+        // Switch 20s later to Coding
+        FocusSubjectRepository.switchSubjectMidSession(
+            context = context,
+            nextSubjectId = "sub_coding",
+            nowMs = start + 20_000L
+        )
+        // Finalize 30s after start (Total active focus with quiz pause adjustment = 25s)
+        val finalized = FocusSubjectRepository.finalizeSessionSegments(
+            context = context,
+            endTimeMs = start + 30_000L,
+            totalDurationMs = 25_000L
+        )
+        assertEquals(2, finalized.segments.size)
+        assertEquals(25_000L, finalized.segments.sumOf { it.durationMs })
+        // 20/30 of 25_000 = 16_667ms -> sub_study was dominant
+        assertEquals("sub_study", finalized.primarySubjectId)
+    }
+
+    @Test
+    fun statsRepository_filtersMultiSubjectSessionsAndSchedulesBindSubjectId() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val nov20 = java.util.Calendar.getInstance().apply {
+            set(2026, java.util.Calendar.NOVEMBER, 20, 10, 0, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val baseMs = nov20.timeInMillis
+        val segmentedSession = Session(
+            startTime = baseMs,
+            duration = 60L * 60_000L,
+            subjectId = "sub_study",
+            subjectName = "Study",
+            subjectColorHex = 0xFF38BDF8,
+            segments = listOf(
+                SessionSubjectSegment("sub_study", "Study", 0xFF38BDF8, baseMs, 40L * 60_000L),
+                SessionSubjectSegment("sub_coding", "Coding", 0xFF34D399, baseMs + 40L * 60_000L, 20L * 60_000L)
+            )
+        )
+
+        val codingFiltered = FocusStatsRepository.buildPeriodReport(
+            sessions = listOf(segmentedSession),
+            timeframe = StatsTimeframe.DAY,
+            selectedDate = nov20,
+            dailyGoalMinutes = 120L,
+            nowCal = nov20,
+            subjectFilterId = "sub_coding",
+            knownSubjects = FocusSubjectRepository.DEFAULT_SUBJECTS
+        )
+        assertEquals(20L * 60_000L, codingFiltered.totalFocusMs)
+        assertEquals(2, codingFiltered.subjectBreakdown.size)
+        assertEquals(20L * 60_000L, codingFiltered.timeOfDay.morningMs)
+        assertEquals(40L * 60_000L, codingFiltered.subjectBreakdown.first { it.subjectId == "sub_study" }.totalMs)
+
+        val boundSched = FocusScheduleRepository.createNewSchedule(
+            name = "Morning Coding",
+            startHour = 9,
+            startMinute = 0,
+            endHour = 10,
+            endMinute = 0,
+            repeatMode = ScheduleRepeatMode.DAILY,
+            customDays = emptySet(),
+            warningMinutesBefore = 5,
+            subjectId = "sub_coding"
+        )
+        FocusScheduleRepository.addOrUpdateSchedule(context, boundSched)
+        val persisted = FocusScheduleRepository.getCurrent(context).schedules.first { it.id == boundSched.id }
+        assertEquals("sub_coding", persisted.subjectId)
+    }
+
+    @Test
+    fun focusSettings_geminiColdLaunchCompanionsIncludeGoogleSearchHost() {
+        val companions = FocusSettingsRepository.companionPackagesFor("com.google.android.apps.bard")
+        assertTrue("com.google.android.googlequicksearchbox" in companions)
+        assertTrue("com.google.android.apps.bard" in companions)
+        val reverseCompanions = FocusSettingsRepository.companionPackagesFor("com.google.android.googlequicksearchbox")
+        assertTrue("com.google.android.apps.bard" in reverseCompanions)
     }
 }

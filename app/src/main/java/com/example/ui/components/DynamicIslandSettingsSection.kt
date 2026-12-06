@@ -287,7 +287,7 @@ fun DynamicIslandStudioSubPage(
                             testTag = "di_enable_accessibility_button"
                         )
                         Text(
-                            text = "Turn on Focus Lock in Accessibility so taps & swipes work right over the status bar.",
+                            text = "Turn on Focus Lock in Accessibility so center & cutout taps stay priority even alongside other Dynamic Island apps.",
                             style = MaterialTheme.typography.bodyMedium,
                             fontSize = 11.sp,
                             lineHeight = 15.sp,
