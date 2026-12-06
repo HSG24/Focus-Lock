@@ -1136,7 +1136,7 @@ private fun ExpandedLargeIslandOverlay(
     }
 
     val targetCardWidthDp = if (isQuizJudge) {
-        174f
+        140f
     } else {
         (anchorGeometry.screenWidthDp - 32f).coerceIn(264f, 392f)
     }
@@ -1233,21 +1233,21 @@ private fun ExpandedLargeIslandOverlay(
                 launch {
                     contentProgress.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(durationMillis = 65, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f))
+                        animationSpec = tween(durationMillis = 85, easing = CubicBezierEasing(0.4f, 0f, 1f, 1f))
                     )
                 }
                 launch {
                     scrimProgress.animateTo(
                         targetValue = 0f,
-                        animationSpec = tween(durationMillis = 165, easing = FastOutSlowInEasing)
+                        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
                     )
                 }
                 shellProgress.animateTo(
                     targetValue = 0f,
                     animationSpec = spring(
-                        dampingRatio = 0.92f,
-                        stiffness = 620f,
-                        visibilityThreshold = 0.005f
+                        dampingRatio = 0.88f,
+                        stiffness = 540f,
+                        visibilityThreshold = 0.004f
                     )
                 )
             } else {
@@ -1415,6 +1415,14 @@ private fun ExpandedLargeIslandOverlay(
                 )
                 .clip(cardShape)
                 .background(capsuleFill)
+                .then(
+                    if (!isQuizJudge && posP < 0.35f) {
+                        val borderAlpha = ((1f - posP / 0.35f) * 0.16f).coerceIn(0f, 0.16f)
+                        Modifier.border(0.85.dp, Color.White.copy(alpha = borderAlpha), cardShape)
+                    } else {
+                        Modifier
+                    }
+                )
                 .drawBehind {
                     if (visualFade > 0.02f) {
                         if (isQuizJudge) {

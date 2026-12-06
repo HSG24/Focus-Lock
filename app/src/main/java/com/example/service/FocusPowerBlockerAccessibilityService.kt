@@ -99,9 +99,9 @@ class FocusPowerBlockerAccessibilityService : AccessibilityService() {
             DynamicIslandService.isRunning
         ) {
             val now = System.currentTimeMillis()
-            if (now - lastExternalWindowElevateMs >= 1_200L) {
+            if (now - lastExternalWindowElevateMs >= 3_000L) {
                 lastExternalWindowElevateMs = now
-                DynamicIslandService.requestExternalWindowZOrderCheck()
+                DynamicIslandService.requestSafeZOrderRefreshIfCollapsed()
             }
         }
 

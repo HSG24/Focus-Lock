@@ -100,8 +100,8 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         @Volatile
         private var activeInstance: DynamicIslandService? = null
 
-        fun requestExternalWindowZOrderCheck() {
-            activeInstance?.scheduleZOrderElevate(delayMs = 280L)
+        fun requestSafeZOrderRefreshIfCollapsed() {
+            activeInstance?.scheduleSafeZOrderRefreshIfCollapsed(delayMs = 240L)
         }
     }
 
@@ -142,6 +142,8 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     private var lastBringToFrontToken: Long = 0L
     private var lastSmallActiveKind: ActiveIslandKind? = null
     private var lastSmallIsExpanded: Boolean = false
+    @Volatile
+    private var lastCollapsedAtMs: Long = 0L
     private var lastStartId: Int = -1
     private val anchorGeometryFlow = MutableStateFlow(SmallPillAnchorGeometry())
     private val expandedModeFlow = MutableStateFlow(ExpandedWindowMode.FULL_SCRIM)
@@ -271,7 +273,16 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         lastSmallActiveKind = islandState.activeKind
         lastSmallIsExpanded = islandState.isEffectivelyExpanded
 
-        if (switchedWindowType) {
+        if (collapsedBack) {
+            lastCollapsedAtMs = System.currentTimeMillis()
+        }
+
+        // Never destroy overlays right on collapse; keeping both warm lets eContainer shrink directly
+        // into the exact small pill silhouette while sContainer takes over cleanly on the next frame.
+        val needsCleanReattach = !islandState.isEffectivelyExpanded &&
+            !collapsedBack &&
+            (switchedWindowType || tokenChanged || kindChanged)
+        if (anyAttached && needsCleanReattach) {
             removeAllOverlayViews()
         }
 
@@ -286,18 +297,6 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         // Both stay attached to WindowManager while visible so transitions never lag or right-shift.
         ensureDualOverlaysAttached(islandState, settings)
         updateDualOverlaysLayout(islandState, settings)
-
-        // Ensure our small island stays above competing cutout/island accessibility overlays in Z-order
-        // both immediately (including when Power Menu Guard Accessibility overlay is active) and after
-        // sibling overlays settle.
-        if (!islandState.isEffectivelyExpanded &&
-            (tokenChanged || kindChanged || collapsedBack || !anyAttached || switchedWindowType)
-        ) {
-            if (anyAttached && !switchedWindowType) {
-                elevateSmallOverlayZOrderNow()
-            }
-            scheduleZOrderElevate(delayMs = 260L)
-        }
 
         // Persistent white calibration screen keeps the black alignment guide on screen continuously;
         // transient quick-adjustments auto-hide after ALIGNMENT_GUIDE_AUTO_HIDE_MS.
@@ -397,7 +396,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
         if (smallOverlayContainer == null) {
             val sView = ComposeView(this).apply {
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(this@DynamicIslandService))
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
                 setViewTreeLifecycleOwner(this@DynamicIslandService)
                 setViewTreeSavedStateRegistryOwner(this@DynamicIslandService)
                 setViewTreeViewModelStoreOwner(this@DynamicIslandService)
@@ -461,7 +460,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
         if (expandedOverlayContainer == null) {
             val eView = ComposeView(this).apply {
-                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnLifecycleDestroyed(this@DynamicIslandService))
+                setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
                 setViewTreeLifecycleOwner(this@DynamicIslandService)
                 setViewTreeSavedStateRegistryOwner(this@DynamicIslandService)
                 setViewTreeViewModelStoreOwner(this@DynamicIslandService)
@@ -1191,8 +1190,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                             DynamicIslandManager.onDeviceOrLockUnlocked(this@DynamicIslandService)
                             DynamicIslandManager.refreshActiveScheduleWarning(this@DynamicIslandService)
                         }
-                        elevateSmallOverlayZOrderNow()
-                        scheduleZOrderElevate(delayMs = 280L)
+                        scheduleSafeZOrderRefreshIfCollapsed(delayMs = 280L)
                     }
                 }
             }
@@ -1206,51 +1204,17 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         screenStateReceiver = null
     }
 
-    private fun scheduleZOrderElevate(delayMs: Long = 260L) {
+    private fun scheduleSafeZOrderRefreshIfCollapsed(delayMs: Long = 240L) {
         pendingSettleElevateJob?.cancel()
         pendingSettleElevateJob = mainScope.launch {
             delay(delayMs)
-            if (isRunning) {
-                elevateSmallOverlayZOrderNow()
-            }
-        }
-    }
-
-    private fun elevateSmallOverlayZOrderNow() {
-        val wm = attachedWindowManager ?: return
-        val sContainer = smallOverlayContainer ?: return
-        val islandState = DynamicIslandManager.uiState.value
-        if (!islandState.hasVisibleIsland || islandState.isEffectivelyExpanded) return
-        val settings = FocusSettingsRepository.getCurrent(this)
-        val sParams = buildSmallWindowParams(
-            islandState = islandState,
-            settings = settings,
-            useAccessibilityType = usingAccessibilityOverlay,
-            forceNotTouchable = false
-        )
-        runCatching {
-            if (sContainer.isAttachedToWindow) {
-                wm.removeViewImmediate(sContainer)
-            }
-            wm.addView(sContainer, sParams)
-            sContainer.visibility = View.VISIBLE
-        }
-        // Keep the collapsed expanded container ordered above the small container so expansion never
-        // renders behind the small pill after small Z-order promotion.
-        val eContainer = expandedOverlayContainer
-        if (eContainer != null) {
-            val mode = desiredExpandedMode(islandState)
-            val eParams = buildExpandedWindowParams(
-                mode = mode,
-                useAccessibilityType = usingAccessibilityOverlay,
-                forceHidden = true
-            )
-            runCatching {
-                if (eContainer.isAttachedToWindow) {
-                    wm.removeViewImmediate(eContainer)
-                }
-                wm.addView(eContainer, eParams)
-            }
+            if (!isRunning) return@launch
+            if (System.currentTimeMillis() - lastCollapsedAtMs < 1_500L) return@launch
+            val islandState = DynamicIslandManager.uiState.value
+            if (!islandState.hasVisibleIsland || islandState.isEffectivelyExpanded) return@launch
+            val settings = FocusSettingsRepository.getCurrent(this@DynamicIslandService)
+            removeAllOverlayViews()
+            applyCurrentState(islandState, settings)
         }
     }
 

@@ -776,12 +776,12 @@ fun GingerTabbyFullBodyStage(
             }
 
             val floorY = when {
-                isQuizJudgeMode -> h * 0.82f
+                isQuizJudgeMode -> h * 0.80f
                 isEssentialReturnMode -> h * 0.86f
                 else -> h * 0.86f
             }
             val catScale = when {
-                isQuizJudgeMode -> minOf(h / 92f, w / 118f)
+                isQuizJudgeMode -> minOf(h / 96f, w / 106f)
                 isEssentialReturnMode -> minOf(h / 96f, w / 156f)
                 else -> minOf(h / 100f, w / 162f)
             }
@@ -2765,9 +2765,9 @@ private fun detectCatTouchZone(
     isEssentialReturnMode: Boolean
 ): CatTouchZone {
     if (w <= 1f || h <= 1f) return CatTouchZone.NONE
-    val floorY = if (isQuizJudgeMode) h * 0.82f else h * 0.86f
+    val floorY = if (isQuizJudgeMode) h * 0.80f else h * 0.86f
     val catScale = when {
-        isQuizJudgeMode -> minOf(h / 92f, w / 118f)
+        isQuizJudgeMode -> minOf(h / 96f, w / 106f)
         isEssentialReturnMode -> minOf(h / 96f, w / 156f)
         else -> minOf(h / 100f, w / 162f)
     }

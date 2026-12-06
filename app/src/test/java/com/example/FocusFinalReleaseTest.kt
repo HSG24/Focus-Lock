@@ -155,7 +155,7 @@ class FocusFinalReleaseTest {
         assertEquals(32, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
         assertEquals(1, FocusWhatsNewCatalog.releases.size)
         val items = FocusWhatsNewCatalog.releases.first().items
-        val expectedCount = if (BuildConfig.ENABLE_DYNAMIC_ISLAND) 7 else 6
+        val expectedCount = if (BuildConfig.ENABLE_DYNAMIC_ISLAND) 10 else 9
         assertEquals(expectedCount, items.size)
         assertEquals("Work & subject selection on Home, Lock Screen & Schedules", items[0].title)
         assertTrue(items.all { it.description.isEmpty() })

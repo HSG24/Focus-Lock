@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -1872,7 +1873,9 @@ fun UnifiedBentoMetricsGrid(
             val currentUnit = if (report.currentStreak == 1) "day" else "days"
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FitbitMetricCapsule(
@@ -1880,18 +1883,24 @@ fun UnifiedBentoMetricsGrid(
                         iconTint = palette.primary,
                         label = "Sessions",
                         value = "${report.sessionCount}",
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     )
                     FitbitMetricCapsule(
                         icon = Icons.Outlined.AccessTime,
                         iconTint = palette.primarySecondary,
                         label = "Average",
                         value = formatDurationMinutes(report.avgSessionMs),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     )
                 }
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FitbitMetricCapsule(
@@ -1899,7 +1908,9 @@ fun UnifiedBentoMetricsGrid(
                         iconTint = palette.primary,
                         label = "Longest",
                         value = formatDurationMinutes(report.longestSessionMs),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
                     )
                     FitbitMetricCapsule(
                         icon = Icons.Outlined.LocalFireDepartment,
@@ -1911,6 +1922,7 @@ fun UnifiedBentoMetricsGrid(
                         trailingBadgeTint = palette.warning,
                         modifier = Modifier
                             .weight(1f)
+                            .fillMaxHeight()
                             .testTag("bento_streak_cell")
                     )
                 }
@@ -1935,12 +1947,15 @@ private fun FitbitMetricCapsule(
 
     Box(
         modifier = modifier
+            .heightIn(min = 98.dp)
             .focusGlassPanel(shape = capsuleShape, palette = palette)
-            .padding(horizontal = 16.dp, vertical = 15.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 22.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {

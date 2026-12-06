@@ -313,11 +313,16 @@ class StatsRepositoryAndUiTest {
 
     @Test
     fun statsScreen_highFocusDrawsDashedGoalLineWhenHalfGoalMet() {
-        val now = System.currentTimeMillis()
+        val todayStartMs = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, 0)
+            set(java.util.Calendar.MINUTE, 0)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
         // 180 minutes (>= 50% of 300m daily goal = 150m) -> dashed goal line & badge shown inside chart
         FocusStatsRepository.recordCompletedSession(
             context = context,
-            startTimeMs = now - 200 * 60_000L,
+            startTimeMs = todayStartMs + 60_000L,
             durationMs = 180 * 60_000L
         )
 

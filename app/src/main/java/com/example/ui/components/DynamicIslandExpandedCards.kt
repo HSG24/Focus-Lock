@@ -336,15 +336,22 @@ internal fun LargeQuizJudgeCatContent(
     catState: FocusCatState,
     onPet: (Float) -> Unit
 ) {
-    GingerTabbyFullBodyStage(
-        catState = catState,
-        isQuizJudgeMode = true,
-        onPet = onPet,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(116.dp)
-            .clip(RoundedCornerShape(20.dp))
-    )
+            .height(120.dp)
+            .clip(RoundedCornerShape(20.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        GingerTabbyFullBodyStage(
+            catState = catState,
+            isQuizJudgeMode = true,
+            onPet = onPet,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(120.dp)
+        )
+    }
 }
 
 /**

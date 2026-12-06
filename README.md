@@ -11,8 +11,6 @@
     <img src="https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose" />
     <img src="https://img.shields.io/badge/Widgets-Jetpack%20Glance-0F9D58?style=flat-square" alt="Jetpack Glance" />
   </p>
-  <br />
-  <img src="docs/images/hero_banner.jpg" width="100%" alt="Focus Lock Hero Illustration" />
 </div>
 
 <br />
@@ -77,7 +75,7 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
     <td align="center" valign="top">
       <img src="docs/images/Screenshot_home.png" width="220" height="auto" alt="Focus Lock Home Dashboard" /><br />
       <strong>Focus Dashboard (Dot Theme)</strong><br />
-      <sub>Daily goal dial, XP rank badge, and slide-to-focus control</sub>
+      <sub>Subject selector, daily goal dial, XP rank &amp; slide-to-focus control</sub>
     </td>
     <td align="center" valign="top">
       <img src="docs/images/Screenshot_lock.png" width="220" height="auto" alt="Active Focus Mode Lock Screen" /><br />
@@ -107,6 +105,16 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
 - **Exact Timing & Recovery:** Powered by Android exact alarms (`AlarmManager`) with automatic recovery after device reboots, app updates, or time-zone changes.
 - **Auto-Unlock & Emergency Exit:** Scheduled sessions unlock automatically when the timer ends, or let you exit early via the 10-question Emergency Unlock quiz (for a `-300 XP` penalty).
 
+<table align="center">
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/images/Screenshot_schedule.png" width="220" height="auto" alt="Focus Lock Scheduled Windows Screen" /><br />
+      <strong>Automated Focus Schedules</strong><br />
+      <sub>Create repeating strict focus blocks with live next-schedule countdowns</sub>
+    </td>
+  </tr>
+</table>
+
 ### Live Pill *(Standard)* & Dynamic Island *(Extra Features)*
 - **Live Pill (Standard APK — Android 16 Live Updates):** Uses native `Notification.ProgressStyle` and Android 16 promoted ongoing notifications—requiring **zero** Accessibility or Notification Listener permissions—with toggles in **Settings → Live Pill** for:
   - **Ongoing Essential App Timer:** Shows your live focus timer and a quick **Return to Lock** action while using allowed apps.
@@ -126,8 +134,8 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
   <tr>
     <td align="center" valign="top">
       <img src="docs/images/Screenshot_stats.png" width="220" height="auto" alt="Focus Stats and Hourly Activity Screen" /><br />
-      <strong>Stats &amp; Hourly Activity Analytics</strong><br />
-      <sub>Day / Week / Month breakdowns, daily goal bar, session count &amp; heatmap access</sub>
+      <strong>Stats &amp; Subjects Analytics</strong><br />
+      <sub>Day / Week / Month views, subject breakdowns, focus rhythm &amp; heatmap</sub>
     </td>
   </tr>
 </table>

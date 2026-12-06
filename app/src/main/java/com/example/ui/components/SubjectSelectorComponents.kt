@@ -227,29 +227,24 @@ fun SubjectQuickPickerSheet(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (showCreator || editingSubject != null) {
-                            if (editingSubject != null) "Edit Subject" else "New Subject"
-                        } else {
-                            "Focus Work & Subjects"
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontFamily = palette.displayFont,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary
-                    )
-                    Text(
-                        text = "Time spent is tracked per subject and can be switched mid-session.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontSize = 12.sp,
-                        color = palette.textSecondary
-                    )
-                }
+                Text(
+                    text = if (showCreator || editingSubject != null) {
+                        if (editingSubject != null) "Edit Subject" else "New Subject"
+                    } else {
+                        "Focus Work & Subjects"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontFamily = palette.displayFont,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
                 if (!showCreator && editingSubject == null) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

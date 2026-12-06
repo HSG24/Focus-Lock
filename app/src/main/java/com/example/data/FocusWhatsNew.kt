@@ -70,9 +70,24 @@ object FocusWhatsNewCatalog {
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
+                WhatsNewItem(
+                    title = "Uniform Stats metric tiles & decluttered Subjects header",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Compact Focus Rhythm tiles",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Proportional compact floating pill bar",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
                 if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
                     WhatsNewItem(
-                        title = "Fixed Dynamic Island center-tap response alongside other islands",
+                        title = "Seamless Dynamic Island collapse animation, touch priority & Quiz Cat alignment",
                         description = "",
                         category = WhatsNewCategory.FIX
                     )

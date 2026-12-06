@@ -218,34 +218,6 @@ fun StatsSubjectBreakdownCard(
                     color = palette.textPrimary.copy(alpha = 0.88f)
                 )
             }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(palette.surfaceElevated)
-                    .border(0.75.dp, palette.borderHighlight.copy(alpha = 0.55f), RoundedCornerShape(50))
-                    .clickable {
-                        haptics.tap()
-                        onManageSubjects()
-                    }
-                    .padding(horizontal = 11.dp, vertical = 6.dp)
-                    .testTag("manage_subjects_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Tune,
-                    contentDescription = null,
-                    tint = palette.primary,
-                    modifier = Modifier.size(13.dp)
-                )
-                Text(
-                    text = "Manage",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = palette.textPrimary
-                )
-            }
         }
 
         if (breakdown.isNotEmpty()) {
@@ -599,12 +571,12 @@ fun StatsTimeOfDayRhythmCard(
 
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             slots.chunked(2).forEach { pairRow ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     pairRow.forEach { (title, ms, icon) ->
                         val share = if (distribution.totalMs > 0L) (ms / total).coerceIn(0f, 1f) else 0f
@@ -612,7 +584,7 @@ fun StatsTimeOfDayRhythmCard(
                         Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .aspectRatio(1.18f)
+                                .height(92.dp)
                                 .clip(tileShape)
                                 .background(
                                     if (isDominant) palette.primary.copy(alpha = 0.12f)
@@ -623,7 +595,7 @@ fun StatsTimeOfDayRhythmCard(
                                     if (isDominant) palette.primary.copy(alpha = 0.48f) else palette.border.copy(alpha = 0.55f),
                                     tileShape
                                 )
-                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
@@ -631,20 +603,20 @@ fun StatsTimeOfDayRhythmCard(
                                 imageVector = icon,
                                 contentDescription = null,
                                 tint = if (isDominant) palette.primary else palette.textSecondary,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(16.dp)
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "${(share * 100 * reveal.value).toInt()}%",
                                 fontFamily = palette.numeralFont,
-                                fontSize = 20.sp,
+                                fontSize = 17.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (isDominant) palette.primary else palette.textPrimary
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(1.dp))
                             Text(
                                 text = title,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = palette.textPrimary,
                                 maxLines = 1
@@ -652,7 +624,7 @@ fun StatsTimeOfDayRhythmCard(
                             Text(
                                 text = FocusStatsRepository.formatDurationShort(ms),
                                 fontFamily = JetBrainsMono,
-                                fontSize = 10.sp,
+                                fontSize = 9.5.sp,
                                 color = if (isDominant) palette.primary else palette.textSecondary
                             )
                         }

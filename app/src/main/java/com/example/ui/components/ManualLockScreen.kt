@@ -762,8 +762,9 @@ internal fun ManualUnlockQuizStage(
     // beside the cat are 100% open & tappable! Pin `← Lock` and `1 / 10` cleanly at the very top
     // flanking the cat, then place the progress track & question card neatly right underneath the cat.
     val catClearanceDp = if (hasQuizJudgeCat) {
-        (settingsState.dynamicIslandTopOffsetDp + settingsState.dynamicIslandHeightDp + 66)
-            .coerceIn(96, 134).dp
+        val catBottomFromTop = (settingsState.dynamicIslandTopOffsetDp + settingsState.dynamicIslandHeightDp + 4)
+            .coerceIn(32, 84) + 140
+        (catBottomFromTop - 72 + 12).coerceIn(124, 168).dp
     } else {
         8.dp
     }

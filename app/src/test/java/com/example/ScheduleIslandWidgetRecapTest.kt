@@ -254,10 +254,15 @@ class ScheduleIslandWidgetRecapTest {
             set(Calendar.MILLISECOND, 0)
         }
         val customDayMs = customDayCal.timeInMillis
-        val now = System.currentTimeMillis()
+        val todayStartMs = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
         val sessions = listOf(
-            Session(startTime = now - 45 * 60_000L, duration = 45 * 60_000L),
-            Session(startTime = now - 2 * 3_600_000L, duration = 60 * 60_000L),
+            Session(startTime = todayStartMs + 60_000L, duration = 45 * 60_000L),
+            Session(startTime = todayStartMs + 50 * 60_000L, duration = 60 * 60_000L),
             Session(startTime = customDayMs, duration = 75 * 60_000L)
         )
         val xp = FocusXpState(totalXp = 1250, todayFocusMs = 105 * 60_000L, currentStreak = 6)

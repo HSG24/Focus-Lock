@@ -246,6 +246,26 @@
       opacity: 0.9;
     }
 
+    .nav-gh-mobile {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 13px;
+      border-radius: var(--pill);
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border-strong);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background-color 160ms ease, border-color 160ms ease;
+    }
+
+    .nav-gh-mobile:hover {
+      background: rgba(255, 255, 255, 0.14);
+    }
+
     .nav-btn svg.chev {
       transition: transform 180ms ease;
     }
@@ -574,8 +594,20 @@
     /* Screens Strip */
     .screens-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 12px;
+    }
+
+    .screens-grid::-webkit-scrollbar {
+      display: none;
+    }
+
+    .swipe-hint {
+      display: none;
+    }
+
+    .screens-dots {
+      display: none;
     }
 
     .screen-item {
@@ -589,9 +621,7 @@
     .screen-item img {
       display: block;
       width: 100%;
-      aspect-ratio: 9 / 19.5;
-      object-fit: cover;
-      object-position: top;
+      height: auto;
       border-radius: 12px;
       margin-bottom: 10px;
     }
@@ -701,21 +731,134 @@
 
     /* Tablet & Mobile Responsive */
     @media (max-width: 860px) {
+      .stage-bezel {
+        padding: 18px 14px 18px;
+        mask-image: none;
+        -webkit-mask-image: none;
+      }
       .stage-phones {
-        grid-template-columns: 1fr;
-        max-width: 270px;
+        grid-template-columns: 0.86fr 1fr 0.86fr;
+        gap: 12px;
+        max-width: 560px;
+        align-items: center;
+      }
+      .showcase-phone {
+        border-radius: 20px;
+        padding: 5px;
+        border: 1px solid var(--border-strong);
       }
       .showcase-phone.side {
-        display: none;
+        display: block;
+        opacity: 0.88;
+        transform: translateY(6px);
+      }
+      .showcase-phone img {
+        width: 100%;
+        height: auto;
+        aspect-ratio: auto;
+        border-radius: 15px;
       }
       .screens-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
       }
     }
 
     @media (max-width: 720px) {
-      .nav-links {
+      .nav-wrap {
+        display: block;
+      }
+      .nav {
+        width: 100%;
+        justify-content: space-between;
+        padding: 0 10px 0 14px;
+        height: 54px;
+      }
+      .nav-links,
+      .nav-dl-wrap {
         display: none;
+      }
+      .nav-gh-mobile {
+        display: inline-flex;
+      }
+      .sec-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .swipe-hint {
+        display: inline-block;
+        font-size: 0.74rem;
+        color: var(--text-dim);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .screens-grid {
+        display: flex;
+        overflow-x: auto;
+        scroll-snap-type: x mandatory;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        gap: 0;
+        padding: 0;
+        margin: 0;
+        border-radius: 20px;
+      }
+      .screen-item {
+        flex: 0 0 100%;
+        width: 100%;
+        max-width: 100%;
+        scroll-snap-align: center;
+        scroll-snap-stop: always;
+        padding: 4px 0 2px;
+        background: transparent;
+        border: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .screen-item img {
+        max-width: 244px;
+        width: 68%;
+        margin: 0 auto 12px;
+        padding: 5px;
+        background: #0d0f15;
+        border: 1px solid var(--border-strong);
+        border-radius: 22px;
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+      }
+      .screen-item span {
+        display: inline-block;
+        padding: 5px 14px;
+        border-radius: var(--pill);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--text);
+        letter-spacing: -0.01em;
+      }
+      .screens-dots {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        margin-top: 14px;
+      }
+      .screens-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        border: 0;
+        padding: 0;
+        background: rgba(255, 255, 255, 0.22);
+        cursor: pointer;
+        transition: width 180ms ease, background-color 180ms ease;
+      }
+      .screens-dot.active {
+        width: 20px;
+        border-radius: 999px;
+        background: #ffffff;
       }
       .feature-grid,
       .dl-grid {
@@ -725,65 +868,69 @@
 
     @media (max-width: 600px) {
       .container {
-        padding: 0 18px;
+        padding: 0 16px;
       }
       .nav-wrap {
-        top: 10px;
-        padding: 0 12px;
+        top: 12px;
+        padding: 0 14px;
       }
       .nav {
-        height: 50px;
-        padding: 0 8px 0 12px;
+        height: 52px;
+        padding: 0 9px 0 14px;
       }
-      .nav-btn {
-        height: 34px;
-        padding: 0 12px;
-        font-size: 0.8rem;
+      .brand {
+        font-size: 0.96rem;
+        gap: 9px;
       }
-      .dl-menu {
-        position: fixed;
-        top: 68px;
-        left: 12px;
-        right: 12px;
-        width: auto;
+      .brand img {
+        width: 28px;
+        height: 28px;
       }
       .hero {
-        padding: 96px 0 24px;
+        padding: 88px 0 22px;
       }
       .hero h1 {
-        font-size: 2.05rem;
-        margin-bottom: 22px;
+        font-size: 1.95rem;
+        margin-bottom: 20px;
       }
       .hero-actions {
         flex-direction: column;
         width: 100%;
-        max-width: 300px;
+        max-width: 290px;
       }
       .hero-actions a {
         width: 100%;
+        height: 44px;
       }
       .hero-meta {
-        margin-bottom: 36px;
+        margin-bottom: 28px;
+        font-size: 0.72rem;
       }
       .stage-bezel {
-        padding: 16px 16px 0;
-        border-radius: 22px;
+        padding: 12px 10px 14px;
+        border-radius: 20px;
       }
       .stage-phones {
-        max-width: 220px;
+        grid-template-columns: 0.85fr 1fr 0.85fr;
+        gap: 8px;
+        max-width: 100%;
+      }
+      .showcase-phone {
+        border-radius: 14px;
+        padding: 3.5px;
+      }
+      .showcase-phone.side {
+        opacity: 0.90;
+        transform: translateY(4px);
+      }
+      .showcase-phone img {
+        border-radius: 11px;
       }
       .statement-sec {
-        padding: 48px 0 20px;
+        padding: 44px 0 18px;
       }
       section.block {
-        padding: 42px 0;
-      }
-      .screens-grid {
-        gap: 10px;
-      }
-      .screen-item {
-        padding: 8px;
-        border-radius: 14px;
+        padding: 38px 0;
       }
       .dl-card {
         padding: 20px;
@@ -812,6 +959,19 @@
         <a href="#download">Download</a>
         <a href="https://github.com/HSG24/Focus-Lock" target="_blank" rel="noopener">GitHub</a>
       </nav>
+
+          <a
+            class="nav-gh-mobile"
+            href="https://github.com/HSG24/Focus-Lock"
+            target="_blank"
+            rel="noopener"
+            aria-label="Open Focus Lock on GitHub"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.3 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61-.546-1.385-1.335-1.755-1.335-1.755-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12z"/>
+            </svg>
+            GitHub
+          </a>
 
       <div class="nav-dl-wrap">
         <button
@@ -996,26 +1156,32 @@
       <div class="container">
         <div class="sec-head scroll-fade">
           <h2>Inside the app.</h2>
+          <span class="swipe-hint mono">Swipe →</span>
         </div>
 
-        <div class="screens-grid">
+        <div class="screens-grid" id="screensCarousel">
           <div class="screen-item scroll-fade">
-            <img src="images/Screenshot_home.png" alt="Dashboard" loading="lazy" width="240" height="520" />
+            <img src="images/Screenshot_home.png" alt="Dashboard" loading="lazy" width="756" height="1674" />
             <span>Dashboard</span>
           </div>
           <div class="screen-item scroll-fade">
-            <img src="images/Screenshot_lock.png" alt="Lock Screen" loading="lazy" width="240" height="520" />
+            <img src="images/Screenshot_schedule.png" alt="Schedules" loading="lazy" width="756" height="1674" />
+            <span>Schedules</span>
+          </div>
+          <div class="screen-item scroll-fade">
+            <img src="images/Screenshot_stats.png" alt="Stats" loading="lazy" width="756" height="1674" />
+            <span>Stats</span>
+          </div>
+          <div class="screen-item scroll-fade">
+            <img src="images/Screenshot_lock.png" alt="Lock Screen" loading="lazy" width="1080" height="2392" />
             <span>Lock Screen</span>
           </div>
           <div class="screen-item scroll-fade">
-            <img src="images/Screenshot_quiz.png" alt="Unlock Quiz" loading="lazy" width="240" height="520" />
+            <img src="images/Screenshot_quiz.png" alt="Unlock Quiz" loading="lazy" width="1080" height="2392" />
             <span>Unlock Quiz</span>
           </div>
-          <div class="screen-item scroll-fade">
-            <img src="images/Screenshot_stats.png" alt="Stats" loading="lazy" width="240" height="520" />
-            <span>Stats</span>
-          </div>
         </div>
+        <div class="screens-dots" id="screensDots" aria-label="App screen slides"></div>
       </div>
     </section>
 
@@ -1113,6 +1279,36 @@
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") setOpen(false);
       });
+
+      // Single-page mobile screenshot carousel dots sync
+      const carousel = document.getElementById("screensCarousel");
+      const dotsWrap = document.getElementById("screensDots");
+      if (carousel && dotsWrap) {
+        const slides = Array.from(carousel.querySelectorAll(".screen-item"));
+        const dots = slides.map((_, idx) => {
+          const dot = document.createElement("button");
+          dot.type = "button";
+          dot.className = "screens-dot" + (idx === 0 ? " active" : "");
+          dot.setAttribute("aria-label", "View screen " + (idx + 1));
+          dot.addEventListener("click", () => {
+            carousel.scrollTo({ left: idx * carousel.clientWidth, behavior: "smooth" });
+          });
+          dotsWrap.appendChild(dot);
+          return dot;
+        });
+
+        let scrollTicking = false;
+        carousel.addEventListener("scroll", () => {
+          if (scrollTicking) return;
+          scrollTicking = true;
+          requestAnimationFrame(() => {
+            const width = Math.max(carousel.clientWidth, 1);
+            const activeIdx = Math.min(slides.length - 1, Math.max(0, Math.round(carousel.scrollLeft / width)));
+            dots.forEach((d, i) => d.classList.toggle("active", i === activeIdx));
+            scrollTicking = false;
+          });
+        }, { passive: true });
+      }
 
       // Subtle GSAP Entrance & Scroll Reveals
       if (!reduced && window.gsap) {

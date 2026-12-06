@@ -532,14 +532,14 @@ fun FloatingPillBottomBar(
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
             modifier = Modifier.testTag("split_floating_nav_container")
         ) {
             // 1. Compact 3-Tab Pill (Focus, Schedule, Stats) — Icon-Above-Label stacked ergonomics
             Box(
                 modifier = Modifier
-                    .widthIn(min = 236.dp, max = 268.dp)
-                    .height(58.dp)
+                    .widthIn(min = 216.dp, max = 244.dp)
+                    .height(52.dp)
                     .graphicsLayer {
                         // Right end stretches & eases subtly rightward toward the Settings circle during transition
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
@@ -711,7 +711,7 @@ fun FloatingPillBottomBar(
 
             Box(
                 modifier = Modifier
-                    .size(58.dp)
+                    .size(52.dp)
                     .graphicsLayer {
                         // Settings circle glides leftward toward the main nav pill with subtle liquid stretch during switch
                         translationX = -pull * 6.dp.toPx()
@@ -796,7 +796,7 @@ fun FloatingPillBottomBar(
                     tint = settingsIconTint,
                     rotationDeg = settingsGearRotation,
                     modifier = Modifier
-                        .size(21.dp)
+                        .size(19.dp)
                         .graphicsLayer {
                             translationX = -pull * 1.5.dp.toPx()
                         }
@@ -867,13 +867,13 @@ private fun PillTabItem(
             isSelected = isSelected,
             clickPulseCount = clickPulseCount,
             tint = contentColor,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(17.dp)
         )
-        Box(modifier = Modifier.height(2.5.dp))
+        Box(modifier = Modifier.height(2.dp))
         Text(
             text = tab.label,
             style = MaterialTheme.typography.labelMedium,
-            fontSize = 10.sp,
+            fontSize = 9.5.sp,
             letterSpacing = 0.25.sp,
             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
             color = contentColor,
