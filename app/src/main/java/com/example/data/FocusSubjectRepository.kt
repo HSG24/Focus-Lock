@@ -64,9 +64,18 @@ object FocusSubjectRepository {
     private const val KEY_ACTIVE_SUBJECT_ID = "active_subject_id"
     private const val KEY_ACTIVE_SEGMENTS = "active_session_segments_json"
     private const val KEY_SEGMENT_STARTED_AT = "current_segment_started_at_ms"
+    private const val KEY_PRUNED_PRESET_DEFAULTS = "pruned_prefilled_defaults_v1"
 
     const val GENERAL_SUBJECT_ID = "sub_general"
-    const val DEFAULT_SUBJECT_ID = "sub_deep_work"
+    const val DEFAULT_SUBJECT_ID = GENERAL_SUBJECT_ID
+
+    private val LEGACY_PRESET_IDS = setOf(
+        "sub_deep_work",
+        "sub_study",
+        "sub_coding",
+        "sub_reading",
+        "sub_practice"
+    )
 
     val SUBJECT_COLOR_SWATCHES: List<Long> = listOf(
         0xFFFF4D5A, // Crimson Coral
@@ -102,36 +111,6 @@ object FocusSubjectRepository {
     )
 
     val DEFAULT_SUBJECTS: List<FocusSubject> = listOf(
-        FocusSubject(
-            id = "sub_deep_work",
-            name = "Deep Work",
-            colorHex = 0xFFFF4D5A,
-            iconKey = "bolt"
-        ),
-        FocusSubject(
-            id = "sub_study",
-            name = "Study",
-            colorHex = 0xFF38BDF8,
-            iconKey = "school"
-        ),
-        FocusSubject(
-            id = "sub_coding",
-            name = "Coding",
-            colorHex = 0xFF34D399,
-            iconKey = "code"
-        ),
-        FocusSubject(
-            id = "sub_reading",
-            name = "Reading",
-            colorHex = 0xFFFBBF24,
-            iconKey = "menu_book"
-        ),
-        FocusSubject(
-            id = "sub_practice",
-            name = "Practice",
-            colorHex = 0xFFA78BFA,
-            iconKey = "edit_note"
-        ),
         GENERAL_SUBJECT
     )
 
@@ -448,10 +427,22 @@ object FocusSubjectRepository {
     }
 
     private fun readState(prefs: SharedPreferences): FocusSubjectsState {
-        val subjects = parseSubjects(prefs.getString(KEY_SUBJECTS, null)).ifEmpty { DEFAULT_SUBJECTS }
+        var subjects = parseSubjects(prefs.getString(KEY_SUBJECTS, null)).ifEmpty { DEFAULT_SUBJECTS }
+        if (!prefs.getBoolean(KEY_PRUNED_PRESET_DEFAULTS, false)) {
+            val cleaned = subjects.filterNot { it.id in LEGACY_PRESET_IDS }
+                .ifEmpty { DEFAULT_SUBJECTS }
+            subjects = if (cleaned.any { it.id == GENERAL_SUBJECT_ID }) {
+                cleaned
+            } else {
+                cleaned + GENERAL_SUBJECT
+            }
+            prefs.edit()
+                .putString(KEY_SUBJECTS, serializeSubjects(subjects))
+                .putBoolean(KEY_PRUNED_PRESET_DEFAULTS, true)
+                .apply()
+        }
         val activeId = prefs.getString(KEY_ACTIVE_SUBJECT_ID, null)
             ?.takeIf { id -> subjects.any { it.id == id && !it.archived } }
-            ?: subjects.firstOrNull { !it.archived }?.id
             ?: GENERAL_SUBJECT_ID
         val segments = parseSegments(prefs.getString(KEY_ACTIVE_SEGMENTS, null))
         val startedAt = prefs.getLong(KEY_SEGMENT_STARTED_AT, 0L)

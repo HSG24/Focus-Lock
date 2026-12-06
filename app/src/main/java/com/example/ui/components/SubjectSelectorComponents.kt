@@ -35,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Calculate
@@ -91,7 +92,7 @@ import com.example.ui.theme.LocalFocusTheme
 fun subjectIconForKey(iconKey: String): ImageVector = when (iconKey.trim().lowercase()) {
     "school" -> Icons.Outlined.School
     "code" -> Icons.Outlined.Code
-    "menu_book" -> Icons.Outlined.MenuBook
+    "menu_book" -> Icons.AutoMirrored.Outlined.MenuBook
     "edit_note" -> Icons.Outlined.EditNote
     "calculate" -> Icons.Outlined.Calculate
     "science" -> Icons.Outlined.Science
@@ -171,14 +172,6 @@ fun ActiveSubjectSelectorPill(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        if (todaySubjectMs > 0L && !compact) {
-            Text(
-                text = "· ${FocusStatsRepository.formatDurationShort(todaySubjectMs)}",
-                fontFamily = JetBrainsMono,
-                fontSize = 11.sp,
-                color = subColor
-            )
-        }
         Icon(
             imageVector = if (compact) Icons.Outlined.SwapHoriz else Icons.Outlined.ExpandMore,
             contentDescription = "Switch work or subject",

@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -58,6 +59,7 @@ import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MilitaryTech
 import androidx.compose.material.icons.outlined.PieChart
+import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -108,6 +110,8 @@ import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
+import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -568,7 +572,7 @@ fun RankXpBottomSheet(
 }
 
 /**
- * Elastic iOS-style Day / Week / Month pill switcher for Google Health / Fitbit-style Stats.
+ * Clean pill-row Day / Week / Month switcher styled with equal rounded capsules.
  */
 @Composable
 fun StatsTimeframeSwitcher(
@@ -577,32 +581,78 @@ fun StatsTimeframeSwitcher(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalFocusTheme.current
-    val segments = remember {
-        listOf(
-            ElasticPillSegment("Day", testTag = "timeframe_day_tab"),
-            ElasticPillSegment("Week", testTag = "timeframe_week_tab"),
-            ElasticPillSegment("Month", testTag = "timeframe_month_tab")
-        )
-    }
-    val selectedIndex = StatsTimeframe.entries.indexOf(selectedTimeframe).coerceAtLeast(0)
+    val haptics = rememberFocusHaptics()
 
-    ElasticMorphingSegmentedPill(
-        segments = segments,
-        selectedIndex = selectedIndex,
-        onSelectIndex = { idx ->
-            StatsTimeframe.entries.getOrNull(idx)?.let(onSelectTimeframe)
-        },
-        height = 42.dp,
-        fontSize = 13.sp,
-        fontFamily = palette.displayFont,
+    Row(
         modifier = modifier
-    )
+            .fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        StatsTimeframe.entries.forEach { timeframe ->
+            val selected = timeframe == selectedTimeframe
+            val tag = when (timeframe) {
+                StatsTimeframe.DAY -> "timeframe_day_tab"
+                StatsTimeframe.WEEK -> "timeframe_week_tab"
+                StatsTimeframe.MONTH -> "timeframe_month_tab"
+            }
+            val label = when (timeframe) {
+                StatsTimeframe.DAY -> "Day"
+                StatsTimeframe.WEEK -> "Week"
+                StatsTimeframe.MONTH -> "Month"
+            }
+            val interaction = remember { MutableInteractionSource() }
+            val scale = rememberSpringPressScale(interaction, pressedScale = 0.96f)
+            val bgColor by animateColorAsState(
+                targetValue = if (selected) palette.primary else palette.surfaceElevated.copy(alpha = 0.85f),
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                label = "stats_tf_bg_${timeframe.name}"
+            )
+            val textColor by animateColorAsState(
+                targetValue = if (selected) palette.onPrimary else palette.textPrimary.copy(alpha = 0.85f),
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
+                label = "stats_tf_fg_${timeframe.name}"
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .clip(RoundedCornerShape(50))
+                    .background(bgColor, RoundedCornerShape(50))
+                    .clickable(
+                        interactionSource = interaction,
+                        indication = null
+                    ) {
+                        if (!selected) {
+                            haptics.segment()
+                            onSelectTimeframe(timeframe)
+                        }
+                    }
+                    .testTag(tag),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    fontFamily = palette.displayFont,
+                    fontSize = 13.5.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    color = textColor,
+                    maxLines = 1
+                )
+            }
+        }
+    }
 }
 
 /**
- * Ultra-minimal single-row Fitbit / Google Health floating date pill selector.
- * Replaces the bulky multi-row date strip while keeping swipe navigation,
- * calendar picker tap, and inline TODAY / CURRENT quick-jump pill.
+ * Clean single-row date navigator matching the compact format:
+ * Period title on the left ("Today" / "Dec 5, Sat" when stepped back),
+ * circular `<`, `>`, and reset `↺` buttons grouped on the right.
  */
 @Composable
 fun StatsDateNavigatorSection(
@@ -611,6 +661,7 @@ fun StatsDateNavigatorSection(
     onStepForward: () -> Unit,
     onJumpToToday: () -> Unit,
     onOpenCalendarPicker: () -> Unit,
+    selectedDate: Calendar? = null,
     onSelectStripDay: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -624,11 +675,46 @@ fun StatsDateNavigatorSection(
     var slideDirection by remember { mutableIntStateOf(0) }
     val pillShape = remember { RoundedCornerShape(50) }
 
-    Box(
+    val displayPeriodTitle = remember(report.timeframe, report.isCurrentPeriod, report.headerDateLabel, selectedDate?.timeInMillis) {
+        when (report.timeframe) {
+            StatsTimeframe.DAY -> {
+                if (report.isCurrentPeriod) {
+                    "Today"
+                } else if (selectedDate != null) {
+                    SimpleDateFormat("MMM d, EEE", Locale.US).format(selectedDate.time)
+                } else {
+                    report.headerDateLabel
+                }
+            }
+            StatsTimeframe.WEEK -> {
+                if (report.isCurrentPeriod) {
+                    "This Week"
+                } else {
+                    val curYear = Calendar.getInstance().get(Calendar.YEAR).toString()
+                    report.headerDateLabel
+                        .replace(", $curYear", "")
+                        .lowercase(Locale.US)
+                        .split(" ")
+                        .joinToString(" ") { w ->
+                            if (w.isEmpty() || w == "–") w else w.replaceFirstChar { it.uppercaseChar() }
+                        }
+                }
+            }
+            StatsTimeframe.MONTH -> {
+                if (report.isCurrentPeriod) {
+                    "This Month"
+                } else if (selectedDate != null) {
+                    SimpleDateFormat("MMM yyyy", Locale.US).format(selectedDate.time)
+                } else {
+                    report.headerDateLabel
+                }
+            }
+        }
+    }
+
+    Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .focusGlassPanel(shape = pillShape, palette = palette)
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragAccumulated = 0f },
@@ -652,12 +738,46 @@ fun StatsDateNavigatorSection(
                     onDragCancel = { dragAccumulated = 0f }
                 )
             }
-            .padding(horizontal = 4.dp)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        AnimatedContent(
+            targetState = displayPeriodTitle,
+            transitionSpec = {
+                val dir = if (slideDirection == 0) 1 else slideDirection
+                (slideInHorizontally(
+                    animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+                ) { w -> (w * 0.18f * dir).toInt() } + fadeIn()) togetherWith
+                    (slideOutHorizontally(
+                        animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)
+                    ) { w -> (-w * 0.18f * dir).toInt() } + fadeOut())
+            },
+            label = "stats_date_label_slide",
+            modifier = Modifier.weight(1f)
+        ) { label ->
+            Text(
+                text = label,
+                fontFamily = palette.displayFont,
+                fontSize = 19.5.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.2).sp,
+                color = palette.textPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clip(pillShape)
+                    .clickable {
+                        view.performKeyTapHaptic()
+                        onOpenCalendarPicker()
+                    }
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
+            )
+        }
+
         Row(
-            modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             CircularNavChevronButton(
                 icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
@@ -671,89 +791,6 @@ fun StatsDateNavigatorSection(
                 modifier = Modifier.testTag("prev_day_button")
             )
 
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                AnimatedContent(
-                    targetState = report.headerDateLabel,
-                    transitionSpec = {
-                        val dir = if (slideDirection == 0) 1 else slideDirection
-                        (slideInHorizontally(
-                            animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
-                        ) { w -> (w * 0.22f * dir).toInt() } + fadeIn()) togetherWith
-                            (slideOutHorizontally(
-                                animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMedium)
-                            ) { w -> (-w * 0.22f * dir).toInt() } + fadeOut())
-                    },
-                    label = "stats_date_label_slide",
-                    modifier = Modifier.weight(1f, fill = false)
-                ) { label ->
-                    Text(
-                        text = label,
-                        fontFamily = JetBrainsMono,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.textPrimary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .clip(pillShape)
-                            .clickable {
-                                view.performKeyTapHaptic()
-                                onOpenCalendarPicker()
-                            }
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = !report.isCurrentPeriod,
-                    enter = fadeIn() + expandHorizontally(),
-                    exit = fadeOut() + shrinkHorizontally()
-                ) {
-                    val jumpLabel = when (report.timeframe) {
-                        StatsTimeframe.DAY -> "TODAY"
-                        StatsTimeframe.WEEK, StatsTimeframe.MONTH -> "CURRENT"
-                    }
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .padding(start = 4.dp)
-                            .defaultMinSize(minHeight = 36.dp)
-                            .clip(pillShape)
-                            .background(palette.primaryContainer, pillShape)
-                            .clickable {
-                                slideDirection = 1
-                                view.performClockTickHaptic()
-                                onJumpToToday()
-                            }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                            .testTag("jump_today_button")
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Text(
-                                text = jumpLabel,
-                                fontFamily = JetBrainsMono,
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.primary
-                            )
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                tint = palette.primary,
-                                modifier = Modifier.size(10.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
             CircularNavChevronButton(
                 icon = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = "Next Period",
@@ -766,6 +803,20 @@ fun StatsDateNavigatorSection(
                     }
                 },
                 modifier = Modifier.testTag("next_day_button")
+            )
+
+            CircularNavChevronButton(
+                icon = Icons.Outlined.Replay,
+                contentDescription = "Reset to current period",
+                enabled = !report.isCurrentPeriod,
+                onClick = {
+                    if (!report.isCurrentPeriod) {
+                        slideDirection = 1
+                        view.performClockTickHaptic()
+                        onJumpToToday()
+                    }
+                },
+                modifier = Modifier.testTag("jump_today_button")
             )
         }
     }
@@ -785,12 +836,16 @@ private fun CircularNavChevronButton(
 
     Box(
         modifier = modifier
-            .size(48.dp)
+            .size(38.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
             .clip(CircleShape)
+            .background(
+                if (enabled) palette.surfaceElevated
+                else palette.surfaceElevated.copy(alpha = 0.48f)
+            )
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -799,23 +854,12 @@ private fun CircularNavChevronButton(
             ),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(
-                    if (enabled) palette.surfaceElevated.copy(alpha = 0.85f)
-                    else palette.surfaceElevated.copy(alpha = 0.30f)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = if (enabled) palette.textPrimary else palette.textSecondary.copy(alpha = 0.30f),
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = if (enabled) palette.textPrimary else palette.textSecondary.copy(alpha = 0.34f),
+            modifier = Modifier.size(18.dp)
+        )
     }
 }
 
@@ -1411,16 +1455,16 @@ private fun FitbitPillBarChart(
                                 // Theme-matched luminous selection colors (high contrast, zero borders)
                                 val selectedHighlightTop = when (palette.theme) {
                                     AppVisualTheme.NOTHING_DOT -> Color(0xFFFF8A90)
-                                    AppVisualTheme.LIQUID_GLASS -> Color(0xFFE0F2FE)
+                                    AppVisualTheme.LIQUID_GLASS -> Color(0xFFFFFFFF)
                                     AppVisualTheme.SOLAR_AMBER -> Color(0xFFFFE596)
                                 }
                                 val selectedHighlightBottom = when (palette.theme) {
                                     AppVisualTheme.NOTHING_DOT -> palette.primary
-                                    AppVisualTheme.LIQUID_GLASS -> Color(0xFF38BDF8)
+                                    AppVisualTheme.LIQUID_GLASS -> Color(0xFFB4C8E8)
                                     AppVisualTheme.SOLAR_AMBER -> palette.primary
                                 }
                                 val spotlightTint = when (palette.theme) {
-                                    AppVisualTheme.LIQUID_GLASS -> Color(0xFF38BDF8)
+                                    AppVisualTheme.LIQUID_GLASS -> Color(0xFFD8E4FA)
                                     else -> palette.primary
                                 }
                                 val beaconCoreColor = when (palette.theme) {

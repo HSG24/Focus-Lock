@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.lerp as lerpGlassColor
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.FocusThemePalette
@@ -58,11 +57,10 @@ fun Modifier.focusGlassPanel(
 
     when {
         activePalette.isLiquidGlass -> {
-            val smokeBase = if (elevated) Color(0xA6111B30) else Color(0x880B1221)
-            val topSpecAlpha = (if (elevated) 0.16f else 0.105f) + pressBloom * 0.06f
-            val midTintAlpha = (if (elevated) 0.055f else 0.036f) + pressBloom * 0.025f
-            val bottomCatchAlpha = (if (elevated) 0.075f else 0.048f) + pressBloom * 0.024f
-            val rimAccent = highlightAccent ?: activePalette.primary
+            val smokeBase = if (elevated) Color(0x9E121722) else Color(0x880C1018)
+            val topSpecAlpha = (if (elevated) 0.135f else 0.088f) + pressBloom * 0.06f
+            val midTintAlpha = (if (elevated) 0.048f else 0.032f) + pressBloom * 0.025f
+            val bottomCatchAlpha = (if (elevated) 0.068f else 0.044f) + pressBloom * 0.022f
 
             this
                 .clip(shape)
@@ -72,23 +70,23 @@ fun Modifier.focusGlassPanel(
                     val h = size.height
                     val outline = shape.createOutline(size, layoutDirection, this)
 
-                    // 1. Deep optical smoked-glass cyan-indigo caustic body gradient
+                    // 1. Deep optical smoked-glass body gradient
                     drawOutline(
                         outline = outline,
                         brush = Brush.verticalGradient(
-                            0.0f to (highlightAccent ?: Color(0xFFE0F2FE)).copy(alpha = topSpecAlpha),
-                            0.28f to Color(0xFF93C5FD).copy(alpha = midTintAlpha),
-                            0.74f to Color(0xFF040712).copy(alpha = 0.24f),
-                            1.0f to Color(0xFF818CF8).copy(alpha = bottomCatchAlpha)
+                            0.0f to (highlightAccent ?: Color(0xFFE3ECFC)).copy(alpha = topSpecAlpha),
+                            0.26f to Color(0xFFA8BCE0).copy(alpha = midTintAlpha),
+                            0.72f to Color(0xFF030508).copy(alpha = 0.20f),
+                            1.0f to Color(0xFFB4C3DC).copy(alpha = bottomCatchAlpha)
                         )
                     )
 
-                    // 2. Crisp upper frosted specular wash
-                    val sheenH = (h * 0.26f).coerceAtLeast(1f)
+                    // 2. Clean upper optical specular wash
+                    val sheenH = (h * 0.28f).coerceAtLeast(1f)
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color(0xFFEAF6FF).copy(alpha = 0.085f + pressBloom * 0.055f),
+                                Color.White.copy(alpha = 0.085f + pressBloom * 0.05f),
                                 Color.Transparent
                             ),
                             startY = 0f,
@@ -97,13 +95,13 @@ fun Modifier.focusGlassPanel(
                         size = Size(w, sheenH)
                     )
 
-                    // 3. Highlight accent optical refraction aura
+                    // 3. Highlight accent optical aura
                     if (highlightAccent != null && w > 0f && h > 0f) {
                         drawOutline(
                             outline = outline,
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    highlightAccent.copy(alpha = 0.16f),
+                                    highlightAccent.copy(alpha = 0.14f),
                                     Color.Transparent
                                 ),
                                 center = Offset(w * 0.18f, h * 0.18f),
@@ -118,7 +116,7 @@ fun Modifier.focusGlassPanel(
                             outline = outline,
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    activePalette.primary.copy(alpha = 0.14f * pressBloom),
+                                    Color(0xFFDCE6F8).copy(alpha = 0.11f * pressBloom),
                                     Color.Transparent
                                 ),
                                 center = Offset(w * 0.5f, h * 0.38f),
@@ -129,16 +127,16 @@ fun Modifier.focusGlassPanel(
 
                     drawContent()
 
-                    // 5. Crisp 360-degree top-lit frosted glass bevel rim
+                    // 5. Crisp 360-degree pearl-white glass bevel rim
                     drawOutline(
                         outline = outline,
                         brush = Brush.verticalGradient(
-                            0.0f to lerpGlassColor(Color.White, rimAccent, 0.35f).copy(
-                                alpha = (if (elevated) 0.44f else 0.30f) + pressBloom * 0.16f
+                            0.0f to (highlightAccent ?: Color.White).copy(
+                                alpha = (if (elevated) 0.38f else 0.26f) + pressBloom * 0.14f
                             ),
-                            0.32f to Color(0xFFC8E4FF).copy(alpha = 0.13f),
-                            0.74f to Color(0xFF818CF8).copy(alpha = 0.11f),
-                            1.0f to Color.White.copy(alpha = 0.24f)
+                            0.32f to Color.White.copy(alpha = 0.11f),
+                            0.74f to Color.White.copy(alpha = 0.09f),
+                            1.0f to Color.White.copy(alpha = 0.22f)
                         ),
                         style = Stroke(width = 0.9.dp.toPx())
                     )

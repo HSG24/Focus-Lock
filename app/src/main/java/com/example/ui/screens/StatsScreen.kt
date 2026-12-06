@@ -74,8 +74,6 @@ import com.example.ui.components.FocusHeatmapCard
 import com.example.ui.components.RankXpBottomSheet
 import com.example.ui.components.ScenicPageVariant
 import com.example.ui.components.StatsDateNavigatorSection
-import com.example.ui.components.StatsRankProgressionCard
-import com.example.ui.components.StatsRecentSessionsTimelineCard
 import com.example.ui.components.StatsSubjectBreakdownCard
 import com.example.ui.components.StatsSubjectFilterStrip
 import com.example.ui.components.StatsSyncStatusBadge
@@ -84,6 +82,7 @@ import com.example.ui.components.StatsTimeframeSwitcher
 import com.example.ui.components.SubjectQuickPickerSheet
 import com.example.ui.components.ThemeBackdropLayer
 import com.example.ui.components.ThemeScenicBackdropOverlay
+import com.example.ui.components.TopBarRankXpPill
 import com.example.ui.components.UnifiedBentoMetricsGrid
 import com.example.ui.components.UnifiedHeroInfographicCard
 import com.example.ui.components.focusGlassPanel
@@ -275,8 +274,17 @@ fun StatsScreen(
 
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                TopBarRankXpPill(
+                                    xpState = xpState,
+                                    onClick = {
+                                        haptics.tap()
+                                        selectedBucketIndex = null
+                                        showRankXpSheet = true
+                                    }
+                                )
+
                                 StatsHeaderCircleButton(
                                     icon = Icons.Outlined.Share,
                                     contentDescription = "Share Stats",
@@ -316,6 +324,7 @@ fun StatsScreen(
                     item(key = "date_navigator_strip", contentType = "date_nav") {
                         StatsDateNavigatorSection(
                             report = report,
+                            selectedDate = selectedDate,
                             onStepBackward = {
                                 selectedBucketIndex = null
                                 selectedDate = when (selectedTimeframe) {
@@ -385,10 +394,13 @@ fun StatsScreen(
                         )
                     }
 
-                    item(key = "rank_progression_card", contentType = "rank_card") {
-                        StatsRankProgressionCard(
-                            xpState = xpState,
-                            onOpenRankSheet = { showRankXpSheet = true },
+                    item(key = "bento_metrics_grid", contentType = "bento_grid") {
+                        val selectedBucket = selectedBucketIndex?.let { idx ->
+                            report.chartBuckets.getOrNull(idx)
+                        }
+                        UnifiedBentoMetricsGrid(
+                            report = report,
+                            selectedBucket = selectedBucket,
                             modifier = Modifier.widthIn(max = 600.dp)
                         )
                     }
@@ -406,17 +418,6 @@ fun StatsScreen(
                                 selectedBucketIndex = null
                             },
                             onManageSubjects = { showSubjectManagerSheet = true },
-                            modifier = Modifier.widthIn(max = 600.dp)
-                        )
-                    }
-
-                    item(key = "bento_metrics_grid", contentType = "bento_grid") {
-                        val selectedBucket = selectedBucketIndex?.let { idx ->
-                            report.chartBuckets.getOrNull(idx)
-                        }
-                        UnifiedBentoMetricsGrid(
-                            report = report,
-                            selectedBucket = selectedBucket,
                             modifier = Modifier.widthIn(max = 600.dp)
                         )
                     }
@@ -439,14 +440,6 @@ fun StatsScreen(
                                     timeInMillis = dayMillis
                                 }
                             },
-                            modifier = Modifier.widthIn(max = 600.dp)
-                        )
-                    }
-
-                    item(key = "recent_sessions_timeline", contentType = "timeline") {
-                        StatsRecentSessionsTimelineCard(
-                            sessions = report.recentPeriodSessions,
-                            knownSubjects = subjectState.subjects,
                             modifier = Modifier.widthIn(max = 600.dp)
                         )
                     }

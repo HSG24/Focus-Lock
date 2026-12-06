@@ -155,9 +155,9 @@ class FocusFinalReleaseTest {
         assertEquals(32, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
         assertEquals(1, FocusWhatsNewCatalog.releases.size)
         val items = FocusWhatsNewCatalog.releases.first().items
-        val expectedCount = if (BuildConfig.ENABLE_DYNAMIC_ISLAND) 10 else 9
+        val expectedCount = if (BuildConfig.ENABLE_DYNAMIC_ISLAND) 7 else 6
         assertEquals(expectedCount, items.size)
-        assertEquals("Redesigned Dot, Glass & Solar Amber themes", items[0].title)
+        assertEquals("Work & subject selection on Home, Lock Screen & Schedules", items[0].title)
         assertTrue(items.all { it.description.isEmpty() })
     }
 
@@ -289,16 +289,37 @@ class FocusFinalReleaseTest {
     @Test
     fun subjectRepository_midSessionSwitchingConservesTotalDurationExactly() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences(FocusSubjectRepository.PREFS_NAME, Context.MODE_PRIVATE)
+            .edit().clear().commit()
+        FocusSubjectRepository.reloadFromPrefs(context)
+        // Default list contains only General (no prefilled presets)
+        val initialSubjects = FocusSubjectRepository.getCurrent(context).subjects
+        assertEquals(1, initialSubjects.size)
+        assertEquals(FocusSubjectRepository.GENERAL_SUBJECT_ID, initialSubjects.first().id)
+
+        val studySub = FocusSubjectRepository.upsertSubject(
+            context = context,
+            name = "Study",
+            colorHex = 0xFF38BDF8L,
+            iconKey = "school"
+        )
+        val codingSub = FocusSubjectRepository.upsertSubject(
+            context = context,
+            name = "Coding",
+            colorHex = 0xFF34D399L,
+            iconKey = "code"
+        )
+
         val start = 1_700_000_000_000L
         FocusSubjectRepository.startSessionTracking(
             context = context,
-            preferredSubjectId = "sub_study",
+            preferredSubjectId = studySub.id,
             startTimeMs = start
         )
         // Switch 20s later to Coding
         FocusSubjectRepository.switchSubjectMidSession(
             context = context,
-            nextSubjectId = "sub_coding",
+            nextSubjectId = codingSub.id,
             nowMs = start + 20_000L
         )
         // Finalize 30s after start (Total active focus with quiz pause adjustment = 25s)
@@ -309,13 +330,17 @@ class FocusFinalReleaseTest {
         )
         assertEquals(2, finalized.segments.size)
         assertEquals(25_000L, finalized.segments.sumOf { it.durationMs })
-        // 20/30 of 25_000 = 16_667ms -> sub_study was dominant
-        assertEquals("sub_study", finalized.primarySubjectId)
+        // 20/30 of 25_000 = 16_667ms -> Study was dominant
+        assertEquals(studySub.id, finalized.primarySubjectId)
     }
 
     @Test
     fun statsRepository_filtersMultiSubjectSessionsAndSchedulesBindSubjectId() {
         val context = ApplicationProvider.getApplicationContext<Context>()
+        val studySub = FocusSubjectRepository.upsertSubject(context, name = "Study", colorHex = 0xFF38BDF8L, iconKey = "school")
+        val codingSub = FocusSubjectRepository.upsertSubject(context, name = "Coding", colorHex = 0xFF34D399L, iconKey = "code")
+        val knownSubjects = FocusSubjectRepository.getCurrent(context).subjects
+
         val nov20 = java.util.Calendar.getInstance().apply {
             set(2026, java.util.Calendar.NOVEMBER, 20, 10, 0, 0)
             set(java.util.Calendar.MILLISECOND, 0)
@@ -324,12 +349,12 @@ class FocusFinalReleaseTest {
         val segmentedSession = Session(
             startTime = baseMs,
             duration = 60L * 60_000L,
-            subjectId = "sub_study",
+            subjectId = studySub.id,
             subjectName = "Study",
             subjectColorHex = 0xFF38BDF8,
             segments = listOf(
-                SessionSubjectSegment("sub_study", "Study", 0xFF38BDF8, baseMs, 40L * 60_000L),
-                SessionSubjectSegment("sub_coding", "Coding", 0xFF34D399, baseMs + 40L * 60_000L, 20L * 60_000L)
+                SessionSubjectSegment(studySub.id, "Study", 0xFF38BDF8, baseMs, 40L * 60_000L),
+                SessionSubjectSegment(codingSub.id, "Coding", 0xFF34D399, baseMs + 40L * 60_000L, 20L * 60_000L)
             )
         )
 
@@ -339,13 +364,13 @@ class FocusFinalReleaseTest {
             selectedDate = nov20,
             dailyGoalMinutes = 120L,
             nowCal = nov20,
-            subjectFilterId = "sub_coding",
-            knownSubjects = FocusSubjectRepository.DEFAULT_SUBJECTS
+            subjectFilterId = codingSub.id,
+            knownSubjects = knownSubjects
         )
         assertEquals(20L * 60_000L, codingFiltered.totalFocusMs)
         assertEquals(2, codingFiltered.subjectBreakdown.size)
         assertEquals(20L * 60_000L, codingFiltered.timeOfDay.morningMs)
-        assertEquals(40L * 60_000L, codingFiltered.subjectBreakdown.first { it.subjectId == "sub_study" }.totalMs)
+        assertEquals(40L * 60_000L, codingFiltered.subjectBreakdown.first { it.subjectId == studySub.id }.totalMs)
 
         val boundSched = FocusScheduleRepository.createNewSchedule(
             name = "Morning Coding",
@@ -356,11 +381,11 @@ class FocusFinalReleaseTest {
             repeatMode = ScheduleRepeatMode.DAILY,
             customDays = emptySet(),
             warningMinutesBefore = 5,
-            subjectId = "sub_coding"
+            subjectId = codingSub.id
         )
         FocusScheduleRepository.addOrUpdateSchedule(context, boundSched)
         val persisted = FocusScheduleRepository.getCurrent(context).schedules.first { it.id == boundSched.id }
-        assertEquals("sub_coding", persisted.subjectId)
+        assertEquals(codingSub.id, persisted.subjectId)
     }
 
     @Test

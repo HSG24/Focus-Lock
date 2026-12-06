@@ -210,7 +210,7 @@ fun ScheduleScreen(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(end = 12.dp)
@@ -219,50 +219,25 @@ fun ScheduleScreen(
                                 text = "Schedule",
                                 style = MaterialTheme.typography.titleLarge,
                                 fontFamily = palette.displayFont,
-                                fontSize = 27.sp,
+                                fontSize = 26.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = (-0.4).sp,
+                                letterSpacing = (-0.3).sp,
                                 color = palette.textPrimary
                             )
-                            if (nextWindow != null) {
-                                val rel = FocusScheduleRepository.formatRelativeCountdown(nextWindow.startTimeMs)
-                                val pillShape = RoundedCornerShape(50)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier
-                                        .clip(pillShape)
-                                        .background(palette.primary.copy(alpha = 0.14f), pillShape)
-                                        .border(0.75.dp, palette.primary.copy(alpha = 0.32f), pillShape)
-                                        .padding(horizontal = 9.dp, vertical = 3.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.primary)
-                                    )
-                                    Text(
-                                        text = if (nextWindow.isCurrentlyActive) "Active · ${nextWindow.schedule.name}"
-                                        else "Next · ${nextWindow.schedule.name} in $rel",
-                                        fontFamily = JetBrainsMono,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = palette.primary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    text = "Automated strict countdown locks",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontSize = 12.sp,
-                                    color = palette.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = if (nextWindow != null) {
+                                    val rel = FocusScheduleRepository.formatRelativeCountdown(nextWindow.startTimeMs)
+                                    if (nextWindow.isCurrentlyActive) "Active · ${nextWindow.schedule.name}"
+                                    else "Next · ${nextWindow.schedule.name} in $rel"
+                                } else {
+                                    "Automated strict countdown locks"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontSize = 12.sp,
+                                color = palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
 
                         Row(
@@ -592,203 +567,155 @@ private fun SchedulesListContent(
                     if (m > 0) "${h}h ${m}m" else "${h}h"
                 } else "${durMins}m"
                 val boundSubject = schedule.subjectId?.let { subjectById[it] }
-                val barColor = when {
-                    !schedule.enabled -> palette.textSecondary.copy(alpha = 0.24f)
-                    boundSubject != null -> Color(boundSubject.colorHex)
-                    else -> palette.primary
-                }
 
-                Row(
+                Column(
                     modifier = Modifier
                         .widthIn(max = 600.dp)
                         .fillMaxWidth()
-                        .height(IntrinsicSize.Min)
                         .focusGlassPanel(
                             shape = cardShape,
                             palette = palette,
                             elevated = schedule.enabled
                         )
                         .clickable { onEditSchedule(schedule) }
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .padding(horizontal = 18.dp, vertical = 15.dp)
                         .testTag("schedule_card_${schedule.id}"),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Left subject/theme accent stripe
-                    Box(
-                        modifier = Modifier
-                            .width(3.5.dp)
-                            .fillMaxHeight()
-                            .padding(vertical = 2.dp)
-                            .clip(CircleShape)
-                            .background(barColor)
-                    )
-
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    text = schedule.name,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontFamily = palette.displayFont,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (schedule.enabled) palette.textPrimary else palette.textSecondary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = schedule.formattedTimeRange(),
-                                        fontFamily = palette.numeralFont,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (schedule.enabled) barColor else palette.textSecondary
-                                    )
-                                    if (boundSubject != null) {
-                                        val subColor = Color(boundSubject.colorHex)
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                            modifier = Modifier
-                                                .clip(pillShape)
-                                                .background(subColor.copy(alpha = 0.14f), pillShape)
-                                                .padding(horizontal = 7.dp, vertical = 2.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = subjectIconForKey(boundSubject.iconKey),
-                                                contentDescription = null,
-                                                tint = subColor,
-                                                modifier = Modifier.size(10.dp)
-                                            )
-                                            Text(
-                                                text = boundSubject.name,
-                                                fontFamily = JetBrainsMono,
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = subColor,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
+                            Text(
+                                text = schedule.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (schedule.enabled) palette.textPrimary else palette.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                IconButton(
-                                    onClick = { onDeleteSchedule(schedule.id) },
-                                    modifier = Modifier.testTag("delete_schedule_${schedule.id}")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.DeleteOutline,
-                                        contentDescription = "Delete ${schedule.name}",
-                                        tint = palette.textSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Switch(
-                                    checked = schedule.enabled,
-                                    onCheckedChange = { onToggleSchedule(schedule.id, it) },
-                                    colors = SwitchDefaults.colors(
-                                        checkedThumbColor = palette.onPrimary,
-                                        checkedTrackColor = barColor,
-                                        uncheckedThumbColor = palette.textSecondary,
-                                        uncheckedTrackColor = palette.surfaceElevated
-                                    ),
-                                    modifier = Modifier.testTag("toggle_schedule_${schedule.id}")
+                                Text(
+                                    text = schedule.formattedTimeRange(),
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (schedule.enabled) palette.primary else palette.textSecondary
                                 )
+                                if (boundSubject != null) {
+                                    val subColor = Color(boundSubject.colorHex)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        modifier = Modifier
+                                            .clip(pillShape)
+                                            .background(subColor.copy(alpha = 0.14f), pillShape)
+                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = subjectIconForKey(boundSubject.iconKey),
+                                            contentDescription = null,
+                                            tint = subColor,
+                                            modifier = Modifier.size(10.dp)
+                                        )
+                                        Text(
+                                            text = boundSubject.name,
+                                            fontFamily = JetBrainsMono,
+                                            fontSize = 9.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = subColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
                             }
                         }
 
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            val metaSummary = buildString {
-                                append(schedule.repeatSummary())
-                                append(" · ")
-                                append(durLabel)
-                                if (schedule.warningMinutesBefore > 0) {
-                                    append(" · Warn ${schedule.warningMinutesBefore}m")
-                                }
+                            IconButton(
+                                onClick = { onDeleteSchedule(schedule.id) },
+                                modifier = Modifier.testTag("delete_schedule_${schedule.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = "Delete ${schedule.name}",
+                                    tint = palette.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
-                            Text(
-                                text = metaSummary,
-                                fontFamily = JetBrainsMono,
-                                fontSize = 11.sp,
-                                color = palette.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(end = 8.dp)
+                            Switch(
+                                checked = schedule.enabled,
+                                onCheckedChange = { onToggleSchedule(schedule.id, it) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = palette.onPrimary,
+                                    checkedTrackColor = palette.primary,
+                                    uncheckedThumbColor = palette.textSecondary,
+                                    uncheckedTrackColor = palette.surfaceElevated
+                                ),
+                                modifier = Modifier.testTag("toggle_schedule_${schedule.id}")
                             )
-                            if (skippedToday) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(pillShape)
-                                        .background(palette.warning.copy(alpha = 0.16f), pillShape)
-                                        .clickable { onUnskipSchedule(schedule.id) }
-                                        .padding(horizontal = 9.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = "Skipped today · Restore",
-                                        fontFamily = JetBrainsMono,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = palette.warning
-                                    )
-                                }
-                            } else if (schedule.enabled && nextOcc != null) {
-                                val rel = FocusScheduleRepository.formatRelativeCountdown(nextOcc.startTimeMs)
-                                if (nextOcc.isCurrentlyActive) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                        modifier = Modifier
-                                            .clip(pillShape)
-                                            .background(palette.primaryContainer, pillShape)
-                                            .padding(horizontal = 9.dp, vertical = 4.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(6.dp)
-                                                .clip(CircleShape)
-                                                .background(palette.primary.copy(alpha = activeDotAlpha))
-                                        )
-                                        Text(
-                                            text = "Active now",
-                                            fontFamily = JetBrainsMono,
-                                            fontSize = 10.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = palette.primary
-                                        )
-                                    }
-                                } else {
-                                    ScheduleMetaPill(
-                                        text = "In $rel",
-                                        accent = true
-                                    )
-                                }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val metaSummary = buildString {
+                            append(schedule.repeatSummary())
+                            append(" · ")
+                            append(durLabel)
+                            if (schedule.warningMinutesBefore > 0) {
+                                append(" · Warn ${schedule.warningMinutesBefore}m")
                             }
+                        }
+                        Text(
+                            text = metaSummary,
+                            fontFamily = JetBrainsMono,
+                            fontSize = 11.sp,
+                            color = palette.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        )
+                        if (skippedToday) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(pillShape)
+                                    .background(palette.warning.copy(alpha = 0.16f), pillShape)
+                                    .clickable { onUnskipSchedule(schedule.id) }
+                                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = "Skipped today · Restore",
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.warning
+                                )
+                            }
+                        } else if (schedule.enabled && nextOcc != null) {
+                            val rel = FocusScheduleRepository.formatRelativeCountdown(nextOcc.startTimeMs)
+                            ScheduleMetaPill(
+                                text = if (nextOcc.isCurrentlyActive) "Active now" else "In $rel",
+                                accent = true
+                            )
                         }
                     }
                 }

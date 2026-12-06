@@ -162,16 +162,17 @@ private fun DrawScope.drawNothingHardwareFraming(
     val w = size.width
     val h = size.height
 
-    // 1. Airy precision Nothing micro-dot matrix along the upper margin (clean neutral dots + sparse crimson edge telemetry)
-    val pitch = 22.dp.toPx()
-    val dotR = 1.05.dp.toPx()
+    // 1. Airy precision Nothing LED micro-dot matrix along the top edge (scrolls with page)
+    val pitch = 20.dp.toPx()
+    val dotR = 1.25.dp.toPx()
     val cols = ((w - pitch) / pitch).toInt().coerceAtLeast(1)
     val xStart = (w - (cols - 1) * pitch) * 0.5f
 
-    val topBandH = h * (if (variant == ScenicPageVariant.LOCK) 0.135f else 0.195f)
+    val topBandH = h * (if (variant == ScenicPageVariant.LOCK) 0.155f else 0.235f)
     val topRows = (topBandH / pitch).toInt().coerceAtLeast(1)
-    val topPeakAlpha = 0.20f + breath * 0.04f
-    val haloRadius = dotR * 3.0f
+    val topPeakAlpha = 0.36f + breath * 0.06f
+    val haloRadius = dotR * 3.4f
+    val pinpointRadius = dotR * 0.42f
     if (scrollOffsetPx < topBandH + haloRadius) {
         translate(top = -scrollOffsetPx) {
             for (r in 0..topRows) {
@@ -179,40 +180,41 @@ private fun DrawScope.drawNothingHardwareFraming(
                 if (y > topBandH) break
                 if (y - scrollOffsetPx + haloRadius < 0f) continue
                 val t = (1f - (y / topBandH)).coerceIn(0f, 1f)
+                // Smoothstep falloff so the overhead glowing red micro-dots stay cleanly visible across
+                // the header and fade softly to zero right above the 12-o'clock red dot above the Focus clock.
                 val vFade = t * t * (3f - 2f * t)
                 val alpha = vFade * topPeakAlpha
                 if (alpha < 0.01f) continue
                 for (c in 0 until cols) {
                     val x = xStart + c * pitch
                     val nx = ((x / w) - 0.5f) * 2f
-                    // Fade gently behind center header text so titles stay razor crisp
-                    val centerClear = (0.42f + nx * nx * 0.58f).coerceIn(0.42f, 1f)
-                    val dotAlpha = alpha * centerClear
+                    val hFade = (1f - nx * nx * 0.20f).coerceIn(0.62f, 1f)
+                    val dotAlpha = alpha * hFade
                     val center = Offset(x, y)
-                    val isCornerBeacon = r == 0 && (c == cols - 1)
-                    if (isCornerBeacon) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                0.0f to palette.primary.copy(alpha = 0.34f + breath * 0.14f),
-                                1.0f to Color.Transparent,
-                                center = center,
-                                radius = haloRadius * 1.45f
-                            ),
-                            radius = haloRadius * 1.45f,
-                            center = center
-                        )
-                        drawCircle(
-                            color = palette.primary.copy(alpha = 0.88f),
-                            radius = dotR * 1.35f,
-                            center = center
-                        )
-                    } else {
-                        drawCircle(
-                            color = palette.borderHighlight.copy(alpha = (dotAlpha * 1.5f).coerceAtMost(0.36f)),
-                            radius = dotR,
-                            center = center
-                        )
-                    }
+                    // Smooth radial outer red LED bloom
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0.00f to palette.primary.copy(alpha = dotAlpha * 0.42f),
+                            0.45f to palette.primary.copy(alpha = dotAlpha * 0.14f),
+                            1.00f to Color.Transparent,
+                            center = center,
+                            radius = haloRadius
+                        ),
+                        radius = haloRadius,
+                        center = center
+                    )
+                    // Crisp Nothing Red diode body
+                    drawCircle(
+                        color = palette.primarySecondary.copy(alpha = (dotAlpha * 1.10f).coerceAtMost(0.55f)),
+                        radius = dotR,
+                        center = center
+                    )
+                    // Subtle hot LED pinpoint core
+                    drawCircle(
+                        color = Color(0xFFFF9AA0).copy(alpha = (dotAlpha * 0.72f).coerceAtMost(0.45f)),
+                        radius = pinpointRadius,
+                        center = center
+                    )
                 }
             }
         }
@@ -288,24 +290,24 @@ private fun DrawScope.drawLiquidGlassHorizonCraft(
                 path = refractionPath,
                 brush = Brush.horizontalGradient(
                     0.0f to Color.Transparent,
-                    0.22f to Color(0xFF38BDF8).copy(alpha = 0.045f + breath * 0.015f),
-                    0.52f to Color(0xFFE0F2FE).copy(alpha = 0.068f + breath * 0.018f),
-                    0.80f to Color(0xFF818CF8).copy(alpha = 0.042f),
+                    0.22f to Color(0xFFBBD0EE).copy(alpha = 0.032f + breath * 0.012f),
+                    0.52f to Color.White.copy(alpha = 0.048f + breath * 0.014f),
+                    0.80f to Color(0xFFAEC3E2).copy(alpha = 0.028f),
                     1.0f to Color.Transparent
                 ),
                 style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
             )
-            // Razor-clean cyan-pearl specular filament
+            // Razor-clean pearl specular filament
             drawPath(
                 path = refractionPath,
                 brush = Brush.horizontalGradient(
                     0.0f to Color.Transparent,
-                    0.20f to Color(0xFF38BDF8).copy(alpha = 0.16f),
-                    0.52f to Color(0xFFE0F2FE).copy(alpha = 0.24f + breath * 0.05f),
-                    0.82f to Color(0xFF818CF8).copy(alpha = 0.14f),
+                    0.20f to Color(0xFFC9DAF4).copy(alpha = 0.10f),
+                    0.52f to Color.White.copy(alpha = 0.18f + breath * 0.05f),
+                    0.82f to Color(0xFFC9DAF4).copy(alpha = 0.09f),
                     1.0f to Color.Transparent
                 ),
-                style = Stroke(width = 0.9.dp.toPx(), cap = StrokeCap.Round)
+                style = Stroke(width = 0.85.dp.toPx(), cap = StrokeCap.Round)
             )
         }
     }
@@ -334,8 +336,8 @@ private fun DrawScope.drawLiquidGlassHorizonCraft(
         drawPath(
             path = mistFill,
             brush = Brush.verticalGradient(
-                0.0f to Color(0xFF38BDF8).copy(alpha = 0.11f + breath * 0.025f),
-                0.55f to Color(0xFF312E81).copy(alpha = 0.055f),
+                0.0f to Color(0xFF9EB4D4).copy(alpha = 0.095f + breath * 0.02f),
+                0.55f to Color(0xFF3E4B61).copy(alpha = 0.042f),
                 1.0f to Color.Transparent,
                 startY = baseY - crestAmp,
                 endY = h
@@ -354,12 +356,12 @@ private fun DrawScope.drawLiquidGlassHorizonCraft(
             path = mistRim,
             brush = Brush.horizontalGradient(
                 0.0f to Color.Transparent,
-                0.22f to Color(0xFF38BDF8).copy(alpha = 0.18f),
-                0.52f to Color(0xFFE0F2FE).copy(alpha = 0.26f + breath * 0.06f),
-                0.82f to Color(0xFF818CF8).copy(alpha = 0.15f),
+                0.22f to Color(0xFFD5E4FA).copy(alpha = 0.13f),
+                0.52f to Color.White.copy(alpha = 0.20f + breath * 0.05f),
+                0.82f to Color(0xFFD5E4FA).copy(alpha = 0.11f),
                 1.0f to Color.Transparent
             ),
-            style = Stroke(width = 0.95.dp.toPx(), cap = StrokeCap.Round)
+            style = Stroke(width = 0.9.dp.toPx(), cap = StrokeCap.Round)
         )
     }
 }

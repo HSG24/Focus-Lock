@@ -42,41 +42,31 @@ object FocusWhatsNewCatalog {
         WhatsNewRelease(
             releaseId = 32,
             versionLabel = "Latest Update",
-            headline = "Complete Redesign & Subject Tracking",
+            headline = "Work Tracking, Richer Stats & Navigation Redesign",
             summary = "",
             items = listOfNotNull(
                 WhatsNewItem(
-                    title = "Redesigned Dot, Glass & Solar Amber themes",
+                    title = "Work & subject selection on Home, Lock Screen & Schedules",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Work & subject selection before, during, and on schedules",
+                    title = "Subjects filter, donut breakdown & Focus Rhythm on Stats",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Richer Stats page with subject breakdown & focus rhythm",
+                    title = "Redesigned Day / Week / Month & quick-reset date bar on Stats",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Redesigned Rank & XP card across Home and Stats",
+                    title = "Animated nav bar icons & redesigned floating pill bar",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Themed quiz keyboards & symmetrical unlock layout",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Animated nav bar icons & fluid screen transitions",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Streamlined minimal Settings hub with quick tiles",
+                    title = "Streamlined minimal Settings hub with quick studio tiles",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
@@ -91,11 +81,6 @@ object FocusWhatsNewCatalog {
                 },
                 WhatsNewItem(
                     title = "Fixed Gemini first-launch closing from Essential Apps",
-                    description = "",
-                    category = WhatsNewCategory.FIX
-                ),
-                WhatsNewItem(
-                    title = "Fixed quiz card overlap & prompt wrapping symmetry",
                     description = "",
                     category = WhatsNewCategory.FIX
                 )

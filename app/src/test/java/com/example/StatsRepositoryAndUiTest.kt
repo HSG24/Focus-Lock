@@ -241,11 +241,19 @@ class StatsRepositoryAndUiTest {
             }
         }
 
-        // DAY tab: stepping back shows TODAY pill
+        // DAY tab: header shows Today; stepping back updates label with date & shortform day and enables reset icon (no TODAY pill)
+        composeRule.onNodeWithText("Today").assertIsDisplayed()
         composeRule.onNodeWithTag("prev_day_button").performClick()
+        composeRule.waitForIdle()
+        val yesterdayLabel = java.text.SimpleDateFormat("MMM d, EEE", java.util.Locale.US).format(
+            Calendar.getInstance().apply { add(Calendar.DATE, -1) }.time
+        )
+        composeRule.onNodeWithText(yesterdayLabel).assertIsDisplayed()
         composeRule.onNodeWithTag("jump_today_button").assertIsDisplayed()
-        composeRule.onNodeWithText("TODAY").assertIsDisplayed()
+        composeRule.onNodeWithText("TODAY").assertDoesNotExist()
         composeRule.onNodeWithTag("jump_today_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Today").assertIsDisplayed()
 
         // Tap an empty (0s) bar -> MUST NOT select or show selected_period_pill
         composeRule.onNodeWithTag("stats_bar_chart_canvas").performTouchInput {
@@ -276,12 +284,16 @@ class StatsRepositoryAndUiTest {
         composeRule.onNodeWithText("5h/day goal").assertIsDisplayed()
         composeRule.onNodeWithTag("chart_goal_line_badge").assertDoesNotExist()
 
-        // Stepping back in WEEK mode shows CURRENT pill (not TODAY)
+        // Stepping back in WEEK mode leaves "This Week" and enables reset button (no CURRENT/TODAY pill)
+        composeRule.onNodeWithText("This Week").assertIsDisplayed()
         composeRule.onNodeWithTag("prev_day_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("CURRENT").assertIsDisplayed()
+        composeRule.onNodeWithTag("jump_today_button").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithText("TODAY").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("CURRENT").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("jump_today_button").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("This Week").assertIsDisplayed()
 
         // MONTH tab: daily bars & every single bar has its date underneath + 5h/day goal caption
         composeRule.onNodeWithTag("timeframe_month_tab").performClick()
@@ -295,7 +307,8 @@ class StatsRepositoryAndUiTest {
         }
         composeRule.onNodeWithTag("prev_day_button").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("CURRENT").assertIsDisplayed()
+        composeRule.onNodeWithTag("jump_today_button").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithText("CURRENT").fetchSemanticsNodes().size)
     }
 
     @Test
@@ -469,7 +482,7 @@ class StatsRepositoryAndUiTest {
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_section_new").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("NEW").assertIsDisplayed()
-        composeRule.onNodeWithText("Redesigned Dot, Glass & Solar Amber themes").assertIsDisplayed()
+        composeRule.onNodeWithText("Work & subject selection on Home, Lock Screen & Schedules").assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_previous_toggle").assertDoesNotExist()
 
         composeRule.onNodeWithTag("whats_new_got_it_button").performClick()

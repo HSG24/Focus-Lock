@@ -78,15 +78,15 @@ fun ThemeBackdropLayer(
                 val shiftX = (driftPhase - 0.5f) * w * 0.07f
                 val shiftY = (driftPhase - 0.5f) * h * 0.035f
 
-                // Crisp cyan-indigo upper liquid glass aurora bloom (scrolls with page)
-                val upperCenter = Offset(w * 0.28f + shiftX, h * 0.12f + shiftY - scrollOffsetPx)
+                // Expressive upper pearl-slate optical light bloom (scrolls with page)
+                val upperCenter = Offset(w * 0.34f + shiftX, h * 0.13f + shiftY - scrollOffsetPx)
                 val upperRadius = (maxOf(w, h) * 0.62f).coerceAtLeast(1f)
                 if (upperCenter.y + upperRadius > 0f) {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0x2838BDF8),
-                                Color(0x12818CF8),
+                                Color(0x2493A9CA),
+                                Color(0x0E4A5A75),
                                 Color.Transparent
                             ),
                             center = upperCenter,
@@ -97,14 +97,14 @@ fun ThemeBackdropLayer(
                     )
                 }
 
-                // Counter-balanced mid-right translucent indigo-ice sheen
-                val midCenter = Offset(w * 0.86f - shiftX * 0.7f, h * 0.46f - shiftY)
+                // Soft counter-balanced mid-right smoked-silver sheen
+                val midCenter = Offset(w * 0.84f - shiftX * 0.7f, h * 0.48f - shiftY)
                 val midRadius = (maxOf(w, h) * 0.46f).coerceAtLeast(1f)
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color(0x1C818CF8),
-                            Color(0x0838BDF8),
+                            Color(0x166A7D9B),
+                            Color(0x062D3748),
                             Color.Transparent
                         ),
                         center = midCenter,
@@ -121,8 +121,8 @@ fun ThemeBackdropLayer(
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0x1E38BDF8),
-                                Color(0x091D4ED8),
+                                Color(0x1B7B8FAD),
+                                Color(0x08384457),
                                 Color.Transparent
                             ),
                             center = lowerCenter,
@@ -449,17 +449,18 @@ fun ThemedHeroOrbitFrame(
 
             when (palette.theme) {
                 AppVisualTheme.LIQUID_GLASS -> {
+                    // Single serene frosted pearl specular orbit ring + twin opposing light glints
                     drawCircle(
                         brush = Brush.sweepGradient(
-                            0.0f to Color(0xFF38BDF8).copy(alpha = 0.04f),
-                            0.25f to Color(0xFF38BDF8).copy(alpha = 0.24f + slowPhase * 0.06f),
-                            0.55f to Color.White.copy(alpha = 0.05f),
-                            0.80f to Color(0xFF818CF8).copy(alpha = 0.20f),
-                            1.0f to Color(0xFF38BDF8).copy(alpha = 0.04f)
+                            0.0f to Color.White.copy(alpha = 0.03f),
+                            0.25f to Color.White.copy(alpha = 0.16f + slowPhase * 0.05f),
+                            0.55f to Color.White.copy(alpha = 0.03f),
+                            0.80f to Color(0xFFD5E2F5).copy(alpha = 0.14f),
+                            1.0f to Color.White.copy(alpha = 0.03f)
                         ),
                         radius = outerR,
                         center = Offset(cx, cy),
-                        style = Stroke(width = 0.85.dp.toPx())
+                        style = Stroke(width = 0.75.dp.toPx())
                     )
                     val moteAngles = floatArrayOf(-44f, 136f)
                     moteAngles.forEachIndexed { idx, deg ->
@@ -467,14 +468,13 @@ fun ThemedHeroOrbitFrame(
                         val mx = cx + (outerR * cos(rad)).toFloat()
                         val my = cy + (outerR * sin(rad)).toFloat()
                         drawCircle(
-                            color = (if (idx == 0) Color(0xFF38BDF8) else Color(0xFF818CF8))
-                                .copy(alpha = 0.22f + slowPhase * 0.14f),
-                            radius = 3.5.dp.toPx(),
+                            color = Color.White.copy(alpha = 0.16f + slowPhase * 0.12f),
+                            radius = 3.2.dp.toPx(),
                             center = Offset(mx, my)
                         )
                         drawCircle(
-                            color = Color(0xFFE0F2FE).copy(alpha = 0.84f),
-                            radius = 1.25.dp.toPx(),
+                            color = Color(0xFFEAF1FC).copy(alpha = 0.76f),
+                            radius = 1.2.dp.toPx(),
                             center = Offset(mx, my)
                         )
                     }
@@ -729,10 +729,10 @@ fun ThemedTimerRing(
                     if (clamped > 0f) {
                         drawArc(
                             brush = Brush.sweepGradient(
-                                0.0f to Color(0xFF38BDF8),
-                                0.42f to Color(0xFFE0F2FE),
-                                0.78f to Color(0xFF818CF8),
-                                1.0f to Color(0xFF38BDF8)
+                                0.0f to Color(0xFF6B7890),
+                                0.45f to Color(0xFFE3ECF9),
+                                0.85f to Color(0xFF9FB0CA),
+                                1.0f to Color(0xFF6B7890)
                             ),
                             startAngle = -90f,
                             sweepAngle = 360f * clamped,
@@ -746,13 +746,13 @@ fun ThemedTimerRing(
                         val tipX = cx + (radius * cos(tipRad)).toFloat()
                         val tipY = cy + (radius * sin(tipRad)).toFloat()
                         drawCircle(
-                            color = Color(0xFF38BDF8).copy(alpha = 0.30f + ambientPulse * 0.18f),
-                            radius = (6.2f + ambientPulse * 1.4f).dp.toPx(),
+                            color = Color(0xFFDDE8FA).copy(alpha = 0.22f + ambientPulse * 0.14f),
+                            radius = (5.8f + ambientPulse * 1.4f).dp.toPx(),
                             center = Offset(tipX, tipY)
                         )
                         drawCircle(
-                            color = Color(0xFFEAF7FF),
-                            radius = 2.7.dp.toPx(),
+                            color = Color(0xFFF4F8FF),
+                            radius = 2.6.dp.toPx(),
                             center = Offset(tipX, tipY)
                         )
                     }
@@ -972,10 +972,10 @@ fun ThemeMiniArtPreview(
 
         when (theme) {
             AppVisualTheme.LIQUID_GLASS -> {
-                // Soft cyan-indigo frosted optical glow
+                // Soft smoked optical glow
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0x4238BDF8), Color(0x16818CF8), Color.Transparent),
+                        colors = listOf(Color(0x368BA2C2), Color.Transparent),
                         center = Offset(w * 0.26f, h * 0.34f),
                         radius = maxOf(w, h) * 0.65f
                     ),
@@ -990,7 +990,7 @@ fun ThemeMiniArtPreview(
                 drawPath(
                     path = mistPath,
                     brush = Brush.horizontalGradient(
-                        listOf(Color.Transparent, Color(0xFF38BDF8).copy(alpha = 0.28f), Color.Transparent)
+                        listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent)
                     ),
                     style = Stroke(width = 0.8.dp.toPx(), cap = StrokeCap.Round)
                 )
@@ -1000,13 +1000,13 @@ fun ThemeMiniArtPreview(
                 val r = minOf(w, h) * 0.27f
                 drawCircle(
                     brush = Brush.verticalGradient(
-                        listOf(Color(0xFF38BDF8).copy(alpha = 0.18f), Color(0xFF070C18))
+                        listOf(Color.White.copy(alpha = 0.16f), Color(0xFF0A0D14))
                     ),
                     radius = r,
                     center = Offset(cx, cy)
                 )
                 drawArc(
-                    brush = Brush.sweepGradient(listOf(Color(0xFF38BDF8), Color(0xFFE0F2FE), Color(0xFF818CF8))),
+                    brush = Brush.sweepGradient(listOf(Color(0xFF7B8CA6), Color(0xFFEAF2FF), Color(0xFF7B8CA6))),
                     startAngle = -90f,
                     sweepAngle = 240f,
                     useCenter = false,
@@ -1021,7 +1021,7 @@ fun ThemeMiniArtPreview(
                 val cardY = (h - cardH) * 0.46f
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        listOf(Color(0xFF38BDF8).copy(alpha = 0.15f), Color(0xCC0D1322))
+                        listOf(Color.White.copy(alpha = 0.11f), Color(0xCC0D1119))
                     ),
                     topLeft = Offset(cardX, cardY),
                     size = Size(cardW, cardH),
@@ -1029,7 +1029,7 @@ fun ThemeMiniArtPreview(
                 )
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        listOf(Color(0xFFE0F2FE).copy(alpha = 0.36f), Color.Transparent)
+                        listOf(Color.White.copy(alpha = 0.26f), Color.Transparent)
                     ),
                     topLeft = Offset(cardX, cardY),
                     size = Size(cardW, cardH),
@@ -1037,13 +1037,13 @@ fun ThemeMiniArtPreview(
                     style = Stroke(width = 0.8.dp.toPx())
                 )
                 drawRoundRect(
-                    color = Color(0xFF38BDF8).copy(alpha = 0.82f),
+                    color = Color(0xFFD5DFEE).copy(alpha = 0.72f),
                     topLeft = Offset(cardX + 8.dp.toPx(), cardY + cardH * 0.34f),
                     size = Size(cardW * 0.56f, 2.8.dp.toPx()),
                     cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                 )
                 drawRoundRect(
-                    color = Color(0xFF818CF8).copy(alpha = 0.48f),
+                    color = Color(0xFF8C9BB4).copy(alpha = 0.38f),
                     topLeft = Offset(cardX + 8.dp.toPx(), cardY + cardH * 0.62f),
                     size = Size(cardW * 0.36f, 2.2.dp.toPx()),
                     cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())

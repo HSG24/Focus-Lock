@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -117,7 +118,7 @@ fun StatsSubjectFilterStrip(
                 modifier = Modifier.size(13.dp)
             )
             Text(
-                text = "All Work",
+                text = "All",
                 fontSize = 11.5.sp,
                 fontWeight = if (allSelected) FontWeight.Bold else FontWeight.Medium,
                 color = if (allSelected) palette.onPrimary else palette.textSecondary
@@ -127,7 +128,6 @@ fun StatsSubjectFilterStrip(
         subjects.forEach { sub ->
             val selected = selectedSubjectId == sub.id
             val subColor = remember(sub.colorHex) { Color(sub.colorHex) }
-            val periodMs = breakdownMap[sub.id]?.totalMs ?: 0L
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -162,14 +162,6 @@ fun StatsSubjectFilterStrip(
                     color = if (selected) palette.textPrimary else palette.textSecondary,
                     maxLines = 1
                 )
-                if (periodMs > 0L) {
-                    Text(
-                        text = FocusStatsRepository.formatDurationShort(periodMs),
-                        fontFamily = JetBrainsMono,
-                        fontSize = 10.sp,
-                        color = subColor
-                    )
-                }
             }
         }
     }
@@ -212,7 +204,7 @@ fun StatsSubjectBreakdownCard(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "WORK & SUBJECTS",
+                    text = "SUBJECTS",
                     fontFamily = JetBrainsMono,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -548,11 +540,18 @@ fun StatsTimeOfDayRhythmCard(
     }
 
     val slots = listOf(
-        Triple("Morning", "5a–12p", distribution.morningMs to Icons.Outlined.WbTwilight),
-        Triple("Afternoon", "12p–5p", distribution.afternoonMs to Icons.Outlined.LightMode),
-        Triple("Evening", "5p–9p", distribution.eveningMs to Icons.Outlined.WbSunny),
-        Triple("Night", "9p–5a", distribution.nightMs to Icons.Outlined.NightsStay)
+        Triple("Morning", distribution.morningMs, Icons.Outlined.WbTwilight),
+        Triple("Afternoon", distribution.afternoonMs, Icons.Outlined.LightMode),
+        Triple("Evening", distribution.eveningMs, Icons.Outlined.WbSunny),
+        Triple("Night", distribution.nightMs, Icons.Outlined.NightsStay)
     )
+    val maxBucketMs = maxOf(
+        distribution.morningMs,
+        distribution.afternoonMs,
+        distribution.eveningMs,
+        distribution.nightMs
+    )
+    val tileShape = remember { RoundedCornerShape(22.dp) }
 
     Column(
         modifier = modifier
@@ -598,63 +597,66 @@ fun StatsTimeOfDayRhythmCard(
             }
         }
 
-        Row(
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            slots.forEach { (title, range, pair) ->
-                val (ms, icon) = pair
-                val share = if (distribution.totalMs > 0L) (ms / total).coerceIn(0f, 1f) else 0f
-                val isDominant = distribution.totalMs > 0L && ms == maxOf(
-                    distribution.morningMs,
-                    distribution.afternoonMs,
-                    distribution.eveningMs,
-                    distribution.nightMs
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(
-                            if (isDominant) palette.primary.copy(alpha = 0.12f)
-                            else palette.surfaceElevated.copy(alpha = 0.68f)
-                        )
-                        .border(
-                            0.75.dp,
-                            if (isDominant) palette.primary.copy(alpha = 0.48f) else palette.border.copy(alpha = 0.55f),
-                            RoundedCornerShape(16.dp)
-                        )
-                        .padding(horizontal = 8.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
+            slots.chunked(2).forEach { pairRow ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = if (isDominant) palette.primary else palette.textSecondary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "${(share * 100 * reveal.value).toInt()}%",
-                        fontFamily = palette.numeralFont,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isDominant) palette.primary else palette.textPrimary
-                    )
-                    Text(
-                        text = title,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = palette.textPrimary,
-                        maxLines = 1
-                    )
-                    Text(
-                        text = range,
-                        fontFamily = JetBrainsMono,
-                        fontSize = 8.5.sp,
-                        color = palette.textSecondary,
-                        maxLines = 1
-                    )
+                    pairRow.forEach { (title, ms, icon) ->
+                        val share = if (distribution.totalMs > 0L) (ms / total).coerceIn(0f, 1f) else 0f
+                        val isDominant = distribution.totalMs > 0L && ms == maxBucketMs
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .aspectRatio(1.18f)
+                                .clip(tileShape)
+                                .background(
+                                    if (isDominant) palette.primary.copy(alpha = 0.12f)
+                                    else palette.surfaceElevated.copy(alpha = 0.68f)
+                                )
+                                .border(
+                                    0.85.dp,
+                                    if (isDominant) palette.primary.copy(alpha = 0.48f) else palette.border.copy(alpha = 0.55f),
+                                    tileShape
+                                )
+                                .padding(horizontal = 12.dp, vertical = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (isDominant) palette.primary else palette.textSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "${(share * 100 * reveal.value).toInt()}%",
+                                fontFamily = palette.numeralFont,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isDominant) palette.primary else palette.textPrimary
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = title,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.textPrimary,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = FocusStatsRepository.formatDurationShort(ms),
+                                fontFamily = JetBrainsMono,
+                                fontSize = 10.sp,
+                                color = if (isDominant) palette.primary else palette.textSecondary
+                            )
+                        }
+                    }
                 }
             }
         }

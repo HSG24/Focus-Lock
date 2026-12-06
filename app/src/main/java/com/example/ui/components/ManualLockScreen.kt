@@ -41,13 +41,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.LocalFireDepartment
@@ -75,8 +73,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -762,47 +758,27 @@ internal fun ManualUnlockQuizStage(
         }
     }
 
-    // When the centered compact Quiz Cat island is active, clear the entire cat capsule
-    // cleanly so there is zero overlap between the cat dock and the progress rail / card rim.
+    // When the centered compact Quiz Cat island is active, the top-left & top-right corners
+    // beside the cat are 100% open & tappable! Pin `← Lock` and `1 / 10` cleanly at the very top
+    // flanking the cat, then place the progress track & question card neatly right underneath the cat.
     val catClearanceDp = if (hasQuizJudgeCat) {
-        (settingsState.dynamicIslandTopOffsetDp + settingsState.dynamicIslandHeightDp + 84)
-            .coerceIn(112, 148).dp
+        (settingsState.dynamicIslandTopOffsetDp + settingsState.dynamicIslandHeightDp + 66)
+            .coerceIn(96, 134).dp
     } else {
-        10.dp
+        8.dp
     }
-
-    val headerPillRadius = when {
-        palette.isNothingDot -> 14.dp
-        palette.isSolarAmber -> 12.dp
-        else -> 50.dp
-    }
-    val headerPillBg = if (palette.isLiquidGlass) {
-        palette.surface.copy(alpha = 0.78f)
-    } else {
-        palette.surfaceElevated
-    }
-    val pulseTransition = rememberInfiniteTransition(label = "quiz_caret_pulse")
-    val caretAlpha by pulseTransition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(680, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "quiz_caret_alpha"
-    )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp)
             .testTag("manual_unlock_quiz_stage"),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Symmetrical Top Header flanking the centered Quiz Cat island (or showing step bar when off)
+        // Top Header pinned right at the top of the screen (flanking the centered Quiz Cat island!)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -810,17 +786,22 @@ internal fun ManualUnlockQuizStage(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            val pillShape = RoundedCornerShape(headerPillRadius)
-            val pillBorder = palette.border
+            val pillShape = RoundedCornerShape(50)
+            val pillBg = if (palette.isLiquidGlass) {
+                Color(0x99161B28)
+            } else {
+                Color(0xFF171820)
+            }
+            val pillBorder = Color.White.copy(alpha = 0.16f)
 
             Row(
                 modifier = Modifier
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 42.dp)
                     .clip(pillShape)
-                    .background(headerPillBg, pillShape)
+                    .background(pillBg, pillShape)
                     .border(width = 0.9.dp, color = pillBorder, shape = pillShape)
                     .clickable(onClick = onBackToLock)
-                    .padding(horizontal = 13.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
                     .testTag("quiz_back_to_lock_button"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -840,34 +821,15 @@ internal fun ManualUnlockQuizStage(
                 )
             }
 
-            if (!hasQuizJudgeCat) {
-                Text(
-                    text = "UNLOCK CHALLENGE",
-                    fontFamily = JetBrainsMono,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.6.sp,
-                    color = palette.textSecondary.copy(alpha = 0.72f),
-                    maxLines = 1
-                )
-            }
-
             Row(
                 modifier = Modifier
-                    .heightIn(min = 40.dp)
+                    .heightIn(min = 42.dp)
                     .clip(pillShape)
-                    .background(headerPillBg, pillShape)
-                    .border(width = 0.9.dp, color = palette.primary.copy(alpha = 0.45f), shape = pillShape)
+                    .background(pillBg, pillShape)
+                    .border(width = 0.9.dp, color = palette.primary.copy(alpha = 0.42f), shape = pillShape)
                     .padding(horizontal = 14.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(if (isCelebratingFinalAnswer) palette.success else palette.primary)
-                )
                 Text(
                     text = "${questionIndex + 1}/$totalQuestions",
                     fontFamily = JetBrainsMono,
@@ -880,7 +842,7 @@ internal fun ManualUnlockQuizStage(
             }
         }
 
-        // Scrollable Question Region sitting symmetrically beneath Quiz Cat + segmented step bar
+        // Scrollable Question Region sitting cleanly beneath the compact Quiz Cat
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -888,39 +850,9 @@ internal fun ManualUnlockQuizStage(
                 .widthIn(max = 420.dp)
                 .verticalScroll(scrollState),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(11.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Spacer(modifier = Modifier.height(catClearanceDp))
-
-            // Symmetrical 10-step Segmented Progress Rail
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                for (stepIdx in 0 until totalQuestions) {
-                    val isDone = stepIdx < questionIndex || isCelebratingFinalAnswer
-                    val isCurrent = stepIdx == questionIndex && !isCelebratingFinalAnswer
-                    val barColor by animateColorAsState(
-                        targetValue = when {
-                            isDone -> palette.primary
-                            isCurrent -> palette.primary.copy(alpha = 0.90f)
-                            else -> palette.textSecondary.copy(alpha = 0.16f)
-                        },
-                        animationSpec = tween(220),
-                        label = "quiz_step_$stepIdx"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(if (isCurrent) 5.dp else 3.5.dp)
-                            .clip(CircleShape)
-                            .background(barColor)
-                    )
-                }
-            }
 
             if (!warningBannerText.isNullOrBlank()) {
                 val warnShape = RoundedCornerShape(50)
@@ -943,7 +875,7 @@ internal fun ManualUnlockQuizStage(
                 }
             }
 
-            // Elevated Symmetrical Question Monolith Card
+            // Elevated Question Monolith Card
             AnimatedContent(
                 targetState = question,
                 transitionSpec = {
@@ -952,43 +884,26 @@ internal fun ManualUnlockQuizStage(
                 },
                 label = "quiz_question_card"
             ) { q ->
-                val cardCorner = when {
-                    palette.isNothingDot -> 24.dp
-                    palette.isSolarAmber -> 22.dp
-                    else -> 28.dp
-                }
                 SanctuaryMonolithCard(
                     palette = palette,
-                    cornerRadius = cardCorner,
-                    contentPaddingHorizontal = 18.dp,
-                    contentPaddingVertical = 18.dp,
+                    cornerRadius = 28.dp,
+                    contentPaddingHorizontal = 20.dp,
+                    contentPaddingVertical = 20.dp,
                     verticalSpacing = 12.dp,
-                    accentRim = when {
-                        isCelebratingFinalAnswer -> palette.success.copy(alpha = 0.8f)
-                        errorMessage != null -> palette.error.copy(alpha = 0.85f)
-                        else -> palette.borderHighlight
-                    },
+                    accentRim = if (errorMessage != null) palette.error else palette.borderHighlight,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("quiz_question_card")
                 ) {
-                    // Balanced Category Eyebrow Pill
-                    val catShape = RoundedCornerShape(if (palette.isLiquidGlass) 50.dp else 10.dp)
-                    Row(
+                    // Category eyebrow pill
+                    val catShape = RoundedCornerShape(50)
+                    Box(
                         modifier = Modifier
                             .clip(catShape)
-                            .background(palette.primary.copy(alpha = 0.14f), catShape)
-                            .border(0.85.dp, palette.primary.copy(alpha = 0.36f), catShape)
-                            .padding(horizontal = 12.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            .background(palette.primary.copy(alpha = 0.16f), catShape)
+                            .border(0.85.dp, palette.primary.copy(alpha = 0.42f), catShape)
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(palette.primary)
-                        )
                         Text(
                             text = q.category.uppercase(Locale.US),
                             fontFamily = JetBrainsMono,
@@ -1009,112 +924,34 @@ internal fun ManualUnlockQuizStage(
                         modifier = Modifier.testTag("quiz_question_hint")
                     )
 
-                    val bulletTokens = remember(q.prompt) {
-                        if (q.prompt.contains("•")) {
-                            q.prompt.split("•").map { it.trim() }.filter { it.isNotEmpty() }
-                        } else {
-                            emptyList()
-                        }
-                    }
-
-                    if (bulletTokens.size >= 2) {
-                        // Symmetrical 2-column token grid — eliminates ragged trailing bullets!
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp)
-                                .semantics { contentDescription = q.prompt }
-                                .testTag("quiz_question_prompt"),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val tokenRows = bulletTokens.chunked(2)
-                            tokenRows.forEach { rowTokens ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    rowTokens.forEach { token ->
-                                        val tileRadius = if (palette.isLiquidGlass) 14.dp else 11.dp
-                                        val tileShape = RoundedCornerShape(tileRadius)
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .heightIn(min = 46.dp)
-                                                .clip(tileShape)
-                                                .background(
-                                                    palette.surfaceElevated.copy(alpha = if (palette.isLiquidGlass) 0.72f else 0.94f),
-                                                    tileShape
-                                                )
-                                                .border(0.85.dp, palette.border, tileShape)
-                                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = token,
-                                                fontFamily = JetBrainsMono,
-                                                fontSize = if (token.length > 9) 13.5.sp else 15.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                letterSpacing = 0.8.sp,
-                                                color = palette.textPrimary,
-                                                textAlign = TextAlign.Center,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                    if (rowTokens.size == 1) {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = q.prompt,
-                                fontFamily = JetBrainsMono,
-                                fontSize = if (q.prompt.length > 22) 20.sp else 27.sp,
-                                lineHeight = 33.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = if (q.prompt.length <= 14) 2.2.sp else 0.4.sp,
-                                color = palette.textPrimary,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("quiz_question_prompt")
-                            )
-                        }
-                    }
+                    Text(
+                        text = q.prompt,
+                        fontFamily = JetBrainsMono,
+                        fontSize = if (q.prompt.length > 22) 20.sp else 26.sp,
+                        lineHeight = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = if (q.prompt.length <= 14) 2.2.sp else 0.4.sp,
+                        color = palette.textPrimary,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .testTag("quiz_question_prompt")
+                    )
 
                     ThemedDivider(palette = palette)
 
-                    // Crisp High-Contrast Answer Input Box with spring shake & inline clear
-                    val answerCorner = when {
-                        palette.isNothingDot -> 14.dp
-                        palette.isSolarAmber -> 12.dp
-                        else -> 18.dp
-                    }
-                    val answerShape = RoundedCornerShape(answerCorner)
-                    val targetAnswerBorder = when {
-                        isCelebratingFinalAnswer -> palette.success.copy(alpha = 0.95f)
+                    // Crisp High-Contrast Answer Input Box (with spring shake on wrong answer)
+                    val answerShape = RoundedCornerShape(18.dp)
+                    val answerBorder = when {
                         errorMessage != null -> palette.error.copy(alpha = 0.92f)
                         userInput.isNotEmpty() -> palette.primary.copy(alpha = 0.88f)
-                        else -> palette.border.copy(alpha = 0.95f)
+                        else -> Color.White.copy(alpha = 0.22f)
                     }
-                    val answerBorder by animateColorAsState(
-                        targetValue = targetAnswerBorder,
-                        animationSpec = tween(180),
-                        label = "quiz_answer_border"
-                    )
                     val answerBg = if (palette.isLiquidGlass) {
-                        palette.surface.copy(alpha = 0.76f)
+                        Color(0x880B0F1A)
                     } else {
-                        palette.surfaceElevated
+                        Color(0xFF13141C)
                     }
 
                     Box(
@@ -1125,76 +962,30 @@ internal fun ManualUnlockQuizStage(
                             .clip(answerShape)
                             .background(answerBg, answerShape)
                             .border(width = 1.35.dp, color = answerBorder, shape = answerShape)
-                            .padding(horizontal = 14.dp)
+                            .padding(horizontal = 16.dp)
                             .testTag("quiz_answer_display"),
                         contentAlignment = Alignment.Center
                     ) {
                         if (userInput.isEmpty()) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = "TAP ANSWER BELOW",
-                                    fontFamily = JetBrainsMono,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    letterSpacing = 1.8.sp,
-                                    color = palette.textSecondary.copy(alpha = 0.68f)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .width(2.dp)
-                                        .height(16.dp)
-                                        .background(palette.primary.copy(alpha = caretAlpha))
-                                )
-                            }
+                            Text(
+                                text = "TAP ANSWER BELOW",
+                                fontFamily = JetBrainsMono,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                letterSpacing = 1.8.sp,
+                                color = palette.textSecondary.copy(alpha = 0.72f)
+                            )
                         } else {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 28.dp)
-                            ) {
-                                Text(
-                                    text = userInput,
-                                    fontFamily = JetBrainsMono,
-                                    fontSize = if (userInput.length > 10) 19.sp else 23.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 3.0.sp,
-                                    color = if (errorMessage != null) palette.error else palette.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .padding(start = 4.dp)
-                                        .width(2.dp)
-                                        .height(20.dp)
-                                        .background(palette.primary.copy(alpha = caretAlpha))
-                                )
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.textSecondary.copy(alpha = 0.14f))
-                                    .clickable {
-                                        if (hapticKeypad) haptics.tap()
-                                        onInputChange("")
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Clear answer",
-                                    tint = palette.textSecondary,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
+                            Text(
+                                text = userInput,
+                                fontFamily = JetBrainsMono,
+                                fontSize = 23.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 3.2.sp,
+                                color = if (errorMessage != null) palette.error else palette.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
 
