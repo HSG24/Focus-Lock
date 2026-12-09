@@ -487,7 +487,9 @@ class StatsRepositoryAndUiTest {
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_section_new").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("NEW").assertIsDisplayed()
-        composeRule.onNodeWithText("Work & subject selection on Home, Lock Screen & Schedules").assertIsDisplayed()
+        composeRule.onNodeWithText("Thermal Focus Receipt share card & plain-text copy")
+            .performScrollTo()
+            .assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_previous_toggle").assertDoesNotExist()
 
         composeRule.onNodeWithTag("whats_new_got_it_button").performClick()

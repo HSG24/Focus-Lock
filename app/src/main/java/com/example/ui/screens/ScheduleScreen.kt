@@ -434,7 +434,7 @@ private fun SchedulesListContent(
                     )
                 }
                 Text(
-                    text = "Strict countdown locks unlock at end time and skip if an OTP lock is active.",
+                    text = "Scheduled locks hold until end time (or early 10-question unlock, -300 XP) and skip today if a manual focus session is active.",
                     style = MaterialTheme.typography.bodyMedium,
                     fontSize = 11.5.sp,
                     color = palette.textSecondary,

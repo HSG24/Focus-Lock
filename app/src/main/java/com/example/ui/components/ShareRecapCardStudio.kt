@@ -1,27 +1,26 @@
 package com.example.ui.components
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.LinearGradient
+import android.graphics.DashPathEffect
 import android.graphics.Paint
-import android.graphics.RadialGradient
-import android.graphics.RectF
-import android.graphics.Shader
+import android.graphics.Path
 import android.graphics.Typeface
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -44,6 +44,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,22 +61,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.BuildConfig
 import com.example.R
 import com.example.Session
+import com.example.data.FocusSubject
+import com.example.data.FocusSubjectRepository
 import com.example.data.FocusXpState
-import com.example.ui.theme.AppVisualTheme
+import com.example.data.NotificationBlockerRepository
 import com.example.ui.theme.DotGothic16
-import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
 import kotlinx.coroutines.Dispatchers
@@ -88,6 +99,7 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 enum class RecapCardTheme(val label: String) {
@@ -115,8 +127,12 @@ data class RecapCardData(
     val goalPercent: Int,
     val currentStreak: Int,
     val longestSessionMs: Long,
-    /** Last 35 days normalized intensity 0..3 ending on the anchor date */
-    val miniHeatmapLevels: List<Int>
+    val miniHeatmapLevels: List<Int>,
+    val subjectName: String = "General",
+    val xpEarned: Int = 0,
+    val notificationsSilenced: Int = 0,
+    val lockMode: String = "MANUAL",
+    val receiptCode: String = "FL-849201"
 )
 
 @Immutable
@@ -129,87 +145,19 @@ data class RecapCardOptions(
 
 object ShareRecapCardRenderer {
 
-    private data class CardColors(
-        val bgTop: Int,
-        val bgBottom: Int,
-        val panel: Int,
-        val accent: Int,
-        val textPrimary: Int,
-        val textSecondary: Int,
-        val dotInactive: Int,
-        val dotMid: Int
-    )
-
-    private fun resolveColors(theme: RecapCardTheme): CardColors = when (theme) {
-        RecapCardTheme.NOTHING_MONO -> CardColors(
-            bgTop = android.graphics.Color.parseColor("#0C0C0F"),
-            bgBottom = android.graphics.Color.parseColor("#16161B"),
-            panel = android.graphics.Color.parseColor("#1E1E24"),
-            accent = android.graphics.Color.parseColor("#D71921"),
-            textPrimary = android.graphics.Color.WHITE,
-            textSecondary = android.graphics.Color.parseColor("#9B9BA6"),
-            dotInactive = android.graphics.Color.parseColor("#2B2B33"),
-            dotMid = android.graphics.Color.parseColor("#B0B0BC")
-        )
-        RecapCardTheme.LIQUID_GLASS -> {
-            val p = FocusThemePalette.from(AppVisualTheme.LIQUID_GLASS)
-            CardColors(
-                bgTop = android.graphics.Color.parseColor("#0A0D14"),
-                bgBottom = android.graphics.Color.parseColor("#161D2B"),
-                panel = android.graphics.Color.parseColor("#202838"),
-                accent = p.primary.toArgb(),
-                textPrimary = p.textPrimary.toArgb(),
-                textSecondary = p.textSecondary.toArgb(),
-                dotInactive = android.graphics.Color.parseColor("#2B3447"),
-                dotMid = android.graphics.Color.parseColor("#9DB2CE")
-            )
-        }
-        RecapCardTheme.CRIMSON -> {
-            val p = FocusThemePalette.from(AppVisualTheme.NOTHING_DOT)
-            CardColors(
-                bgTop = p.background.toArgb(),
-                bgBottom = android.graphics.Color.parseColor("#1B0B0E"),
-                panel = p.surfaceElevated.toArgb(),
-                accent = p.primary.toArgb(),
-                textPrimary = p.textPrimary.toArgb(),
-                textSecondary = p.textSecondary.toArgb(),
-                dotInactive = android.graphics.Color.parseColor("#2C2225"),
-                dotMid = android.graphics.Color.parseColor("#C98A90")
-            )
-        }
-        RecapCardTheme.AMBER -> {
-            val p = FocusThemePalette.from(AppVisualTheme.SOLAR_AMBER)
-            CardColors(
-                bgTop = p.background.toArgb(),
-                bgBottom = android.graphics.Color.parseColor("#1D160B"),
-                panel = p.surfaceElevated.toArgb(),
-                accent = p.primary.toArgb(),
-                textPrimary = p.textPrimary.toArgb(),
-                textSecondary = p.textSecondary.toArgb(),
-                dotInactive = android.graphics.Color.parseColor("#2F281C"),
-                dotMid = android.graphics.Color.parseColor("#D5B278")
-            )
-        }
-        RecapCardTheme.SAGE -> {
-            CardColors(
-                bgTop = android.graphics.Color.parseColor("#070908"),
-                bgBottom = android.graphics.Color.parseColor("#0E1A16"),
-                panel = android.graphics.Color.parseColor("#1C2420"),
-                accent = android.graphics.Color.parseColor("#8EC2A1"),
-                textPrimary = android.graphics.Color.parseColor("#F4F7F4"),
-                textSecondary = android.graphics.Color.parseColor("#9EADA4"),
-                dotInactive = android.graphics.Color.parseColor("#22302B"),
-                dotMid = android.graphics.Color.parseColor("#8AB8A6")
-            )
-        }
-    }
+    private val receiptPaperColor = Color(0xFFF3F0EA)
+    private val receiptInkDark = Color(0xFF0A0A0A)
+    private val receiptInkMuted = Color(0xFF5D5A54)
+    private val receiptCrimson = Color(0xFFE11D48)
 
     fun buildRecapData(
         sessions: List<Session>,
         xpState: FocusXpState,
         dailyGoalMinutes: Long,
         timeframe: RecapTimeframe,
-        customDateMs: Long? = null
+        customDateMs: Long? = null,
+        knownSubjects: List<FocusSubject> = emptyList(),
+        notificationsSilenced: Int = 0
     ): RecapCardData {
         val anchorCal = Calendar.getInstance().apply {
             if (timeframe == RecapTimeframe.CUSTOM && customDateMs != null) {
@@ -279,6 +227,23 @@ object ShareRecapCardRenderer {
             }
         }
 
+        val topSubjectId = filtered
+            .groupBy { it.subjectId?.ifBlank { "general" } ?: "general" }
+            .maxByOrNull { (_, list) -> list.sumOf { it.duration } }
+            ?.key ?: "general"
+        val resolvedSubject = knownSubjects.firstOrNull { it.id == topSubjectId }?.name
+            ?: if (topSubjectId.equals("general", ignoreCase = true)) "General" else topSubjectId
+
+        val startKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(startDayCal.time)
+        val endKey = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(endDayCal.time)
+        val xpFromHistory = xpState.history
+            .filter { it.dateKey in startKey..endKey && it.deltaXp > 0 }
+            .sumOf { it.deltaXp }
+        val estimatedXp = if (xpFromHistory > 0) xpFromHistory else ((totalMs / 3_600_000f) * 10f).roundToInt()
+
+        val hashSeed = abs((totalMs + filtered.size * 7919L + anchorMidnight.timeInMillis / 86_400_000L) % 900_000L) + 100_000L
+        val receiptId = "FL-${hashSeed.toString().padStart(6, '0')}"
+
         return RecapCardData(
             timeframeLabel = timeframeChip,
             dateRangeLabel = dateRangeLabel,
@@ -288,7 +253,12 @@ object ShareRecapCardRenderer {
             goalPercent = goalPct,
             currentStreak = xpState.currentStreak,
             longestSessionMs = longestSessionMs,
-            miniHeatmapLevels = miniHeatmap
+            miniHeatmapLevels = miniHeatmap,
+            subjectName = resolvedSubject,
+            xpEarned = estimatedXp,
+            notificationsSilenced = notificationsSilenced.coerceAtLeast(0),
+            lockMode = if (timeframe == RecapTimeframe.TODAY) "FOCUS SESSION" else timeframe.label.uppercase(Locale.US),
+            receiptCode = receiptId
         )
     }
 
@@ -299,14 +269,37 @@ object ShareRecapCardRenderer {
         return if (hrs > 0L) "${hrs}h ${mins}m" else "${mins}m"
     }
 
+    fun buildPlainTextReceipt(data: RecapCardData): String {
+        val silencedLine = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+            "NOTIFICATIONS SILENCED : ${data.notificationsSilenced}"
+        } else {
+            "NOTIFICATIONS SILENCED : LIVE PILL MODE"
+        }
+        return buildString {
+            appendLine("===============================")
+            appendLine("          FOCUS LOCK")
+            appendLine("   FOCUS RECEIPT · ${data.receiptCode}")
+            appendLine("   ${data.dateRangeLabel}")
+            appendLine("-------------------------------")
+            appendLine("SUBJECT                : ${data.subjectName.uppercase(Locale.US)}")
+            appendLine("DURATION               : ${formatDurationHeadline(data.totalFocusMs)}")
+            appendLine("STREAK                 : ${data.currentStreak} ${if (data.currentStreak == 1) "DAY" else "DAYS"}")
+            appendLine("XP EARNED              : +${data.xpEarned} XP")
+            appendLine(silencedLine)
+            appendLine("LOCK MODE              : ${data.lockMode}")
+            appendLine("-------------------------------")
+            appendLine("  YOUR FUTURE SELF THANKS YOU")
+            appendLine("===============================")
+        }
+    }
+
     fun renderCardBitmap(
         context: Context,
         data: RecapCardData,
         options: RecapCardOptions,
         widthPx: Int = 1080,
-        heightPx: Int = 1350
+        heightPx: Int = 1480
     ): Bitmap {
-        val colors = resolveColors(options.theme)
         val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         val s = widthPx / 1080f
@@ -318,229 +311,171 @@ object ShareRecapCardRenderer {
             ResourcesCompat.getFont(context, R.font.jetbrains_mono) ?: Typeface.MONOSPACE
         }.getOrDefault(Typeface.MONOSPACE)
 
-        // Background gradient
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f, 0f, widthPx.toFloat(), heightPx.toFloat(),
-                colors.bgTop, colors.bgBottom, Shader.TileMode.CLAMP
-            )
+        // AMOLED #0A0A0A backdrop
+        canvas.drawColor(android.graphics.Color.parseColor("#0A0A0A"))
+
+        val marginX = 96f * s
+        val topY = 90f * s
+        val bottomY = heightPx - 90f * s
+        val paperLeft = marginX
+        val paperRight = widthPx - marginX
+        val toothW = 28f * s
+        val toothH = 18f * s
+
+        // Cream Thermal Receipt Paper (#F3F0EA) with serrated zig-zag top and bottom edges
+        val paperPath = Path().apply {
+            moveTo(paperLeft, topY + toothH)
+            var x = paperLeft
+            while (x < paperRight - 1f) {
+                val midX = (x + toothW * 0.5f).coerceAtMost(paperRight)
+                val nextX = (x + toothW).coerceAtMost(paperRight)
+                lineTo(midX, topY)
+                lineTo(nextX, topY + toothH)
+                x = nextX
+            }
+            lineTo(paperRight, bottomY - toothH)
+            x = paperRight
+            while (x > paperLeft + 1f) {
+                val midX = (x - toothW * 0.5f).coerceAtLeast(paperLeft)
+                val nextX = (x - toothW).coerceAtLeast(paperLeft)
+                lineTo(midX, bottomY)
+                lineTo(nextX, bottomY - toothH)
+                x = nextX
+            }
+            close()
         }
-        canvas.drawRoundRect(
-            RectF(0f, 0f, widthPx.toFloat(), heightPx.toFloat()),
-            72f * s, 72f * s, bgPaint
-        )
 
-        // Subtle ambient glow
-        val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(
-                widthPx * 0.8f, heightPx * 0.16f, widthPx * 0.55f,
-                intArrayOf((colors.accent and 0x00FFFFFF) or 0x26000000, android.graphics.Color.TRANSPARENT),
-                floatArrayOf(0f, 1f),
-                Shader.TileMode.CLAMP
-            )
+        val paperPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#F3F0EA")
         }
-        canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), glowPaint)
+        canvas.drawPath(paperPath, paperPaint)
 
-        val pad = 84f * s
+        val inkDark = android.graphics.Color.parseColor("#0A0A0A")
+        val inkMuted = android.graphics.Color.parseColor("#5D5A54")
+        val crimson = android.graphics.Color.parseColor("#E11D48")
 
-        // Top header: Accent dot + FOCUS LOCK + timeframe pill
-        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.accent }
-        canvas.drawCircle(pad + 14f * s, pad + 26f * s, 12f * s, dotPaint)
+        val innerPad = 68f * s
+        val contentLeft = paperLeft + innerPad
+        val contentRight = paperRight - innerPad
+        val centerX = widthPx / 2f
 
-        val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = colors.textPrimary
-            textSize = 36f * s
+        // Focus Lock Geometric Emblem
+        val logoY = topY + 96f * s
+        val logoOutline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = inkDark
+            style = Paint.Style.STROKE
+            strokeWidth = 6f * s
+        }
+        canvas.drawCircle(centerX, logoY, 26f * s, logoOutline)
+        val logoDot = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = crimson }
+        canvas.drawCircle(centerX, logoY, 9f * s, logoDot)
+
+        // Dot-Matrix Brand + Receipt Code
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = inkDark
+            textSize = 48f * s
             typeface = dotFace
             isFakeBoldText = true
-            letterSpacing = 0.12f
-        }
-        canvas.drawText("FOCUS LOCK", pad + 44f * s, pad + 38f * s, brandPaint)
-
-        val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = colors.panel }
-        val chipTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = colors.accent
-            textSize = 28f * s
-            typeface = monoFace
-            isFakeBoldText = true
             textAlign = Paint.Align.CENTER
-        }
-        val chipW = 216f * s
-        val chipH = 62f * s
-        val chipRect = RectF(widthPx - pad - chipW, pad - 4f * s, widthPx - pad, pad - 4f * s + chipH)
-        canvas.drawRoundRect(chipRect, chipH / 2f, chipH / 2f, chipPaint)
-        canvas.drawText(
-            data.timeframeLabel,
-            chipRect.centerX(),
-            chipRect.centerY() - (chipTextPaint.descent() + chipTextPaint.ascent()) / 2f,
-            chipTextPaint
-        )
-
-        // Date subtitle
-        val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = colors.textSecondary
-            textSize = 32f * s
-            typeface = monoFace
-        }
-        canvas.drawText(data.dateRangeLabel, pad, pad + 116f * s, datePaint)
-
-        // Hero Focus Duration
-        val heroY = 395f * s
-        val heroLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = colors.textSecondary
-            textSize = 28f * s
-            typeface = monoFace
             letterSpacing = 0.14f
         }
-        canvas.drawText("DEEP FOCUS TIME", pad, heroY - 115f * s, heroLabelPaint)
+        canvas.drawText("FOCUS LOCK", centerX, logoY + 74f * s, headerPaint)
 
-        val heroPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = colors.textPrimary
-            textSize = 152f * s
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = inkMuted
+            textSize = 24f * s
+            typeface = monoFace
+            isFakeBoldText = true
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.08f
+        }
+        canvas.drawText("FOCUS RECEIPT · ${data.receiptCode}", centerX, logoY + 118f * s, subPaint)
+        canvas.drawText(data.dateRangeLabel.uppercase(Locale.US), centerX, logoY + 154f * s, subPaint)
+
+        val dashPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.parseColor("#C8C2B8")
+            strokeWidth = 3f * s
+            style = Paint.Style.STROKE
+            pathEffect = DashPathEffect(floatArrayOf(14f * s, 10f * s), 0f)
+        }
+
+        var cursorY = logoY + 196f * s
+        canvas.drawLine(contentLeft, cursorY, contentRight, cursorY, dashPaint)
+        cursorY += 72f * s
+
+        val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = inkMuted
+            textSize = 25f * s
+            typeface = monoFace
+            isFakeBoldText = true
+            textAlign = Paint.Align.LEFT
+        }
+        val valPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = inkDark
+            textSize = 27f * s
+            typeface = monoFace
+            isFakeBoldText = true
+            textAlign = Paint.Align.RIGHT
+        }
+
+        val silencedLabel = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+            "${data.notificationsSilenced}"
+        } else {
+            "LIVE PILL"
+        }
+        val rows = listOf(
+            "SUBJECT" to data.subjectName.uppercase(Locale.US),
+            "DURATION" to formatDurationHeadline(data.totalFocusMs).uppercase(Locale.US),
+            "STREAK" to "${data.currentStreak} ${if (data.currentStreak == 1) "DAY" else "DAYS"}",
+            "XP EARNED" to "+${data.xpEarned} XP",
+            "NOTIFICATIONS SILENCED" to silencedLabel,
+            "LOCK MODE" to data.lockMode
+        )
+
+        rows.forEach { (k, v) ->
+            canvas.drawText(k, contentLeft, cursorY, keyPaint)
+            canvas.drawText(v, contentRight, cursorY, valPaint)
+            cursorY += 66f * s
+            canvas.drawLine(contentLeft, cursorY - 26f * s, contentRight, cursorY - 26f * s, dashPaint)
+            cursorY += 24f * s
+        }
+
+        cursorY += 16f * s
+        val signOffPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = inkDark
+            textSize = 27f * s
             typeface = dotFace
             isFakeBoldText = true
-        }
-        val headline = formatDurationHeadline(data.totalFocusMs)
-        canvas.drawText(headline, pad, heroY + 25f * s, heroPaint)
-
-        val sessionsText = "${data.sessionCount} ${if (data.sessionCount == 1) "session" else "sessions"} completed"
-        canvas.drawText(sessionsText, pad, heroY + 96f * s, datePaint)
-
-        var cursorY = heroY + 175f * s
-
-        // Goal progress capsule bar
-        if (options.showGoalProgress) {
-            val panelRect = RectF(pad, cursorY, widthPx - pad, cursorY + 170f * s)
-            canvas.drawRoundRect(panelRect, 48f * s, 48f * s, chipPaint)
-
-            val labelP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = colors.textSecondary
-                textSize = 26f * s
-                typeface = monoFace
-            }
-            val pctP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = colors.accent
-                textSize = 34f * s
-                typeface = dotFace
-                isFakeBoldText = true
-                textAlign = Paint.Align.RIGHT
-            }
-            canvas.drawText("GOAL PROGRESS", pad + 42f * s, cursorY + 62f * s, labelP)
-            canvas.drawText("${data.goalPercent}%", widthPx - pad - 42f * s, cursorY + 64f * s, pctP)
-
-            // 24 dotted capsules
-            val barLeft = pad + 42f * s
-            val barRight = widthPx - pad - 42f * s
-            val barY = cursorY + 116f * s
-            val count = 24
-            val clamped = (data.goalPercent / 100f).coerceIn(0f, 1f)
-            val filled = if (clamped > 0f) (count * clamped).roundToInt().coerceIn(1, count) else 0
-            val gap = 12f * s
-            val dotD = ((barRight - barLeft) - gap * (count - 1)) / count.toFloat()
-            val pDot = Paint(Paint.ANTI_ALIAS_FLAG)
-            for (i in 0 until count) {
-                val cx = barLeft + i * (dotD + gap) + dotD / 2f
-                pDot.color = when {
-                    filled > 0 && i == filled - 1 -> colors.accent
-                    i < filled -> colors.textPrimary
-                    else -> colors.dotInactive
-                }
-                canvas.drawCircle(cx, barY, if (i == filled - 1) dotD * 0.56f else dotD * 0.46f, pDot)
-            }
-            cursorY += 210f * s
-        }
-
-        // Streak & Best Session dual curved pills
-        if (options.showStreakAndBest) {
-            val halfGap = 24f * s
-            val cardW = (widthPx - pad * 2f - halfGap) / 2f
-            val cardH = 178f * s
-
-            val leftRect = RectF(pad, cursorY, pad + cardW, cursorY + cardH)
-            val rightRect = RectF(pad + cardW + halfGap, cursorY, widthPx - pad, cursorY + cardH)
-            canvas.drawRoundRect(leftRect, 48f * s, 48f * s, chipPaint)
-            canvas.drawRoundRect(rightRect, 48f * s, 48f * s, chipPaint)
-
-            val kPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = colors.textSecondary
-                textSize = 24f * s
-                typeface = monoFace
-            }
-            val vPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = colors.textPrimary
-                textSize = 54f * s
-                typeface = dotFace
-                isFakeBoldText = true
-            }
-            val streakLabel = "${data.currentStreak} ${if (data.currentStreak == 1) "DAY" else "DAYS"}"
-            canvas.drawText("ACTIVE STREAK", leftRect.left + 40f * s, leftRect.top + 58f * s, kPaint)
-            canvas.drawText(streakLabel, leftRect.left + 40f * s, leftRect.top + 132f * s, vPaint)
-
-            val bestLabel = if (data.longestSessionMs > 0L) {
-                formatDurationHeadline(data.longestSessionMs).uppercase(Locale.US)
-            } else {
-                "—"
-            }
-            canvas.drawText("BEST SESSION", rightRect.left + 40f * s, rightRect.top + 58f * s, kPaint)
-            canvas.drawText(bestLabel, rightRect.left + 40f * s, rightRect.top + 132f * s, vPaint)
-
-            cursorY += cardH + 40f * s
-        }
-
-        // Mini 5-week dot heatmap
-        if (options.showMiniHeatmap) {
-            val hmRect = RectF(pad, cursorY, widthPx - pad, cursorY + 230f * s)
-            canvas.drawRoundRect(hmRect, 48f * s, 48f * s, chipPaint)
-
-            val kPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = colors.textSecondary
-                textSize = 24f * s
-                typeface = monoFace
-            }
-            canvas.drawText("35-DAY CONSISTENCY", hmRect.left + 42f * s, hmRect.top + 54f * s, kPaint)
-
-            val cols = 7
-            val rows = 5
-            val gridLeft = hmRect.left + 48f * s
-            val gridRight = hmRect.right - 48f * s
-            val gridTop = hmRect.top + 82f * s
-            val gridBottom = hmRect.bottom - 30f * s
-            val cellW = (gridRight - gridLeft) / cols.toFloat()
-            val cellH = (gridBottom - gridTop) / rows.toFloat()
-            val r = minOf(cellW, cellH) * 0.31f
-            val dotP = Paint(Paint.ANTI_ALIAS_FLAG)
-            for (i in data.miniHeatmapLevels.indices) {
-                val col = i % cols
-                val row = i / cols
-                val lvl = data.miniHeatmapLevels[i]
-                dotP.color = when (lvl) {
-                    3 -> colors.accent
-                    2 -> colors.textPrimary
-                    1 -> colors.dotMid
-                    else -> colors.dotInactive
-                }
-                canvas.drawCircle(
-                    gridLeft + col * cellW + cellW / 2f,
-                    gridTop + row * cellH + cellH / 2f,
-                    r,
-                    dotP
-                )
-            }
-        }
-
-        // Minimal footer watermark
-        val footPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = colors.textSecondary
-            textSize = 26f * s
-            typeface = monoFace
             textAlign = Paint.Align.CENTER
+            letterSpacing = 0.08f
         }
-        canvas.drawText("FOCUS LOCK · DEEP FOCUS RECAP", widthPx / 2f, heightPx - 58f * s, footPaint)
+        canvas.drawText("YOUR FUTURE SELF THANKS YOU", centerX, cursorY, signOffPaint)
+
+        // Vertical Thermal Barcode Graphic
+        val barcodeTop = cursorY + 48f * s
+        val barcodeBottom = barcodeTop + 124f * s
+        val barcodeLeft = contentLeft + 24f * s
+        val barcodeRight = contentRight - 24f * s
+        val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = inkDark }
+        val seedStr = data.receiptCode.filter { it.isDigit() }.ifBlank { "849201" }
+        var bx = barcodeLeft
+        var bi = 0
+        while (bx < barcodeRight - 6f * s) {
+            val digit = seedStr[bi % seedStr.length].digitToIntOrNull() ?: 3
+            val barW = ((digit % 3) + 1) * 4.5f * s
+            val gapW = (((digit + bi) % 2) + 1) * 4.5f * s
+            if (bx + barW <= barcodeRight) {
+                canvas.drawRect(bx, barcodeTop, bx + barW, barcodeBottom, barPaint)
+            }
+            bx += barW + gapW
+            bi++
+        }
 
         return bmp
     }
 
     fun shareRecapBitmap(context: Context, bitmap: Bitmap): Result<Unit> = runCatching {
-        val file = File(context.cacheDir, "focus_lock_recap_${System.currentTimeMillis()}.png")
+        val file = File(context.cacheDir, "focus_lock_receipt_${System.currentTimeMillis()}.png")
         FileOutputStream(file).use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
         }
@@ -548,10 +483,46 @@ object ShareRecapCardRenderer {
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "image/png"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_TEXT, "My Focus Lock recap")
+            putExtra(Intent.EXTRA_TEXT, "My Focus Lock Receipt")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(shareIntent, "Share Focus Recap Card"))
+        context.startActivity(Intent.createChooser(shareIntent, "Share Focus Receipt"))
+    }
+}
+
+private class SerratedReceiptShape(
+    private val toothWidthDp: Float = 10f,
+    private val toothHeightDp: Float = 6f
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        val tw = toothWidthDp * density.density
+        val th = toothHeightDp * density.density
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(0f, th)
+            var x = 0f
+            while (x < size.width - 0.5f) {
+                val midX = (x + tw * 0.5f).coerceAtMost(size.width)
+                val nextX = (x + tw).coerceAtMost(size.width)
+                lineTo(midX, 0f)
+                lineTo(nextX, th)
+                x = nextX
+            }
+            lineTo(size.width, size.height - th)
+            x = size.width
+            while (x > 0.5f) {
+                val midX = (x - tw * 0.5f).coerceAtLeast(0f)
+                val nextX = (x - tw).coerceAtLeast(0f)
+                lineTo(midX, size.height)
+                lineTo(nextX, size.height - th)
+                x = nextX
+            }
+            close()
+        }
+        return Outline.Generic(path)
     }
 }
 
@@ -569,40 +540,44 @@ fun ShareRecapCardStudio(
     val haptics = rememberFocusHaptics()
     val scope = rememberCoroutineScope()
 
+    val subjectState by FocusSubjectRepository.observe(context).collectAsStateWithLifecycle()
+    val blockerState by NotificationBlockerRepository.observe(context).collectAsStateWithLifecycle()
+
     var timeframe by remember { mutableStateOf(RecapTimeframe.TODAY) }
     var customDateMs by remember { mutableLongStateOf(startOfLocalDay(System.currentTimeMillis())) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    var options by remember {
-        mutableStateOf(
-            RecapCardOptions(
-                theme = when (palette.theme) {
-                    AppVisualTheme.LIQUID_GLASS -> RecapCardTheme.LIQUID_GLASS
-                    AppVisualTheme.NOTHING_DOT -> RecapCardTheme.NOTHING_MONO
-                    AppVisualTheme.SOLAR_AMBER -> RecapCardTheme.AMBER
-                }
-            )
-        )
-    }
+    val options = remember { RecapCardOptions(theme = RecapCardTheme.NOTHING_MONO) }
     var isExporting by remember { mutableStateOf(false) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
 
     val todayStartMs = remember { startOfLocalDay(System.currentTimeMillis()) }
     val canStepForward = customDateMs < todayStartMs
 
-    val recapData = remember(allSessions, xpState, dailyGoalMinutes, timeframe, customDateMs) {
+    val recapData = remember(
+        allSessions,
+        xpState,
+        dailyGoalMinutes,
+        timeframe,
+        customDateMs,
+        subjectState.subjects,
+        blockerState.totalBlockedCount
+    ) {
         ShareRecapCardRenderer.buildRecapData(
             sessions = allSessions,
             xpState = xpState,
             dailyGoalMinutes = dailyGoalMinutes,
             timeframe = timeframe,
-            customDateMs = if (timeframe == RecapTimeframe.CUSTOM) customDateMs else null
+            customDateMs = if (timeframe == RecapTimeframe.CUSTOM) customDateMs else null,
+            knownSubjects = subjectState.subjects,
+            notificationsSilenced = blockerState.totalBlockedCount
         )
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color(0xFF0A0A0A))
             .verticalScroll(scrollState)
     ) {
         headerContent?.invoke()
@@ -611,239 +586,194 @@ fun ShareRecapCardStudio(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-        // Timeframe selector (Today · 7 Days · 30 Days · Custom)
-        ElasticMorphingSegmentedPill(
-            segments = remember {
-                RecapTimeframe.entries.map {
-                    ElasticPillSegment(it.label, "recap_timeframe_${it.name.lowercase()}")
-                }
-            },
-            selectedIndex = RecapTimeframe.entries.indexOf(timeframe).coerceAtLeast(0),
-            onSelectIndex = { idx ->
-                haptics.segment()
-                timeframe = RecapTimeframe.entries.getOrNull(idx) ?: RecapTimeframe.TODAY
-            },
-            height = 42.dp,
-            fontSize = 12.sp
-        )
-
-        // Minimal curved Custom Date picker bar (visible when Custom is selected)
-        AnimatedVisibility(visible = timeframe == RecapTimeframe.CUSTOM) {
-            val formattedCustomDate = remember(customDateMs) {
-                SimpleDateFormat("EEE, MMM d, yyyy", Locale.US).format(Date(customDateMs))
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusGlassPanel(shape = RoundedCornerShape(50), palette = palette)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .testTag("recap_custom_date_bar"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(palette.surfaceElevated)
-                        .clickable {
-                            haptics.tick()
-                            customDateMs = shiftLocalDays(customDateMs, -1)
-                        }
-                        .testTag("recap_custom_date_prev"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                        contentDescription = "Previous Day",
-                        tint = palette.textPrimary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable {
-                            haptics.tap()
-                            showDatePicker = true
-                        }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                        .testTag("recap_custom_date_picker_trigger")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.CalendarMonth,
-                        contentDescription = "Pick Date",
-                        tint = palette.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = formattedCustomDate,
-                        fontFamily = JetBrainsMono,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.textPrimary
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(palette.surfaceElevated.copy(alpha = if (canStepForward) 1f else 0.4f))
-                        .clickable(enabled = canStepForward) {
-                            haptics.tick()
-                            val next = shiftLocalDays(customDateMs, +1)
-                            customDateMs = next.coerceAtMost(todayStartMs)
-                        }
-                        .testTag("recap_custom_date_next"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = "Next Day",
-                        tint = if (canStepForward) palette.textPrimary else palette.textSecondary.copy(alpha = 0.35f),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
-
-        // Live Recap Card Preview
-        RecapCardLivePreview(
-            data = recapData,
-            options = options
-        )
-
-        // Card Theme & Modules pills
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusGlassPanel(shape = RoundedCornerShape(28.dp), palette = palette)
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Text(
-                text = "CARD THEME",
-                fontFamily = JetBrainsMono,
-                fontSize = 10.sp,
-                letterSpacing = 1.2.sp,
-                color = palette.textSecondary
+            ElasticMorphingSegmentedPill(
+                segments = remember {
+                    RecapTimeframe.entries.map {
+                        ElasticPillSegment(it.label, "recap_timeframe_${it.name.lowercase()}")
+                    }
+                },
+                selectedIndex = RecapTimeframe.entries.indexOf(timeframe).coerceAtLeast(0),
+                onSelectIndex = { idx ->
+                    haptics.segment()
+                    timeframe = RecapTimeframe.entries.getOrNull(idx) ?: RecapTimeframe.TODAY
+                },
+                height = 42.dp,
+                fontSize = 12.sp
             )
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                RecapCardTheme.entries.forEach { cardTheme ->
-                    val selected = options.theme == cardTheme
+            AnimatedVisibility(visible = timeframe == RecapTimeframe.CUSTOM) {
+                val formattedCustomDate = remember(customDateMs) {
+                    SimpleDateFormat("EEE, MMM d, yyyy", Locale.US).format(Date(customDateMs))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusGlassPanel(shape = RoundedCornerShape(50), palette = palette)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(if (selected) palette.primary else palette.surfaceElevated)
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(palette.surfaceElevated)
                             .clickable {
                                 haptics.tick()
-                                options = options.copy(theme = cardTheme)
+                                customDateMs = shiftLocalDays(customDateMs, -1)
                             }
-                            .padding(horizontal = 14.dp, vertical = 8.dp)
-                            .testTag("recap_theme_${cardTheme.name.lowercase()}"),
+                            .testTag("recap_custom_date_prev"),
                         contentAlignment = Alignment.Center
                     ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                            contentDescription = "Previous Day",
+                            tint = palette.textPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable {
+                                haptics.tap()
+                                showDatePicker = true
+                            }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                            .testTag("recap_custom_date_picker_button"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CalendarMonth,
+                            contentDescription = "Pick Date",
+                            tint = palette.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Text(
-                            text = cardTheme.label,
-                            fontSize = 12.sp,
+                            text = formattedCustomDate,
+                            fontFamily = JetBrainsMono,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (selected) palette.onPrimary else palette.textSecondary
+                            color = palette.textPrimary
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(palette.surfaceElevated.copy(alpha = if (canStepForward) 1f else 0.4f))
+                            .clickable(enabled = canStepForward) {
+                                haptics.tick()
+                                val next = shiftLocalDays(customDateMs, +1)
+                                customDateMs = next.coerceAtMost(todayStartMs)
+                            }
+                            .testTag("recap_custom_date_next"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = "Next Day",
+                            tint = if (canStepForward) palette.textPrimary else palette.textSecondary.copy(alpha = 0.35f),
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
 
-            ThemedDivider(palette = palette)
+            // Thermal Paper Focus Receipt floating on #0A0A0A AMOLED background
+            FocusReceiptLiveCard(data = recapData)
 
-            ThemedSettingsSwitchRow(
-                title = "Goal Progress Capsule",
-                subtitle = "Dotted goal completion bar & percentage",
-                checked = options.showGoalProgress,
-                onCheckedChange = { options = options.copy(showGoalProgress = it) },
-                testTag = "recap_toggle_goal"
-            )
-            ThemedSettingsSwitchRow(
-                title = "Streak & Best Session",
-                subtitle = "Active focus streak and longest single block",
-                checked = options.showStreakAndBest,
-                onCheckedChange = { options = options.copy(showStreakAndBest = it) },
-                testTag = "recap_toggle_streak"
-            )
-            ThemedSettingsSwitchRow(
-                title = "35-Day Consistency Grid",
-                subtitle = "Minimal Nothing dot-matrix heatmap",
-                checked = options.showMiniHeatmap,
-                onCheckedChange = { options = options.copy(showMiniHeatmap = it) },
-                testTag = "recap_toggle_heatmap"
-            )
-        }
+            if (statusMessage != null) {
+                Text(
+                    text = statusMessage!!,
+                    fontFamily = JetBrainsMono,
+                    fontSize = 11.5.sp,
+                    color = palette.textSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
-        if (statusMessage != null) {
-            Text(
-                text = statusMessage!!,
-                fontSize = 12.sp,
-                color = palette.textSecondary,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
-        }
-
-        Button(
-            onClick = {
-                haptics.tap()
-                isExporting = true
-                statusMessage = null
-                scope.launch {
-                    val result = withContext(Dispatchers.IO) {
-                        val bmp = ShareRecapCardRenderer.renderCardBitmap(context, recapData, options)
-                        ShareRecapCardRenderer.shareRecapBitmap(context, bmp)
-                    }
-                    isExporting = false
-                    if (result.isSuccess) {
-                        haptics.confirm()
+            // Two Pill Action Buttons: Solid White Share + Dark Outlined Copy Text
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = {
+                        haptics.tap()
+                        isExporting = true
+                        statusMessage = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                val bmp = ShareRecapCardRenderer.renderCardBitmap(context, recapData, options)
+                                ShareRecapCardRenderer.shareRecapBitmap(context, bmp)
+                            }
+                            isExporting = false
+                            if (result.isSuccess) {
+                                haptics.confirm()
+                            } else {
+                                haptics.reject()
+                                statusMessage = "Could not export receipt image."
+                            }
+                        }
+                    },
+                    enabled = !isExporting,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color.White,
+                        contentColor = Color(0xFF0A0A0A)
+                    ),
+                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .testTag("share_recap_image_button")
+                ) {
+                    if (isExporting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = Color(0xFF0A0A0A)
+                        )
                     } else {
-                        haptics.reject()
-                        statusMessage = "Could not export recap image."
+                        Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(17.dp))
+                        Spacer(modifier = Modifier.width(7.dp))
+                        Text("Share", fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
                 }
-            },
-            enabled = !isExporting,
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = palette.primary,
-                contentColor = palette.onPrimary
-            ),
-            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp)
-                .testTag("share_recap_image_button")
-        ) {
-            if (isExporting) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(18.dp),
-                    strokeWidth = 2.dp,
-                    color = palette.onPrimary
-                )
-            } else {
-                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Share Image Card", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
+                OutlinedButton(
+                    onClick = {
+                        haptics.confirm()
+                        val text = ShareRecapCardRenderer.buildPlainTextReceipt(recapData)
+                        val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        cb?.setPrimaryClip(ClipData.newPlainText("Focus Receipt", text))
+                        statusMessage = "Receipt text copied to clipboard"
+                    },
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, Color(0xFF2B2B34)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color(0xFF0A0A0A),
+                        contentColor = Color.White
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .testTag("copy_receipt_text_button")
+                ) {
+                    Icon(Icons.Outlined.ContentCopy, contentDescription = null, modifier = Modifier.size(17.dp))
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Text("Copy text", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 
@@ -883,6 +813,172 @@ fun ShareRecapCardStudio(
     }
 }
 
+@Composable
+private fun FocusReceiptLiveCard(data: RecapCardData) {
+    val receiptShape = remember { SerratedReceiptShape() }
+    val paperBg = Color(0xFFF3F0EA)
+    val inkDark = Color(0xFF0A0A0A)
+    val inkMuted = Color(0xFF5D5A54)
+    val crimson = Color(0xFFE11D48)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(receiptShape)
+            .background(paperBg, receiptShape)
+            .padding(horizontal = 20.dp, vertical = 22.dp)
+            .testTag("recap_card_preview")
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Focus Lock Emblem + Dot-Matrix Header
+            Canvas(modifier = Modifier.size(28.dp)) {
+                val r = size.minDimension * 0.42f
+                drawCircle(
+                    color = inkDark,
+                    radius = r,
+                    style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                )
+                drawCircle(
+                    color = crimson,
+                    radius = 3.5.dp.toPx()
+                )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "FOCUS LOCK",
+                    fontFamily = DotGothic16,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 2.4.sp,
+                    color = inkDark
+                )
+                Text(
+                    text = "FOCUS RECEIPT · ${data.receiptCode}",
+                    fontFamily = JetBrainsMono,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    color = inkMuted
+                )
+                Text(
+                    text = data.dateRangeLabel.uppercase(Locale.US),
+                    fontFamily = JetBrainsMono,
+                    fontSize = 10.sp,
+                    color = inkMuted
+                )
+            }
+
+            ReceiptDashedDivider()
+
+            val silencedLabel = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                "${data.notificationsSilenced}"
+            } else {
+                "LIVE PILL"
+            }
+            val rows = listOf(
+                "SUBJECT" to data.subjectName.uppercase(Locale.US),
+                "DURATION" to ShareRecapCardRenderer.formatDurationHeadline(data.totalFocusMs).uppercase(Locale.US),
+                "STREAK" to "${data.currentStreak} ${if (data.currentStreak == 1) "DAY" else "DAYS"}",
+                "XP EARNED" to "+${data.xpEarned} XP",
+                "NOTIFICATIONS SILENCED" to silencedLabel,
+                "LOCK MODE" to data.lockMode
+            )
+
+            rows.forEachIndexed { idx, (key, value) ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = key,
+                        fontFamily = JetBrainsMono,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = inkMuted
+                    )
+                    Text(
+                        text = value,
+                        fontFamily = JetBrainsMono,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (key == "XP EARNED") crimson else inkDark
+                    )
+                }
+                if (idx < rows.lastIndex) {
+                    ReceiptDashedDivider()
+                }
+            }
+
+            ReceiptDashedDivider()
+
+            Text(
+                text = "YOUR FUTURE SELF THANKS YOU",
+                fontFamily = DotGothic16,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp,
+                color = inkDark,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+
+            // Crisp Vertical Thermal Barcode
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth(0.84f)
+                    .height(42.dp)
+                    .padding(top = 2.dp)
+            ) {
+                val seed = data.receiptCode.filter { it.isDigit() }.ifBlank { "849201" }
+                var bx = 0f
+                var i = 0
+                while (bx < size.width - 2.dp.toPx()) {
+                    val d = seed[i % seed.length].digitToIntOrNull() ?: 3
+                    val bw = ((d % 3) + 1) * 1.5.dp.toPx()
+                    val gw = (((d + i) % 2) + 1) * 1.6.dp.toPx()
+                    if (bx + bw <= size.width) {
+                        drawRect(
+                            color = inkDark,
+                            topLeft = Offset(bx, 0f),
+                            size = Size(bw, size.height)
+                        )
+                    }
+                    bx += bw + gw
+                    i++
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReceiptDashedDivider() {
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+    ) {
+        drawLine(
+            color = Color(0xFFC8C2B8),
+            start = Offset(0f, 0f),
+            end = Offset(size.width, 0f),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()), 0f)
+        )
+    }
+}
+
 private fun startOfLocalDay(ms: Long): Long {
     return Calendar.getInstance().apply {
         timeInMillis = ms
@@ -918,265 +1014,4 @@ private fun utcMidnightToLocalDay(utcMs: Long): Long {
         clear()
         set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH))
     }.timeInMillis
-}
-
-@Composable
-private fun RecapCardLivePreview(
-    data: RecapCardData,
-    options: RecapCardOptions
-) {
-    val bgBrush = remember(options.theme) {
-        when (options.theme) {
-            RecapCardTheme.NOTHING_MONO -> Brush.linearGradient(listOf(Color(0xFF0C0C0F), Color(0xFF16161B)))
-            RecapCardTheme.LIQUID_GLASS -> Brush.linearGradient(listOf(Color(0xFF0A0D14), Color(0xFF161D2B)))
-            RecapCardTheme.CRIMSON -> Brush.linearGradient(listOf(Color(0xFF0D0B0C), Color(0xFF1B0B0E)))
-            RecapCardTheme.AMBER -> Brush.linearGradient(listOf(Color(0xFF0D0C0A), Color(0xFF1D160B)))
-            RecapCardTheme.SAGE -> Brush.linearGradient(listOf(Color(0xFF0B0E0D), Color(0xFF0E1A16)))
-        }
-    }
-    val panelColor = remember(options.theme) {
-        when (options.theme) {
-            RecapCardTheme.NOTHING_MONO -> Color(0xFF1E1E24)
-            RecapCardTheme.LIQUID_GLASS -> Color(0xFF202838)
-            RecapCardTheme.CRIMSON -> Color(0xFF231618)
-            RecapCardTheme.AMBER -> Color(0xFF241E14)
-            RecapCardTheme.SAGE -> Color(0xFF16221E)
-        }
-    }
-    val accent = remember(options.theme) {
-        when (options.theme) {
-            RecapCardTheme.NOTHING_MONO -> Color(0xFFD71921)
-            RecapCardTheme.LIQUID_GLASS -> FocusThemePalette.from(AppVisualTheme.LIQUID_GLASS).primary
-            RecapCardTheme.CRIMSON -> FocusThemePalette.from(AppVisualTheme.NOTHING_DOT).primary
-            RecapCardTheme.AMBER -> FocusThemePalette.from(AppVisualTheme.SOLAR_AMBER).primary
-            RecapCardTheme.SAGE -> Color(0xFF8EC2A1)
-        }
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .aspectRatio(4f / 5f)
-            .clip(RoundedCornerShape(32.dp))
-            .background(bgBrush)
-            .padding(22.dp)
-            .testTag("recap_card_preview")
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            // Top bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(accent))
-                    Text(
-                        text = "FOCUS LOCK",
-                        fontFamily = DotGothic16,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White,
-                        letterSpacing = 1.2.sp
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(panelColor)
-                        .padding(horizontal = 11.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = data.timeframeLabel,
-                        fontFamily = JetBrainsMono,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = accent
-                    )
-                }
-            }
-
-            // Hero stat
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = data.dateRangeLabel,
-                    fontFamily = JetBrainsMono,
-                    fontSize = 11.sp,
-                    color = Color(0xFF9B9BA6)
-                )
-                Text(
-                    text = ShareRecapCardRenderer.formatDurationHeadline(data.totalFocusMs),
-                    fontFamily = DotGothic16,
-                    fontSize = 44.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Text(
-                    text = "${data.sessionCount} ${if (data.sessionCount == 1) "session" else "sessions"} completed",
-                    fontFamily = JetBrainsMono,
-                    fontSize = 11.sp,
-                    color = Color(0xFF9B9BA6)
-                )
-            }
-
-            // Optional panels
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (options.showGoalProgress) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(panelColor)
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "GOAL PROGRESS",
-                                fontFamily = JetBrainsMono,
-                                fontSize = 9.5.sp,
-                                color = Color(0xFF9B9BA6)
-                            )
-                            Text(
-                                text = "${data.goalPercent}%",
-                                fontFamily = DotGothic16,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = accent
-                            )
-                        }
-                        Canvas(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                        ) {
-                            val count = 24
-                            val clamped = (data.goalPercent / 100f).coerceIn(0f, 1f)
-                            val filled = if (clamped > 0f) (count * clamped).roundToInt().coerceIn(1, count) else 0
-                            val gap = 3.dp.toPx()
-                            val segW = (size.width - gap * (count - 1)) / count.toFloat()
-                            val r = minOf(segW * 0.45f, size.height * 0.45f)
-                            for (i in 0 until count) {
-                                val cx = i * (segW + gap) + segW / 2f
-                                val col = when {
-                                    filled > 0 && i == filled - 1 -> accent
-                                    i < filled -> Color.White
-                                    else -> Color.White.copy(alpha = 0.16f)
-                                }
-                                drawCircle(
-                                    color = col,
-                                    radius = if (i == filled - 1) r * 1.15f else r,
-                                    center = Offset(cx, size.height / 2f)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (options.showStreakAndBest) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(panelColor)
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text("STREAK", fontFamily = JetBrainsMono, fontSize = 9.sp, color = Color(0xFF9B9BA6))
-                            Text(
-                                text = "${data.currentStreak} ${if (data.currentStreak == 1) "DAY" else "DAYS"}",
-                                fontFamily = DotGothic16,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White
-                            )
-                        }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(panelColor)
-                                .padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text("BEST SESSION", fontFamily = JetBrainsMono, fontSize = 9.sp, color = Color(0xFF9B9BA6))
-                            Text(
-                                text = if (data.longestSessionMs > 0L) {
-                                    ShareRecapCardRenderer.formatDurationHeadline(data.longestSessionMs).uppercase(Locale.US)
-                                } else "—",
-                                fontFamily = DotGothic16,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color.White,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-
-                if (options.showMiniHeatmap) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(panelColor)
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "35-DAY CONSISTENCY",
-                            fontFamily = JetBrainsMono,
-                            fontSize = 9.sp,
-                            color = Color(0xFF9B9BA6)
-                        )
-                        Canvas(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp)
-                        ) {
-                            val cols = 7
-                            val rows = 5
-                            val cw = size.width / cols
-                            val ch = size.height / rows
-                            val r = minOf(cw, ch) * 0.28f
-                            for (i in data.miniHeatmapLevels.indices) {
-                                val col = i % cols
-                                val row = i / cols
-                                val lvl = data.miniHeatmapLevels[i]
-                                val c = when (lvl) {
-                                    3 -> accent
-                                    2 -> Color.White
-                                    1 -> Color.White.copy(alpha = 0.45f)
-                                    else -> Color.White.copy(alpha = 0.14f)
-                                }
-                                drawCircle(c, r, Offset(col * cw + cw / 2f, row * ch + ch / 2f))
-                            }
-                        }
-                    }
-                }
-            }
-
-            Text(
-                text = "FOCUS LOCK · DEEP FOCUS RECAP",
-                fontFamily = JetBrainsMono,
-                fontSize = 9.5.sp,
-                color = Color(0xFF9B9BA6),
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-        }
-    }
 }

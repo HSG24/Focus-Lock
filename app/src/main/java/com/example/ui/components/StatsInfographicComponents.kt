@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -93,12 +94,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.FocusRank
 import com.example.data.FocusStatsRepository
 import com.example.data.FocusXpState
@@ -166,6 +169,18 @@ fun StatsSyncStatusBadge(
     }
 }
 
+@DrawableRes
+fun rankBadgeDrawableRes(rank: FocusRank): Int {
+    return when (rank) {
+        FocusRank.INITIATE -> R.drawable.ic_rank_initiate
+        FocusRank.APPRENTICE -> R.drawable.ic_rank_apprentice
+        FocusRank.TACTICIAN -> R.drawable.ic_rank_tactician
+        FocusRank.VANGUARD -> R.drawable.ic_rank_vanguard
+        FocusRank.MONK -> R.drawable.ic_rank_monk
+        FocusRank.SOVEREIGN -> R.drawable.ic_rank_sovereign
+    }
+}
+
 @Composable
 fun TopBarRankXpPill(
     xpState: FocusXpState,
@@ -216,11 +231,10 @@ fun TopBarRankXpPill(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Bolt,
+                    androidx.compose.foundation.Image(
+                        painter = painterResource(id = rankBadgeDrawableRes(xpState.rank)),
                         contentDescription = "Focus Rank and XP",
-                        tint = palette.primary,
-                        modifier = Modifier.size(13.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                     Text(
                         text = "${xpState.rank.title.uppercase(Locale.US)} · ${xpState.totalXp} XP",

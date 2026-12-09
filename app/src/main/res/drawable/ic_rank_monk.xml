@@ -1,0 +1,26 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#0A0A0A"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.4"
+        android:pathData="M24,5 A19,19 0 1,1 23.99,5 Z" />
+    <path
+        android:strokeColor="#E11D48"
+        android:strokeWidth="2.2"
+        android:strokeLineCap="round"
+        android:pathData="M24,10 A14,14 0 1,1 13.5,14.7" />
+    <!-- Zen Lotus / Focus Orbit -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,14 C27.5,19.5 27.5,26.5 24,33 C20.5,26.5 20.5,19.5 24,14 Z" />
+    <path
+        android:fillColor="#E11D48"
+        android:pathData="M15,25 C19.5,24 22.5,26.5 24,32 C19.5,31.5 16.5,29 15,25 Z M33,25 C28.5,24 25.5,26.5 24,32 C28.5,31.5 31.5,29 33,25 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,35 A1.8,1.8 0 1,1 23.99,35 Z" />
+</vector>

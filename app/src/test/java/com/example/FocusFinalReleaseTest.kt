@@ -151,14 +151,15 @@ class FocusFinalReleaseTest {
     }
 
     @Test
-    fun whatsNew_containsLatestHighlightsInRelease32() {
-        assertEquals(32, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
+    fun whatsNew_containsLatestHighlightsInRelease33() {
+        assertEquals(33, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
         assertEquals(1, FocusWhatsNewCatalog.releases.size)
         val items = FocusWhatsNewCatalog.releases.first().items
-        val expectedCount = if (BuildConfig.ENABLE_DYNAMIC_ISLAND) 10 else 9
+        val expectedCount = if (BuildConfig.ENABLE_DYNAMIC_ISLAND && BuildConfig.ENABLE_NOTIFICATION_BLOCKER) 6 else 5
         assertEquals(expectedCount, items.size)
-        assertEquals("Work & subject selection on Home, Lock Screen & Schedules", items[0].title)
         assertTrue(items.all { it.description.isEmpty() })
+        assertTrue(items.any { it.title.contains("Thermal Focus Receipt") })
+        assertTrue(items.any { it.title.contains("XP Rank badges") })
     }
 
     @Test

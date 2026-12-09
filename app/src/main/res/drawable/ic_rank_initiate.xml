@@ -1,0 +1,24 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Outer obsidian shield base -->
+    <path
+        android:fillColor="#0A0A0A"
+        android:strokeColor="#2A2A34"
+        android:strokeWidth="1.5"
+        android:pathData="M24,4 L41,11 L41,25 C41,34.5 33.5,41.5 24,44 C14.5,41.5 7,34.5 7,25 L7,11 Z" />
+    <!-- Inner crimson ring -->
+    <path
+        android:strokeColor="#E11D48"
+        android:strokeWidth="1.6"
+        android:pathData="M24,9 L36.5,14.2 L36.5,24.5 C36.5,31.5 31,37 24,39.2 C17,37 11.5,31.5 11.5,24.5 L11.5,14.2 Z" />
+    <!-- Core Initiate single spark dot -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,18 L27.5,24 L24,30 L20.5,24 Z" />
+    <path
+        android:fillColor="#E11D48"
+        android:pathData="M24,21.5 A2.5,2.5 0 1,1 23.99,21.5 Z" />
+</vector>

@@ -341,7 +341,7 @@ private fun AlphaQuizPad(
             KeypadActionTile(
                 icon = Icons.Outlined.Clear,
                 contentDescription = "Clear answer",
-                label = null,
+                label = "CLR",
                 palette = palette,
                 height = alphaKeyHeight,
                 cornerRadius = alphaCornerRadius,

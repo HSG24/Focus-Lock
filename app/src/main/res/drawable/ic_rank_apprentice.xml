@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#0A0A0A"
+        android:strokeColor="#32323E"
+        android:strokeWidth="1.5"
+        android:pathData="M24,4 L41,12 L38,32 L24,44 L10,32 L7,12 Z" />
+    <path
+        android:strokeColor="#E11D48"
+        android:strokeWidth="1.75"
+        android:pathData="M24,8.5 L36.5,14.5 L34,30 L24,39 L14,30 L11.5,14.5 Z" />
+    <!-- Dual chevron apprentice blades -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M16.5,23 L24,16 L31.5,23 L29,25.2 L24,20.5 L19,25.2 Z" />
+    <path
+        android:fillColor="#E11D48"
+        android:pathData="M18,29 L24,23.5 L30,29 L27.8,31.2 L24,27.6 L20.2,31.2 Z" />
+</vector>

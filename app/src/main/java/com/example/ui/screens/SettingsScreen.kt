@@ -123,6 +123,7 @@ import com.example.ui.components.CompactThemeStrip
 import com.example.ui.components.DynamicIslandCalibrationScreen
 import com.example.ui.components.DynamicIslandStudioSubPage
 import com.example.ui.components.LivePillStudioSubPage
+import com.example.ui.components.RestrictedSettingsVisualGuideCard
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.ElasticMorphingSegmentedPill
@@ -1883,6 +1884,13 @@ private fun PermissionsSection(
                     subtitle = "Blocks power & restart dialogs during focus",
                     granted = hasAccessibilityGuard,
                     onClick = onOpenAccessibilitySettings
+                )
+            }
+            if (BuildConfig.ENABLE_POWER_GUARD || BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                ThemedDivider(palette = palette)
+                RestrictedSettingsVisualGuideCard(
+                    defaultExpanded = !hasNotificationAccess || !hasAccessibilityGuard,
+                    modifier = Modifier.padding(top = 8.dp)
                 )
             }
         }

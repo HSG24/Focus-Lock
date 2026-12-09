@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#0A0A0A"
+        android:strokeColor="#E11D48"
+        android:strokeWidth="1.6"
+        android:pathData="M24,4 L42,10 L40,27 C39.5,35.5 32.5,41.5 24,45 C15.5,41.5 8.5,35.5 8,27 L6,10 Z" />
+    <!-- Layered Vanguard Wings -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M11,16 L20,21 L18,26 L12.5,22 Z M37,16 L28,21 L30,26 L35.5,22 Z" />
+    <!-- Central crimson monolith spear -->
+    <path
+        android:fillColor="#E11D48"
+        android:pathData="M24,11 L29,21 L24,37 L19,21 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,15.5 L26,21 L24,28 L22,21 Z" />
+</vector>

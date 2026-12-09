@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -20,6 +21,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -90,6 +92,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,6 +104,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.BuildConfig
+import com.example.R
 import com.example.data.DynamicIslandTheme
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusSettingsState
@@ -110,6 +114,7 @@ import com.example.service.LivePillManager
 import com.example.ui.components.DynamicIslandCalibrationScreen
 import com.example.ui.components.DynamicIslandThemeOptionCard
 import com.example.ui.components.FocusLockEmblem
+import com.example.ui.components.RestrictedSettingsVisualGuideCard
 import com.example.ui.components.ThemeMiniArtPreview
 import com.example.ui.components.ThemedDivider
 import com.example.ui.components.ThemedTimerRing
@@ -151,6 +156,10 @@ fun FirstInstallSetupScreen(
     val haptics = rememberFocusHaptics()
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    // Pre-warm all theme palettes on first mount so step 0 -> 1 never stalls resolving fonts/colors
+    val prewarmedThemePalettes = remember {
+        AppVisualTheme.entries.associateWith { FocusThemePalette.from(it) }
+    }
 
     var step by remember { mutableIntStateOf(0) }
     var showDiCalibration by remember { mutableStateOf(false) }
@@ -352,8 +361,8 @@ fun FirstInstallSetupScreen(
                             targetState = step,
                             transitionSpec = {
                                 val forward = targetState >= initialState
-                                (fadeIn(tween(240)) + slideInHorizontally(tween(240)) { if (forward) it / 6 else -it / 6 }) togetherWith
-                                    (fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { if (forward) -it / 6 else it / 6 })
+                                (fadeIn(tween(160)) + slideInHorizontally(tween(160)) { if (forward) it / 10 else -it / 10 }) togetherWith
+                                    (fadeOut(tween(110)) + slideOutHorizontally(tween(110)) { if (forward) -it / 10 else it / 10 })
                             },
                             label = "setup_step_content"
                         ) { activeStep ->
@@ -369,6 +378,7 @@ fun FirstInstallSetupScreen(
                                     0 -> SetupWelcomeStep()
                                     1 -> SetupThemeStep(
                                         selectedTheme = settingsState.appTheme,
+                                        prewarmedPalettes = prewarmedThemePalettes,
                                         onSelectTheme = { chosen ->
                                             haptics.tap()
                                             FocusSettingsRepository.setAppTheme(context, chosen)
@@ -608,14 +618,14 @@ private fun SetupWelcomeStep() {
             modifier = Modifier
                 .size(92.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(OnboardingCardColor)
+                .background(Color(0xFF0A0A0D))
                 .border(1.dp, OnboardingCardBorder, RoundedCornerShape(28.dp)),
             contentAlignment = Alignment.Center
         ) {
-            FocusLockEmblem(
-                size = 64.dp,
-                showAmbientGlow = false,
-                accentOverride = Color(0xFFF5A623)
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = "Focus Lock app icon",
+                modifier = Modifier.size(86.dp)
             )
         }
 
@@ -623,14 +633,6 @@ private fun SetupWelcomeStep() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                text = "DEEP FOCUS SANCTUARY",
-                fontFamily = JetBrainsMono,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 2.2.sp,
-                color = Color(0xFFF5A623)
-            )
             Text(
                 text = "Reclaim your attention",
                 fontFamily = palette.displayFont,
@@ -730,12 +732,14 @@ private fun WelcomeBentoFeatureCard(
 @Composable
 private fun SetupThemeStep(
     selectedTheme: AppVisualTheme,
+    prewarmedPalettes: Map<AppVisualTheme, FocusThemePalette>,
     onSelectTheme: (AppVisualTheme) -> Unit
 ) {
     val palette = LocalFocusTheme.current
 
     StepSectionHeader(
         icon = Icons.Outlined.Palette,
+        illustrationRes = R.drawable.ill_setup_theme,
         eyebrow = "VISUAL CRAFT",
         title = "Choose Your Atmosphere",
         subtitle = "Every lock card, progress ring, and keypad adapts seamlessly."
@@ -746,7 +750,7 @@ private fun SetupThemeStep(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         AppVisualTheme.entries.forEach { theme ->
-            val preview = remember(theme) { FocusThemePalette.from(theme) }
+            val preview = prewarmedPalettes[theme] ?: remember(theme) { FocusThemePalette.from(theme) }
             val isSelected = theme == selectedTheme
             val cardShape = RoundedCornerShape(22.dp)
 
@@ -775,25 +779,13 @@ private fun SetupThemeStep(
                 )
 
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = theme.displayName,
-                            fontFamily = preview.displayFont,
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.textPrimary
-                        )
-                        Text(
-                            text = theme.badgeTag,
-                            fontFamily = JetBrainsMono,
-                            fontSize = 8.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = preview.primary
-                        )
-                    }
+                    Text(
+                        text = theme.displayName,
+                        fontFamily = preview.displayFont,
+                        fontSize = 15.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.textPrimary
+                    )
                     Text(
                         text = theme.subtitle,
                         fontSize = 12.sp,
@@ -838,6 +830,7 @@ private fun SetupDailyGoalStep(
 
     StepSectionHeader(
         icon = Icons.Outlined.Schedule,
+        illustrationRes = R.drawable.ill_setup_goal,
         eyebrow = "DAILY CADENCE",
         title = "Set Your Daily Goal",
         subtitle = "Pick a comfortable target. You can refine it anytime in Settings."
@@ -979,6 +972,7 @@ private fun SetupPermissionsStep(
 
     StepSectionHeader(
         icon = Icons.Outlined.Shield,
+        illustrationRes = R.drawable.ill_setup_shield,
         eyebrow = "SYSTEM GUARDRAILS · $requiredGrantedCount/2 REQUIRED",
         title = "Grant Core Access",
         subtitle = "All checks stay strictly on-device. Toggle any card to open Android settings."
@@ -988,6 +982,10 @@ private fun SetupPermissionsStep(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            RestrictedSettingsVisualGuideCard(defaultExpanded = true)
+        }
+
         SetupPermissionCard(
             icon = Icons.Outlined.Layers,
             title = "Display Over Other Apps",
@@ -1170,6 +1168,7 @@ private fun SetupDynamicIslandStep(
 
     StepSectionHeader(
         icon = Icons.Outlined.CenterFocusWeak,
+        illustrationRes = R.drawable.ill_setup_island,
         eyebrow = "SMART CUTOUT PILL",
         title = "Dynamic Island Setup",
         subtitle = "Align your live cutout pill and meet your Focus Cat companion."
@@ -1393,6 +1392,7 @@ private fun SetupLivePillStep(
 
     StepSectionHeader(
         icon = Icons.Outlined.CenterFocusWeak,
+        illustrationRes = R.drawable.ill_setup_island,
         eyebrow = "ANDROID 16 LIVE UPDATES",
         title = "Live Pill Setup",
         subtitle = "Keep live focus & schedule timers visible in your status bar without Accessibility permissions."
@@ -1574,7 +1574,8 @@ private fun StepSectionHeader(
     icon: ImageVector,
     eyebrow: String,
     title: String,
-    subtitle: String
+    subtitle: String,
+    @DrawableRes illustrationRes: Int? = null
 ) {
     val palette = LocalFocusTheme.current
     Column(
@@ -1583,18 +1584,26 @@ private fun StepSectionHeader(
     ) {
         Box(
             modifier = Modifier
-                .size(44.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .size(if (illustrationRes != null) 58.dp else 44.dp)
+                .clip(RoundedCornerShape(16.dp))
                 .background(palette.primaryContainer)
-                .border(0.75.dp, palette.primary.copy(alpha = 0.25f), RoundedCornerShape(14.dp)),
+                .border(0.75.dp, palette.primary.copy(alpha = 0.25f), RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = palette.primary,
-                modifier = Modifier.size(21.dp)
-            )
+            if (illustrationRes != null) {
+                Image(
+                    painter = painterResource(illustrationRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(46.dp)
+                )
+            } else {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = palette.primary,
+                    modifier = Modifier.size(21.dp)
+                )
+            }
         }
         Text(
             text = eyebrow,

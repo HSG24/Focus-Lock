@@ -1,0 +1,21 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- Sovereign Crowncrest -->
+    <path
+        android:fillColor="#0A0A0A"
+        android:strokeColor="#E11D48"
+        android:strokeWidth="1.8"
+        android:pathData="M24,3 L31,11 L41,9 L39,20 L44,27 L37,37 L24,45 L11,37 L4,27 L9,20 L7,9 L17,11 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M13,29 L16,17 L24,23 L32,17 L35,29 Z" />
+    <path
+        android:fillColor="#E11D48"
+        android:pathData="M24,12 L26.5,18 L24,21 L21.5,18 Z M13,31.5 L35,31.5 L33.5,34.5 L14.5,34.5 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,25.5 A2,2 0 1,1 23.99,25.5 Z" />
+</vector>

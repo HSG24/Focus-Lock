@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Layered AMOLED theme swatch cards -->
+    <path
+        android:fillColor="#14141A"
+        android:strokeColor="#3A3A46"
+        android:strokeWidth="1.2"
+        android:pathData="M14,14 L42,14 A4,4 0 0,1 46,18 L46,44 A4,4 0 0,1 42,48 L14,48 A4,4 0 0,1 10,44 L10,18 A4,4 0 0,1 14,14 Z" />
+    <path
+        android:fillColor="#0A0A0A"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.5"
+        android:pathData="M22,20 L50,20 A4,4 0 0,1 54,24 L54,50 A4,4 0 0,1 50,54 L22,54 A4,4 0 0,1 18,50 L18,24 A4,4 0 0,1 22,20 Z" />
+    <path
+        android:strokeColor="#E11D48"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M36,27 A9,9 0 1,1 27.5,39" />
+    <path
+        android:fillColor="#E11D48"
+        android:pathData="M36,33 A3,3 0 1,1 35.99,33 Z" />
+</vector>

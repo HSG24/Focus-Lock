@@ -73,6 +73,8 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import com.example.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -719,6 +721,7 @@ internal fun ManualUnlockQuizStage(
     val scope = rememberCoroutineScope()
     val shakeOffset = remember { Animatable(0f) }
     var isCelebratingFinalAnswer by remember(questionIndex) { mutableStateOf(false) }
+    var showPassFeedback by remember(questionIndex) { mutableStateOf(false) }
 
     fun triggerWrongFeedback() {
         if (isCelebratingFinalAnswer) return
@@ -739,6 +742,7 @@ internal fun ManualUnlockQuizStage(
     fun submitAnswer() {
         if (userInput.isBlank() || isCelebratingFinalAnswer) return
         if (FocusQuizEngine.checkAnswer(question, userInput)) {
+            showPassFeedback = true
             if (hapticKeypad) haptics.confirm()
             if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
                 FocusCatEngine.onQuizAnswerCorrect(context)
@@ -896,15 +900,32 @@ internal fun ManualUnlockQuizStage(
                         .fillMaxWidth()
                         .testTag("quiz_question_card")
                 ) {
-                    // Category eyebrow pill
+                    // Category eyebrow pill with layered SVG micro-badge
+                    val badgeRes = remember(q.category) {
+                        when {
+                            q.category.contains("Unscramble", ignoreCase = true) -> R.drawable.ic_quiz_badge_unscramble
+                            q.category.contains("Math", ignoreCase = true) ||
+                                q.category.contains("Number", ignoreCase = true) ||
+                                q.category.contains("Quick X", ignoreCase = true) -> R.drawable.ic_quiz_badge_math
+                            q.category.contains("Odd", ignoreCase = true) -> R.drawable.ic_quiz_badge_odd
+                            else -> R.drawable.ic_quiz_badge_logic
+                        }
+                    }
                     val catShape = RoundedCornerShape(50)
-                    Box(
+                    Row(
                         modifier = Modifier
                             .clip(catShape)
                             .background(palette.primary.copy(alpha = 0.16f), catShape)
                             .border(0.85.dp, palette.primary.copy(alpha = 0.42f), catShape)
-                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                            .padding(horizontal = 11.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        androidx.compose.foundation.Image(
+                            painter = painterResource(id = badgeRes),
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
                         Text(
                             text = q.category.uppercase(Locale.US),
                             fontFamily = JetBrainsMono,
@@ -990,19 +1011,42 @@ internal fun ManualUnlockQuizStage(
                         }
                     }
 
-                    Text(
-                        text = errorMessage ?: if (autoClearWrongAnswer) {
-                            "Answer accurately to advance"
-                        } else {
-                            "Tap Submit to verify"
-                        },
-                        fontFamily = palette.bodyFont,
-                        fontSize = 12.sp,
-                        fontWeight = if (errorMessage != null) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (errorMessage != null) palette.error else palette.textSecondary.copy(alpha = 0.80f),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.testTag("quiz_feedback_text")
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (showPassFeedback) {
+                            androidx.compose.foundation.Image(
+                                painter = painterResource(id = R.drawable.ic_quiz_feedback_pass),
+                                contentDescription = "Correct",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        } else if (errorMessage != null) {
+                            androidx.compose.foundation.Image(
+                                painter = painterResource(id = R.drawable.ic_quiz_feedback_fail),
+                                contentDescription = "Incorrect",
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                        Text(
+                            text = when {
+                                showPassFeedback -> "Verified · Advancing"
+                                errorMessage != null -> errorMessage
+                                autoClearWrongAnswer -> "Answer accurately to advance"
+                                else -> "Tap Submit to verify"
+                            },
+                            fontFamily = palette.bodyFont,
+                            fontSize = 12.sp,
+                            fontWeight = if (errorMessage != null || showPassFeedback) FontWeight.SemiBold else FontWeight.Medium,
+                            color = when {
+                                showPassFeedback -> palette.success
+                                errorMessage != null -> palette.error
+                                else -> palette.textSecondary.copy(alpha = 0.80f)
+                            },
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.testTag("quiz_feedback_text")
+                        )
+                    }
                 }
             }
         }

@@ -1065,14 +1065,9 @@ fun ThemeMiniArtPreview(
                     for (c in 0 until cols) {
                         val cxDot = x0 + c * dotPitch
                         val dotCenter = Offset(cxDot, y)
-                        val haloR = dotR * 3.0f
+                        val haloR = dotR * 2.8f
                         drawCircle(
-                            brush = Brush.radialGradient(
-                                0.0f to previewPalette.primary.copy(alpha = a * 0.42f),
-                                1.0f to Color.Transparent,
-                                center = dotCenter,
-                                radius = haloR
-                            ),
+                            color = previewPalette.primary.copy(alpha = a * 0.22f),
                             radius = haloR,
                             center = dotCenter
                         )

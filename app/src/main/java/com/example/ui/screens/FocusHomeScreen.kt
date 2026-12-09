@@ -80,6 +80,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -99,6 +100,7 @@ import com.example.data.FocusXpRepository
 import com.example.ui.components.ActiveSubjectSelectorPill
 import com.example.ui.components.FocusLockEmblem
 import com.example.ui.components.RankXpBottomSheet
+import com.example.ui.components.rankBadgeDrawableRes
 import com.example.ui.components.ScenicPageVariant
 import com.example.ui.components.SubjectQuickPickerSheet
 import com.example.ui.components.ThemeBackdropLayer
@@ -416,11 +418,10 @@ fun FocusHomeScreen(
                                         letterSpacing = 1.1.sp,
                                         color = palette.textSecondary
                                     )
-                                    Icon(
-                                        imageVector = Icons.Outlined.Bolt,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(15.dp),
-                                        tint = palette.primary
+                                    androidx.compose.foundation.Image(
+                                        painter = painterResource(id = rankBadgeDrawableRes(xpState.rank)),
+                                        contentDescription = xpState.rank.title,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 }
 

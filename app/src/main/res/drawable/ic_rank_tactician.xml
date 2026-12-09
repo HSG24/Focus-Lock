@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#0A0A0A"
+        android:strokeColor="#3A3A48"
+        android:strokeWidth="1.5"
+        android:pathData="M24,3 L42,13.5 L42,34.5 L24,45 L6,34.5 L6,13.5 Z" />
+    <path
+        android:strokeColor="#E11D48"
+        android:strokeWidth="1.6"
+        android:pathData="M24,7.5 L38,15.6 L38,32.4 L24,40.5 L10,32.4 L10,15.6 Z" />
+    <!-- Tactician Precision Crosshair -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.8"
+        android:pathData="M24,14 A10,10 0 1,1 23.99,14 Z" />
+    <path
+        android:strokeColor="#E11D48"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M24,11 L24,17 M24,31 L24,37 M11,24 L17,24 M31,24 L37,24" />
+    <path
+        android:fillColor="#E11D48"
+        android:pathData="M24,21 A3,3 0 1,1 23.99,21 Z" />
+</vector>

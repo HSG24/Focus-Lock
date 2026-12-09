@@ -1,0 +1,29 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="72dp"
+    android:viewportWidth="72"
+    android:viewportHeight="72">
+    <path
+        android:fillColor="#0A0A0A"
+        android:strokeColor="#2A2A34"
+        android:strokeWidth="1.4"
+        android:pathData="M36,6 A30,30 0 1,1 35.99,6 Z" />
+    <!-- Dotted orbital track -->
+    <path
+        android:strokeColor="#E11D48"
+        android:strokeWidth="1.6"
+        android:pathData="M36,12 A24,24 0 1,1 17,21" />
+    <!-- Lock sanctuary core -->
+    <path
+        android:fillColor="#16161D"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="1.8"
+        android:pathData="M26,33 L46,33 A3,3 0 0,1 49,36 L49,49 A3,3 0 0,1 46,52 L26,52 A3,3 0 0,1 23,49 L23,36 A3,3 0 0,1 26,33 Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.2"
+        android:pathData="M29,33 L29,27 A7,7 0 0,1 43,27 L43,33" />
+    <path
+        android:fillColor="#E11D48"
+        android:pathData="M36,39.5 A2.8,2.8 0 1,1 35.99,39.5 Z M34.7,42 L37.3,42 L37.3,46.5 L34.7,46.5 Z" />
+</vector>

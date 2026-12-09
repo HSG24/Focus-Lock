@@ -70,30 +70,14 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
 
 ## Features at a Glance
 
-<table align="center">
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/images/Screenshot_home.png" width="220" height="auto" alt="Focus Lock Home Dashboard" /><br />
-      <strong>Focus Dashboard (Dot Theme)</strong><br />
-      <sub>Subject selector, daily goal dial, XP rank &amp; slide-to-focus control</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/images/Screenshot_lock.png" width="220" height="auto" alt="Active Focus Mode Lock Screen" /><br />
-      <strong>Active Focus Mode</strong><br />
-      <sub>Live elapsed timer, streak counter, silenced count &amp; Essential Access</sub>
-    </td>
-    <td align="center" valign="top">
-      <img src="docs/images/Screenshot_quiz.png" width="220" height="auto" alt="10-Question Unlock Challenge" /><br />
-      <strong>10-Question Unlock Quiz</strong><br />
-      <sub>Procedural anti-exit challenges with built-in keyboard</sub>
-    </td>
-  </tr>
-</table>
+<p align="center">
+  <img src="docs/images/readme_showcase_overview.png" width="100%" alt="Focus Lock Core Experience — Dashboard, Dynamic Island Focus Cat, and Thermal Focus Receipt" />
+</p>
 
 ### Focus Lock & Anti-Exit Flow
 - **One-Tap Focus Mode:** Slide or tap on the home screen (or tap Quick Lock from any home screen widget) to lock your phone immediately.
 - **Essential Apps Dock:** Choose exactly which apps stay usable during a lock (displayed as a **Pill Row** or **Grid**), so you never get locked out of calls or study tools.
-- **10-Question Unlock Challenge:** To end a manual lock early—or trigger **Emergency Unlock** during a scheduled lock—you must solve 10 procedural questions across four categories:
+- **10-Question Unlock Challenge:** To end a manual lock early—or trigger **Emergency Unlock** during a scheduled lock—you must solve 10 procedural questions with category micro-badges and pass/fail visual feedback across four categories:
   - *Odd One Out* (8 themed word pools)
   - *Number Reflex & Quick Math*
   - *Visual Emoji Algebra & Symbol Puzzles*
@@ -103,45 +87,30 @@ Most app blockers are either too easy to dismiss with a single tap or too restri
 ### Scheduled Focus Windows
 - **Flexible Schedules:** Create daily, weekday, weekend, custom-day, or one-time focus schedules using a clean start/end time picker.
 - **Exact Timing & Recovery:** Powered by Android exact alarms (`AlarmManager`) with automatic recovery after device reboots, app updates, or time-zone changes.
-- **Auto-Unlock & Emergency Exit:** Scheduled sessions unlock automatically when the timer ends, or let you exit early via the 10-question Emergency Unlock quiz (for a `-300 XP` penalty).
-
-<table align="center">
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/images/Screenshot_schedule.png" width="220" height="auto" alt="Focus Lock Scheduled Windows Screen" /><br />
-      <strong>Automated Focus Schedules</strong><br />
-      <sub>Create repeating strict focus blocks with live next-schedule countdowns</sub>
-    </td>
-  </tr>
-</table>
+- **Auto-Unlock & Emergency Exit:** Scheduled sessions unlock automatically when the timer ends (skipping today if a manual focus session is already active), or let you exit early via the 10-question Emergency Unlock quiz (for a `-300 XP` penalty).
 
 ### Live Pill *(Standard)* & Dynamic Island *(Extra Features)*
 - **Live Pill (Standard APK — Android 16 Live Updates):** Uses native `Notification.ProgressStyle` and Android 16 promoted ongoing notifications—requiring **zero** Accessibility or Notification Listener permissions—with toggles in **Settings → Live Pill** for:
   - **Ongoing Essential App Timer:** Shows your live focus timer and a quick **Return to Lock** action while using allowed apps.
   - **Scheduled Lock Timer & Heads-Up:** Displays live remaining progress bars and upcoming countdown actions (**Start Now** / **Delay 10m**).
-- **Dynamic Island & Focus Cat (Focus Lock Extra Features APK):** Keeps the full 5 modular cutout islands (**Focus Cat**, **Quick Return**, **Session Heads-Up**, **Focus Wins**, **Missed Alerts**) with **Dot** and **Material You** styles.
+- **Dynamic Island & Focus Cat State Machine (Extra Features APK):** A cutout capsule featuring a physiological Focus Cat state machine that transitions naturally between idle resting states (**Sitting**, **Stretching**, **Sleeping**) and focus states (**Locked-In Desk Study**, **Reading & Nodding**, **Deep Focus Coffee Sip**), plus a **Silenced Notifications Victory Header** atop muted bells when displaying the post-session summary.
 
-### XP, Ranks, Streaks & Stats
+<p align="center">
+  <img src="docs/images/readme_showcase_analytics.png" width="100%" alt="Focus Lock Analytics, Recurring Schedules, and Active Lock Guardrails" />
+</p>
+
+### XP, Ranks, Wardrobe & Stats
 - **Progress System:**
   - **+10 XP per hour** of focused time
   - **+100 XP** bonus when you hit your daily focus goal
   - **-150 XP** daily penalty if you miss your daily goal
   - **-300 XP** penalty for unlocking a scheduled session before it finishes
-- **6 Rank Tiers:** Work your way from **Initiate** (`0 XP`) → **Apprentice** (`500 XP`) → **Tactician** (`1,500 XP`) → **Vanguard** (`3,500 XP`) → **Monk** (`7,000 XP`) → **Sovereign** (`15,000 XP`).
-- **Interactive Analytics:** View **Day**, **Week**, and **Month** bar charts—tap any bar to inspect that specific hour or day in the main summary card, and tap again to return to the full period total. Includes a consistency heatmap calendar and streak tracking.
+- **6 Rank Tiers & Dedicated Rank Card:** Work your way from **Initiate** (`0 XP`) → **Apprentice** (`500 XP`) → **Tactician** (`1,500 XP`) → **Vanguard** (`3,500 XP`) → **Monk** (`7,000 XP`) → **Sovereign** (`15,000 XP`). Tap your rank card on Home or Stats to inspect XP progress, pet your interactive mascot, switch fur skins, and equip milestone wardrobe accessories (*Study Glasses*, *Headphones*, *Graduation Cap*, *Red Visor*).
+- **Interactive Analytics:** View **Day**, **Week**, and **Month** bar charts alongside subject breakdowns, mid-session subject switching, Focus Rhythm tiles, streak tracking, and a 14-week consistency heatmap calendar.
 
-<table align="center">
-  <tr>
-    <td align="center" valign="top">
-      <img src="docs/images/Screenshot_stats.png" width="220" height="auto" alt="Focus Stats and Hourly Activity Screen" /><br />
-      <strong>Stats &amp; Subjects Analytics</strong><br />
-      <sub>Day / Week / Month views, subject breakdowns, focus rhythm &amp; heatmap</sub>
-    </td>
-  </tr>
-</table>
-
-### Share Cards, Backup & In-App Updates
-- **Share Recap Cards & Links:** Generate polished focus recap images to share anywhere, or optionally create live or date-range web links (`focuslock-b6c0f.web.app`) that you can refresh or delete anytime.
+### Thermal Focus Receipt, Backup & In-App Updates
+- **Thermal Focus Receipt Cards & Links:** Generate crisp cream `#F3F0EA` perforated thermal Focus Receipts summarizing subject, duration, streak, XP earned, and silenced alerts (with direct Share or plain-text copy), or optionally share live web links.
+- **Guided Setup & Restricted Settings Helper:** Streamlined onboarding with crisp vector illustrations and a step-by-step **Allow Restricted Settings** visual helper for Android 13+ Accessibility and Notification Access toggles.
 - **Full JSON Backup & Restore:** Export all settings, focus history, XP, streaks, schedules, widget setups, and quiz history to a single `.json` file and preview the contents before restoring.
 - **Built-In GitHub Updater & What's New:** Check for the latest release directly inside **Settings**, download the signed APK in-app, and install updates seamlessly.
 

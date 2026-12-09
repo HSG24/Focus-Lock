@@ -59,6 +59,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
+import com.example.R
 import com.example.data.DynamicIslandTheme
 import com.example.data.NotificationBlockerState
 import com.example.service.CatTouchZone
@@ -725,6 +727,42 @@ internal fun LargeNotificationSummaryCardContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER && blockerState.totalBlockedCount > 0) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF0A0A0A))
+                    .border(0.85.dp, Color(0xFFE11D48).copy(alpha = 0.34f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(id = R.drawable.cat_notif_summary_header),
+                    contentDescription = "Focus Cat guarding silenced notifications",
+                    modifier = Modifier.size(64.dp)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        text = "ALERTS CONQUERED",
+                        fontFamily = JetBrainsMono,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.4.sp,
+                        color = Color(0xFFE11D48)
+                    )
+                    Text(
+                        text = "${blockerState.totalBlockedCount} distraction${if (blockerState.totalBlockedCount == 1) "" else "s"} held back during your focus block.",
+                        fontFamily = if (isDot) DotGothic16 else palette.bodyFont,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = Color.White.copy(alpha = 0.90f)
+                    )
+                }
+            }
+        }
+
         BlockedNotificationSummaryContent(
             blockerState = blockerState,
             palette = palette,

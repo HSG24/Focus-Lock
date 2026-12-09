@@ -36,66 +36,46 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 32
+    const val CURRENT_RELEASE_ID = 33
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 32,
+            releaseId = 33,
             versionLabel = "Latest Update",
-            headline = "Work Tracking, Richer Stats & Navigation Redesign",
+            headline = "Thermal Focus Receipt, Rank Badges & Onboarding Polish",
             summary = "",
             items = listOfNotNull(
-                WhatsNewItem(
-                    title = "Work & subject selection on Home, Lock Screen & Schedules",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Subjects filter, donut breakdown & Focus Rhythm on Stats",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Redesigned Day / Week / Month & quick-reset date bar on Stats",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Animated nav bar icons & redesigned floating pill bar",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Streamlined minimal Settings hub with quick studio tiles",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Uniform Stats metric tiles & decluttered Subjects header",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Compact Focus Rhythm tiles",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Proportional compact floating pill bar",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER && BuildConfig.ENABLE_DYNAMIC_ISLAND) {
                     WhatsNewItem(
-                        title = "Seamless Dynamic Island collapse animation, touch priority & Quiz Cat alignment",
+                        title = "Silenced Notifications Victory Header on post-session summary",
                         description = "",
-                        category = WhatsNewCategory.FIX
+                        category = WhatsNewCategory.NEW
                     )
                 } else {
                     null
                 },
                 WhatsNewItem(
-                    title = "Fixed Gemini first-launch closing from Essential Apps",
+                    title = "Crisp vector XP Rank badges & unlock challenge micro-badges",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Thermal Focus Receipt share card & plain-text copy",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Allow Restricted Settings visual guide atop setup permissions & Settings",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Cleaner onboarding welcome icon, theme list & lag-free transitions",
+                    description = "",
+                    category = WhatsNewCategory.FIX
+                ),
+                WhatsNewItem(
+                    title = "CLR button on unlock letters keyboard & updated Schedules guidance",
                     description = "",
                     category = WhatsNewCategory.FIX
                 )
