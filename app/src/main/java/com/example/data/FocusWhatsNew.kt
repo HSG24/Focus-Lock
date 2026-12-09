@@ -44,16 +44,7 @@ object FocusWhatsNewCatalog {
             versionLabel = "Latest Update",
             headline = "Thermal Focus Receipt, Rank Badges & Onboarding Polish",
             summary = "",
-            items = listOfNotNull(
-                if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER && BuildConfig.ENABLE_DYNAMIC_ISLAND) {
-                    WhatsNewItem(
-                        title = "Silenced Notifications Victory Header on post-session summary",
-                        description = "",
-                        category = WhatsNewCategory.NEW
-                    )
-                } else {
-                    null
-                },
+            items = listOf(
                 WhatsNewItem(
                     title = "Crisp vector XP Rank badges & unlock challenge micro-badges",
                     description = "",

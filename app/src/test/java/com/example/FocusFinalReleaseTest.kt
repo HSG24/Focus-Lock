@@ -155,8 +155,7 @@ class FocusFinalReleaseTest {
         assertEquals(33, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
         assertEquals(1, FocusWhatsNewCatalog.releases.size)
         val items = FocusWhatsNewCatalog.releases.first().items
-        val expectedCount = if (BuildConfig.ENABLE_DYNAMIC_ISLAND && BuildConfig.ENABLE_NOTIFICATION_BLOCKER) 6 else 5
-        assertEquals(expectedCount, items.size)
+        assertEquals(5, items.size)
         assertTrue(items.all { it.description.isEmpty() })
         assertTrue(items.any { it.title.contains("Thermal Focus Receipt") })
         assertTrue(items.any { it.title.contains("XP Rank badges") })
