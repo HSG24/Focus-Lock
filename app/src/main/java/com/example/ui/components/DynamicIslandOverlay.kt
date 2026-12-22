@@ -189,30 +189,33 @@ fun buildDynamicIslandVisualSpec(
         null
     }
 
-    val primary = dynColors?.primary ?: Color(0xFFB3CEFF)
-    val onPrimary = dynColors?.onPrimary ?: Color(0xFF04275F)
-    val primaryContainer = dynColors?.primaryContainer ?: Color(0xFF1A355C)
-    val secondary = dynColors?.secondary ?: Color(0xFFC5CEE4)
-    val tertiary = dynColors?.tertiary ?: Color(0xFFE7C2EC)
-    val surface = (dynColors?.surfaceContainerHigh ?: dynColors?.surface ?: Color(0xFF0E131D)).copy(alpha = 0.96f)
-    val surfaceElevated = (dynColors?.surfaceContainerHighest ?: dynColors?.surfaceVariant ?: Color(0xFF182030)).copy(alpha = 0.94f)
-    val textPrimary = dynColors?.onSurface ?: Color(0xFFF6F8FF)
-    val textSecondary = dynColors?.onSurfaceVariant ?: Color(0xFFB7C2D6)
-    val outline = dynColors?.outlineVariant ?: Color(0xFF3F4A60)
+    val primary = dynColors?.primary ?: Color(0xFFA8C7FA)
+    val onPrimary = dynColors?.onPrimary ?: Color(0xFF062E6F)
+    val primaryContainer = dynColors?.primaryContainer ?: Color(0xFF283142)
+    val onPrimaryContainer = dynColors?.onPrimaryContainer ?: Color(0xFFD3E3FD)
+    val secondary = dynColors?.secondary ?: Color(0xFF7BE3B5)
+    val tertiary = dynColors?.tertiary ?: Color(0xFFFFB2C8)
+    // Neutral dark grey / charcoal surfaces (not blue!) for crisp contrast & wallpaper legibility
+    val pillNeutralSurface = Color(0xFF141518)
+    val surface = Color(0xF517181C)
+    val surfaceElevated = Color(0xEB22242A)
+    val textPrimary = dynColors?.onSurface ?: Color(0xFFF4F5F7)
+    val textSecondary = dynColors?.onSurfaceVariant ?: Color(0xFFB3B7C0)
+    val outline = Color(0xFF343740)
 
     val matPalette = FocusThemePalette(
         theme = AppVisualTheme.LIQUID_GLASS,
-        background = Color(0xFF070A10),
+        background = Color(0xFF0B0C0E),
         surface = surface,
         surfaceElevated = surfaceElevated,
-        pillGlassFill = Color(0xFF05070B),
-        border = outline.copy(alpha = 0.48f),
-        borderHighlight = primary.copy(alpha = 0.42f),
+        pillGlassFill = pillNeutralSurface,
+        border = outline.copy(alpha = 0.65f),
+        borderHighlight = primary.copy(alpha = 0.44f),
         primary = primary,
         primarySecondary = secondary,
         primaryDeep = primaryContainer,
-        primaryGlow = primaryContainer.copy(alpha = 0.48f),
-        primaryContainer = primaryContainer.copy(alpha = 0.72f),
+        primaryGlow = primaryContainer.copy(alpha = 0.42f),
+        primaryContainer = primaryContainer,
         primaryBorderTint = primary.copy(alpha = 0.42f),
         onPrimary = onPrimary,
         textPrimary = textPrimary,
@@ -221,7 +224,7 @@ fun buildDynamicIslandVisualSpec(
         warning = Color(0xFFFFC95C),
         error = Color(0xFFFF6E77),
         displayFont = PlusJakartaSans,
-        numeralFont = JetBrainsMono,
+        numeralFont = PlusJakartaSans,
         bodyFont = PlusJakartaSans,
         isLiquidGlass = false
     )
@@ -229,28 +232,28 @@ fun buildDynamicIslandVisualSpec(
     return DynamicIslandVisualSpec(
         theme = DynamicIslandTheme.MATERIAL_YOU,
         palette = matPalette,
-        smallPillFill = Color(0xFF04060A),
+        smallPillFill = pillNeutralSurface,
         smallPillGlowBrush = Brush.horizontalGradient(
             colors = listOf(
-                primary.copy(alpha = 0.24f),
+                primary.copy(alpha = 0.16f),
                 Color.Transparent,
-                tertiary.copy(alpha = 0.18f)
+                tertiary.copy(alpha = 0.14f)
             )
         ),
         smallPillBorder = Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.34f),
-                primary.copy(alpha = 0.36f),
-                primaryContainer.copy(alpha = 0.48f)
+                Color.White.copy(alpha = 0.24f),
+                outline.copy(alpha = 0.65f),
+                primary.copy(alpha = 0.26f)
             )
         ),
         largeCardFill = surface,
         largeCardSubFill = surfaceElevated,
         largeCardBorder = Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.28f),
-                primary.copy(alpha = 0.32f),
-                primaryContainer.copy(alpha = 0.46f)
+                Color.White.copy(alpha = 0.20f),
+                outline.copy(alpha = 0.62f),
+                primary.copy(alpha = 0.26f)
             )
         ),
         scrimColor = Color.Black.copy(alpha = 0.42f),
@@ -770,8 +773,14 @@ private fun SmallIslandIconBadge(
         modifier = Modifier
             .size(badgeDp)
             .clip(CircleShape)
-            .background(tint.copy(alpha = if (isDotTheme) 0.14f else 0.22f))
-            .border(0.8.dp, tint.copy(alpha = 0.44f), CircleShape),
+            .background(
+                if (isDotTheme) tint.copy(alpha = 0.14f) else tint.copy(alpha = 0.24f)
+            )
+            .border(
+                width = if (isDotTheme) 0.8.dp else 1.0.dp,
+                color = tint.copy(alpha = if (isDotTheme) 0.44f else 0.56f),
+                shape = CircleShape
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (isDotTheme) {
@@ -986,7 +995,7 @@ private fun SmallCelebrationContent(
         rightContent = {
             Text(
                 text = compactLabel,
-                fontFamily = if (isDot) DotGothic16 else JetBrainsMono,
+                fontFamily = if (isDot) DotGothic16 else palette.numeralFont,
                 fontSize = textSp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = if (isDot) 0.25.sp else (-0.15).sp,
@@ -1031,11 +1040,11 @@ private fun SmallNotificationSummaryContent(
         rightContent = {
             Text(
                 text = countLabel,
-                fontFamily = if (isDot) DotGothic16 else JetBrainsMono,
+                fontFamily = if (isDot) DotGothic16 else palette.numeralFont,
                 fontSize = textSp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = if (isDot) 0.25.sp else 0.sp,
-                color = Color.White,
+                color = palette.textPrimary,
                 maxLines = 1,
                 softWrap = false,
                 style = TextStyle(fontFeatureSettings = "tnum")
@@ -1075,7 +1084,7 @@ private fun SmallSettingsPreviewContent(
                 fontSize = textSp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = if (isDot) 0.2.sp else (-0.25).sp,
-                color = Color.White,
+                color = palette.textPrimary,
                 maxLines = 1,
                 softWrap = false,
                 style = TextStyle(fontFeatureSettings = "tnum")

@@ -97,9 +97,10 @@ import com.example.data.FocusSettingsRepository
 import com.example.data.FocusStatsRepository
 import com.example.data.FocusSubjectRepository
 import com.example.data.FocusXpRepository
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.ActiveSubjectSelectorPill
 import com.example.ui.components.FocusLockEmblem
-import com.example.ui.components.RankXpBottomSheet
 import com.example.ui.components.rankBadgeDrawableRes
 import com.example.ui.components.ScenicPageVariant
 import com.example.ui.components.SubjectQuickPickerSheet
@@ -585,11 +586,19 @@ fun FocusHomeScreen(
         }
 
         if (showRankSheet) {
-            RankXpBottomSheet(
-                xpState = xpState,
-                dailyGoalMinutes = settingsState.dailyGoalMinutes,
-                onDismiss = { showRankSheet = false }
-            )
+            Dialog(
+                onDismissRequest = { showRankSheet = false },
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false,
+                    decorFitsSystemWindows = false
+                )
+            ) {
+                RankCardScreen(
+                    xpState = xpState,
+                    dailyGoalMinutes = settingsState.dailyGoalMinutes,
+                    onBack = { showRankSheet = false }
+                )
+            }
         }
 
         if (showSubjectPicker) {
@@ -644,12 +653,27 @@ private fun SlideOrTapFocusPill(
         )
         palette.isNothingDot -> Modifier
             .clip(pillShape)
-            .background(Color(0xFF0D0D12), pillShape)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(Color(0xFF15151C), Color(0xFF0D0D12))
+                ),
+                pillShape
+            )
             .drawWithCache {
                 val strokeW = 0.9.dp.toPx()
                 val dotR = 1.dp.toPx()
                 val step = 7.dp.toPx()
                 onDrawWithContent {
+                    val corner = CornerRadius(size.height / 2f, size.height / 2f)
+                    // Subtle top anodized catch across track
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            0.0f to Color.White.copy(alpha = 0.045f),
+                            0.45f to Color.Transparent,
+                            1.0f to Color.Transparent
+                        ),
+                        cornerRadius = corner
+                    )
                     // Subtle Nothing dotted guide rail across right half of slider track
                     val y = size.height / 2f
                     var x = size.width * 0.72f
@@ -663,8 +687,12 @@ private fun SlideOrTapFocusPill(
                     }
                     drawContent()
                     drawRoundRect(
-                        color = palette.borderHighlight.copy(alpha = 0.72f),
-                        cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                        brush = Brush.verticalGradient(
+                            0.0f to Color.White.copy(alpha = 0.16f),
+                            0.45f to palette.borderHighlight.copy(alpha = 0.72f),
+                            1.0f to palette.border.copy(alpha = 0.85f)
+                        ),
+                        cornerRadius = corner,
                         style = Stroke(width = strokeW)
                     )
                 }

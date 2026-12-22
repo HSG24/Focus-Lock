@@ -789,7 +789,7 @@ fun WidgetStudioSubPage(
                         segments = remember {
                             listOf(
                                 ElasticPillSegment("Nothing Mono"),
-                                ElasticPillSegment("App Theme")
+                                ElasticPillSegment("Material You")
                             )
                         },
                         selectedIndex = if (activeConfig.useNothingMono) 0 else 1,

@@ -14,7 +14,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.CatFurSkin
+import com.example.data.FocusCatCustomizationRepository
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -53,28 +58,172 @@ import kotlin.math.sin
  * cocoa-taupe mackerel stripes, creamy ivory muzzle/chest ruff/mittens, dusty rose inner ears & nose,
  * and glossy hazel-amber eyes with radial iris fibers.
  */
+private enum class CatCoatPreset(
+    val isTuxedoMask: Boolean,
+    val furSunlit: Color,
+    val furHighlight: Color,
+    val furBase: Color,
+    val furMid: Color,
+    val furShadow: Color,
+    val furDeep: Color,
+    val furEdgeSoft: Color,
+    val stripeFeather: Color,
+    val stripeMain: Color,
+    val stripeDeep: Color,
+    val creamSunlit: Color,
+    val creamLight: Color,
+    val creamWarm: Color,
+    val creamShadow: Color,
+    val innerEarLight: Color,
+    val innerEarPink: Color,
+    val innerEarDeep: Color,
+    val cheekBlush: Color,
+    val eyeAmberDeep: Color,
+    val eyeAmberMid: Color,
+    val eyeAmberBright: Color,
+    val eyeIrisGold: Color,
+    val lashDark: Color
+) {
+    GINGER_TABBY(
+        isTuxedoMask = false,
+        furSunlit = Color(0xFFF9DFBE),
+        furHighlight = Color(0xFFEFBF88),
+        furBase = Color(0xFFDF9B60),
+        furMid = Color(0xFFC57D43),
+        furShadow = Color(0xFF9F5B2D),
+        furDeep = Color(0xFF723E1D),
+        furEdgeSoft = Color(0xFF542C14),
+        stripeFeather = Color(0xFF9A6F52),
+        stripeMain = Color(0xFF754D37),
+        stripeDeep = Color(0xFF563423),
+        creamSunlit = Color(0xFFFFFDF8),
+        creamLight = Color(0xFFFAF0E1),
+        creamWarm = Color(0xFFEDD5B6),
+        creamShadow = Color(0xFFD0B08B),
+        innerEarLight = Color(0xFFF5BDB8),
+        innerEarPink = Color(0xFFE49B96),
+        innerEarDeep = Color(0xFFC0716F),
+        cheekBlush = Color(0xFFEA8D86),
+        eyeAmberDeep = Color(0xFF9E5818),
+        eyeAmberMid = Color(0xFFDE9538),
+        eyeAmberBright = Color(0xFFFBD47C),
+        eyeIrisGold = Color(0xFFFFEBA0),
+        lashDark = Color(0xFF391F11)
+    ),
+    OBSIDIAN_TUXEDO(
+        isTuxedoMask = true,
+        furSunlit = Color(0xFF555966),
+        furHighlight = Color(0xFF424650),
+        furBase = Color(0xFF2D3038),
+        furMid = Color(0xFF22242B),
+        furShadow = Color(0xFF17191E),
+        furDeep = Color(0xFF0E0F13),
+        furEdgeSoft = Color(0xFF08090C),
+        stripeFeather = Color(0xFF262830),
+        stripeMain = Color(0xFF1C1E24),
+        stripeDeep = Color(0xFF121318),
+        creamSunlit = Color(0xFFFFFFFF),
+        creamLight = Color(0xFFFDFEFF),
+        creamWarm = Color(0xFFEBF0F6),
+        creamShadow = Color(0xFFC8D2E0),
+        innerEarLight = Color(0xFFF7C2C6),
+        innerEarPink = Color(0xFFEB9EA5),
+        innerEarDeep = Color(0xFFC4737B),
+        cheekBlush = Color(0xFFEC929A),
+        eyeAmberDeep = Color(0xFF8C4E18),
+        eyeAmberMid = Color(0xFFD08D36),
+        eyeAmberBright = Color(0xFFF6CB74),
+        eyeIrisGold = Color(0xFFFFE694),
+        lashDark = Color(0xFF16100C)
+    ),
+    SNOW_CLOUD(
+        isTuxedoMask = false,
+        furSunlit = Color(0xFFFFFFFF),
+        furHighlight = Color(0xFFF6F9FD),
+        furBase = Color(0xFFEAEFF6),
+        furMid = Color(0xFFD8E0EB),
+        furShadow = Color(0xFFBEC9D9),
+        furDeep = Color(0xFF8997AD),
+        furEdgeSoft = Color(0xFF5B6980),
+        stripeFeather = Color(0xFFC8D2E2),
+        stripeMain = Color(0xFFA7B5CA),
+        stripeDeep = Color(0xFF7D8DA6),
+        creamSunlit = Color(0xFFFFFFFF),
+        creamLight = Color(0xFFFCFDFF),
+        creamWarm = Color(0xFFF1F5FB),
+        creamShadow = Color(0xFFD5DFED),
+        innerEarLight = Color(0xFFFAC7CF),
+        innerEarPink = Color(0xFFF0A2AF),
+        innerEarDeep = Color(0xFFC97887),
+        cheekBlush = Color(0xFFF6A0AF),
+        eyeAmberDeep = Color(0xFF7B4C2B),
+        eyeAmberMid = Color(0xFFC27F48),
+        eyeAmberBright = Color(0xFFEAB977),
+        eyeIrisGold = Color(0xFFFFDFAA),
+        lashDark = Color(0xFF2D221E)
+    ),
+    SOLAR_GOLD(
+        isTuxedoMask = false,
+        furSunlit = Color(0xFFFFE485),
+        furHighlight = Color(0xFFFFCA4D),
+        furBase = Color(0xFFF5A61C),
+        furMid = Color(0xFFD9840C),
+        furShadow = Color(0xFFB56205),
+        furDeep = Color(0xFF7D3E03),
+        furEdgeSoft = Color(0xFF542804),
+        stripeFeather = Color(0xFFD9781A),
+        stripeMain = Color(0xFFB8540D),
+        stripeDeep = Color(0xFF8A3805),
+        creamSunlit = Color(0xFFFFFEF7),
+        creamLight = Color(0xFFFFF5DC),
+        creamWarm = Color(0xFFF5E3BA),
+        creamShadow = Color(0xFFD9C08B),
+        innerEarLight = Color(0xFFF7C0B8),
+        innerEarPink = Color(0xFFE89B93),
+        innerEarDeep = Color(0xFFC26F69),
+        cheekBlush = Color(0xFFEE8E84),
+        eyeAmberDeep = Color(0xFF9C5414),
+        eyeAmberMid = Color(0xFFDF9230),
+        eyeAmberBright = Color(0xFFFCD074),
+        eyeIrisGold = Color(0xFFFFE99C),
+        lashDark = Color(0xFF391E0D)
+    );
+
+    companion object {
+        fun forSkin(skin: CatFurSkin): CatCoatPreset = when (skin) {
+            CatFurSkin.GINGER_TABBY -> GINGER_TABBY
+            CatFurSkin.OBSIDIAN_TUXEDO -> OBSIDIAN_TUXEDO
+            CatFurSkin.SNOW_CLOUD -> SNOW_CLOUD
+            CatFurSkin.SOLAR_GOLD -> SOLAR_GOLD
+        }
+    }
+}
+
 private object GingerTabbyPalette {
-    val FurSunlit = Color(0xFFF9DFBE)
-    val FurHighlight = Color(0xFFEFBF88)
-    val FurBase = Color(0xFFDF9B60)
-    val FurMid = Color(0xFFC57D43)
-    val FurShadow = Color(0xFF9F5B2D)
-    val FurDeep = Color(0xFF723E1D)
-    val FurEdgeSoft = Color(0xFF542C14)
+    @Volatile
+    var activeCoat: CatCoatPreset = CatCoatPreset.GINGER_TABBY
 
-    val StripeFeather = Color(0xFF9A6F52)
-    val StripeMain = Color(0xFF754D37)
-    val StripeDeep = Color(0xFF563423)
+    val FurSunlit: Color get() = activeCoat.furSunlit
+    val FurHighlight: Color get() = activeCoat.furHighlight
+    val FurBase: Color get() = activeCoat.furBase
+    val FurMid: Color get() = activeCoat.furMid
+    val FurShadow: Color get() = activeCoat.furShadow
+    val FurDeep: Color get() = activeCoat.furDeep
+    val FurEdgeSoft: Color get() = activeCoat.furEdgeSoft
 
-    val CreamSunlit = Color(0xFFFFFDF8)
-    val CreamLight = Color(0xFFFAF0E1)
-    val CreamWarm = Color(0xFFEDD5B6)
-    val CreamShadow = Color(0xFFD0B08B)
+    val StripeFeather: Color get() = activeCoat.stripeFeather
+    val StripeMain: Color get() = activeCoat.stripeMain
+    val StripeDeep: Color get() = activeCoat.stripeDeep
 
-    val InnerEarLight = Color(0xFFF5BDB8)
-    val InnerEarPink = Color(0xFFE49B96)
-    val InnerEarDeep = Color(0xFFC0716F)
-    val CheekBlush = Color(0xFFEA8D86)
+    val CreamSunlit: Color get() = activeCoat.creamSunlit
+    val CreamLight: Color get() = activeCoat.creamLight
+    val CreamWarm: Color get() = activeCoat.creamWarm
+    val CreamShadow: Color get() = activeCoat.creamShadow
+
+    val InnerEarLight: Color get() = activeCoat.innerEarLight
+    val InnerEarPink: Color get() = activeCoat.innerEarPink
+    val InnerEarDeep: Color get() = activeCoat.innerEarDeep
+    val CheekBlush: Color get() = activeCoat.cheekBlush
     val NoseLight = Color(0xFFFFC8C9)
     val NosePink = Color(0xFFE07B80)
     val NoseShadow = Color(0xFFA24D52)
@@ -83,11 +232,11 @@ private object GingerTabbyPalette {
     val MouthInterior = Color(0xFF6B2832)
 
     val EyeDark = Color(0xFF1A0F08)
-    val EyeAmberDeep = Color(0xFF9E5818)
-    val EyeAmberMid = Color(0xFFDE9538)
-    val EyeAmberBright = Color(0xFFFBD47C)
-    val EyeIrisGold = Color(0xFFFFEBA0)
-    val LashDark = Color(0xFF391F11)
+    val EyeAmberDeep: Color get() = activeCoat.eyeAmberDeep
+    val EyeAmberMid: Color get() = activeCoat.eyeAmberMid
+    val EyeAmberBright: Color get() = activeCoat.eyeAmberBright
+    val EyeIrisGold: Color get() = activeCoat.eyeIrisGold
+    val LashDark: Color get() = activeCoat.lashDark
     val WhiskerLight = Color(0xFFFFF8EF)
     val WhiskerShadow = Color(0xFF7D553C)
 
@@ -376,8 +525,12 @@ private fun calmIntermittentTailSway(clockFraction: Float): Float {
 fun GingerTabbyFaceCanvas(
     catState: FocusCatState,
     modifier: Modifier = Modifier,
-    isSuspiciousMode: Boolean = false
+    isSuspiciousMode: Boolean = false,
+    skinOverride: CatFurSkin? = null
 ) {
+    val context = LocalContext.current
+    val customization by FocusCatCustomizationRepository.observe(context).collectAsStateWithLifecycle()
+    val coat = CatCoatPreset.forSkin(skinOverride ?: customization.equippedSkin)
     val cache = remember { CatPathCache() }
     val infinite = rememberInfiniteTransition(label = "cat_face_anim")
     val masterCycle = infinite.animateFloat(
@@ -407,6 +560,7 @@ fun GingerTabbyFaceCanvas(
         val cx = size.width * 0.5f
         val cy = size.height * 0.56f + breathBob
         val headRadius = minDim * 0.36f
+        GingerTabbyPalette.activeCoat = coat
 
         drawVolumetricFrontHead(
             center = Offset(cx, cy),
@@ -594,11 +748,15 @@ fun GingerTabbyFullBodyStage(
     catState: FocusCatState,
     isQuizJudgeMode: Boolean = false,
     isEssentialReturnMode: Boolean = false,
+    skinOverride: CatFurSkin? = null,
     onPet: (Float) -> Unit = {},
     onTouchZone: ((CatTouchZone, Float, Boolean) -> Unit)? = null,
     onReleaseTouch: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val customization by FocusCatCustomizationRepository.observe(context).collectAsStateWithLifecycle()
+    val coat = CatCoatPreset.forSkin(skinOverride ?: customization.equippedSkin)
     val cache = remember { CatPathCache() }
     val latestCatState = androidx.compose.runtime.rememberUpdatedState(catState)
 
@@ -737,8 +895,9 @@ fun GingerTabbyFullBodyStage(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .semantics { contentDescription = "Ginger Tabby Focus Cat" }
+                .semantics { contentDescription = "Focus Cat" }
         ) {
+            GingerTabbyPalette.activeCoat = coat
             val w = size.width
             val h = size.height
             if (w <= 1f || h <= 1f) return@Canvas
@@ -874,16 +1033,7 @@ fun GingerTabbyFullBodyStage(
                 Offset(((bubblePxX - catX) / catScale) * flipX, (bubblePxY - floorY) / catScale)
             } else null
 
-            val featherPxX = normToStageX(catState.propX).coerceIn(20f * catScale, w - 20f * catScale)
-            val featherPxY = (h * catState.propY + sin(catState.propPhase * TWO_PI * 2f) * 5f * catScale).coerceIn(18f * catScale, floorY - 12f * catScale)
-            val featherLocalTarget = if (!isQuizJudgeMode &&
-                !isEssentialReturnMode &&
-                catState.activeProp == FocusCatProp.FEATHER_TOY
-            ) {
-                Offset(((featherPxX - catX) / catScale) * flipX, (featherPxY - floorY) / catScale)
-            } else null
-
-            // Draw soft-fur hair-by-hair volumetric full-body Ginger Tabby
+            // Draw soft-fur hair-by-hair volumetric full-body cat in equipped fur skin
             drawVolumetricGingerTabby(
                 anchor = Offset(catX, floorY),
                 scale = catScale,
@@ -894,19 +1044,9 @@ fun GingerTabbyFullBodyStage(
                 exprPhase = exprPhase,
                 tailSway = tailSway,
                 bubbleLocalTarget = bubbleLocalTarget,
-                featherLocalTarget = featherLocalTarget,
+                featherLocalTarget = null,
                 cache = cache
             )
-
-            // Dangly feather toy in foreground
-            if (!isQuizJudgeMode && !isEssentialReturnMode && catState.activeProp == FocusCatProp.FEATHER_TOY) {
-                drawFeatherWandProp(
-                    tipCenter = Offset(featherPxX, featherPxY),
-                    topAnchorX = featherPxX - 8f * catScale,
-                    scale = catScale,
-                    cache = cache
-                )
-            }
 
             // Button-triggered colorful butterflies (including gentle perching right on the cat's head crown!)
             if (!isQuizJudgeMode && !isEssentialReturnMode && catState.mothActive) {
@@ -2703,38 +2843,6 @@ private fun DrawScope.drawSunbeamGlow(
     }
 }
 
-private fun DrawScope.drawFeatherWandProp(
-    tipCenter: Offset,
-    topAnchorX: Float,
-    scale: Float,
-    cache: CatPathCache
-) {
-    // Slender string from top of frame down to colorful feather lure
-    drawLine(
-        color = Color(0xFFDDE6F0).copy(alpha = 0.62f),
-        start = Offset(topAnchorX, 0f),
-        end = tipCenter,
-        strokeWidth = (0.85f * scale).coerceAtLeast(0.6f),
-        cap = StrokeCap.Round
-    )
-    // Crisp teal + coral + gold cat wand feathers
-    val colors = arrayOf(Color(0xFF47D7CE), Color(0xFFFF7A93), Color(0xFFFFC95C))
-    for (i in 0..2) {
-        val ang = (-22f + i * 24f)
-        withTransform({ rotate(degrees = ang, pivot = tipCenter) }) {
-            val feather = cache.detail.apply {
-                reset()
-                moveTo(tipCenter.x, tipCenter.y)
-                cubicTo(tipCenter.x - 3f * scale, tipCenter.y + 4f * scale, tipCenter.x - 1.5f * scale, tipCenter.y + 10f * scale, tipCenter.x + 1.2f * scale, tipCenter.y + 12f * scale)
-                cubicTo(tipCenter.x + 3.6f * scale, tipCenter.y + 9f * scale, tipCenter.x + 2.5f * scale, tipCenter.y + 3f * scale, tipCenter.x, tipCenter.y)
-                close()
-            }
-            drawPath(feather, color = colors[i])
-        }
-    }
-    drawCircle(color = Color(0xFFFFE7A3), radius = 2.1f * scale, center = tipCenter)
-}
-
 private fun DrawScope.drawAngryVeinMark(
     center: Offset,
     scale: Float,
@@ -3609,56 +3717,79 @@ private fun DrawScope.drawVolumetricFrontHead(
             size = Size(rx * 1.3f, ry * 0.75f)
         )
 
-        // Feathered tabby cheek stripes (left & right)
-        for (side in intArrayOf(-1, 1)) {
-            for (k in 0..1) {
-                val sy = center.y + (-0.06f + k * 0.25f) * ry
-                val p = cache.detail.apply {
-                    reset()
-                    moveTo(center.x + side * rx * 1.04f, sy)
-                    quadraticTo(center.x + side * rx * 0.74f, sy + ry * 0.04f, center.x + side * rx * 0.56f, sy + ry * 0.09f)
+        if (!GingerTabbyPalette.activeCoat.isTuxedoMask) {
+            // Feathered tabby cheek stripes (left & right)
+            for (side in intArrayOf(-1, 1)) {
+                for (k in 0..1) {
+                    val sy = center.y + (-0.06f + k * 0.25f) * ry
+                    val p = cache.detail.apply {
+                        reset()
+                        moveTo(center.x + side * rx * 1.04f, sy)
+                        quadraticTo(center.x + side * rx * 0.74f, sy + ry * 0.04f, center.x + side * rx * 0.56f, sy + ry * 0.09f)
+                    }
+                    drawFeatheredStripe(p, width = 2.0f * scale, scale = scale)
                 }
-                drawFeatheredStripe(p, width = 2.0f * scale, scale = scale)
             }
+
+            // Authentic soft feathered forehead tabby 'M' marking
+            val mTop = center.y - ry * 0.88f
+            val mBot = center.y - ry * 0.46f
+            val mPath = cache.detail.apply {
+                reset()
+                moveTo(center.x - rx * 0.28f, mBot)
+                lineTo(center.x - rx * 0.17f, mTop + ry * 0.08f)
+                lineTo(center.x, mBot - ry * 0.07f)
+                lineTo(center.x + rx * 0.17f, mTop + ry * 0.08f)
+                lineTo(center.x + rx * 0.28f, mBot)
+            }
+            drawPath(
+                path = mPath,
+                color = GingerTabbyPalette.StripeFeather.copy(alpha = 0.42f),
+                style = Stroke(width = 2.7f * scale, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
+            drawPath(
+                path = mPath,
+                color = GingerTabbyPalette.StripeDeep.copy(alpha = 0.78f),
+                style = Stroke(width = 1.45f * scale, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
         }
 
-        // Authentic soft feathered forehead tabby 'M' marking (exact signature of ginger tabbies!)
-        val mTop = center.y - ry * 0.88f
-        val mBot = center.y - ry * 0.46f
-        val mPath = cache.detail.apply {
-            reset()
-            moveTo(center.x - rx * 0.28f, mBot)
-            lineTo(center.x - rx * 0.17f, mTop + ry * 0.08f)
-            lineTo(center.x, mBot - ry * 0.07f)
-            lineTo(center.x + rx * 0.17f, mTop + ry * 0.08f)
-            lineTo(center.x + rx * 0.28f, mBot)
-        }
-        drawPath(
-            path = mPath,
-            color = GingerTabbyPalette.StripeFeather.copy(alpha = 0.42f),
-            style = Stroke(width = 2.7f * scale, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-        drawPath(
-            path = mPath,
-            color = GingerTabbyPalette.StripeDeep.copy(alpha = 0.78f),
-            style = Stroke(width = 1.45f * scale, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        )
-
-        // Plush cream lower face, muzzle pads & chin (softly blended — NO hard edge!)
-        drawOval(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    GingerTabbyPalette.CreamSunlit,
-                    GingerTabbyPalette.CreamLight,
-                    GingerTabbyPalette.CreamWarm.copy(alpha = 0.90f),
-                    Color.Transparent
+        // Plush cream lower face / white tuxedo muzzle mask & chin (softly blended — NO hard edge!)
+        if (GingerTabbyPalette.activeCoat.isTuxedoMask) {
+            val tuxMask = cache.detail.apply {
+                reset()
+                moveTo(center.x, center.y + ry * 0.08f)
+                quadraticTo(center.x + rx * 0.28f, center.y + ry * 0.36f, center.x + rx * 0.92f, center.y + ry * 0.46f)
+                lineTo(center.x + rx * 0.92f, center.y + ry * 1.12f)
+                lineTo(center.x - rx * 0.92f, center.y + ry * 1.12f)
+                lineTo(center.x - rx * 0.92f, center.y + ry * 0.46f)
+                quadraticTo(center.x - rx * 0.28f, center.y + ry * 0.36f, center.x, center.y + ry * 0.08f)
+                close()
+            }
+            drawPath(
+                path = tuxMask,
+                brush = Brush.verticalGradient(
+                    colors = listOf(GingerTabbyPalette.CreamSunlit, GingerTabbyPalette.CreamLight, GingerTabbyPalette.CreamWarm),
+                    startY = center.y + ry * 0.10f,
+                    endY = center.y + ry * 1.05f
+                )
+            )
+        } else {
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        GingerTabbyPalette.CreamSunlit,
+                        GingerTabbyPalette.CreamLight,
+                        GingerTabbyPalette.CreamWarm.copy(alpha = 0.90f),
+                        Color.Transparent
+                    ),
+                    center = Offset(center.x, center.y + ry * 0.46f),
+                    radius = rx * 0.86f
                 ),
-                center = Offset(center.x, center.y + ry * 0.46f),
-                radius = rx * 0.86f
-            ),
-            topLeft = Offset(center.x - rx * 0.88f, center.y - ry * 0.06f),
-            size = Size(rx * 1.76f, ry * 1.14f)
-        )
+                topLeft = Offset(center.x - rx * 0.88f, center.y - ry * 0.06f),
+                size = Size(rx * 1.76f, ry * 1.14f)
+            )
+        }
 
         // Hair-by-hair distinct fur coat strands across forehead, crown & plush cream cheeks
         val furAlphaScale = if (isMiniIcon) 0.72f else 1.0f

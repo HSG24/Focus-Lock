@@ -70,8 +70,9 @@ import com.example.data.ShareRepository
 import com.example.data.StatsSyncStatus
 import com.example.data.StatsTimeframe
 import com.example.isSameDay
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.FocusHeatmapCard
-import com.example.ui.components.RankXpBottomSheet
 import com.example.ui.components.ScenicPageVariant
 import com.example.ui.components.StatsDateNavigatorSection
 import com.example.ui.components.StatsSubjectBreakdownCard
@@ -449,11 +450,19 @@ fun StatsScreen(
     }
 
     if (showRankXpSheet) {
-        RankXpBottomSheet(
-            xpState = xpState,
-            dailyGoalMinutes = dailyGoalMinutes,
-            onDismiss = { showRankXpSheet = false }
-        )
+        Dialog(
+            onDismissRequest = { showRankXpSheet = false },
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false
+            )
+        ) {
+            RankCardScreen(
+                xpState = xpState,
+                dailyGoalMinutes = dailyGoalMinutes,
+                onBack = { showRankXpSheet = false }
+            )
+        }
     }
 
     if (showSubjectManagerSheet) {

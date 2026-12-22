@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
+import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
@@ -94,7 +96,7 @@ class NothingFocusWidget : GlanceAppWidget() {
         val settings = FocusSettingsRepository.getCurrent(context)
         val xpState = FocusXpRepository.getCurrent(context)
         val widgetConfig = WidgetStudioRepository.getConfig(context, NothingWidgetKind.GOAL_RING)
-        val widgetPalette = resolveWidgetPalette(widgetConfig, settings.appTheme)
+        val widgetPalette = resolveWidgetPalette(widgetConfig, settings.appTheme, context)
         val isLocked = LockService.currentSessionStartTimeMs > 0L
 
         val goalMs = settings.dailyGoalMinutes.coerceAtLeast(1L) * 60_000L
@@ -115,34 +117,40 @@ class NothingFocusWidget : GlanceAppWidget() {
                 accentColorArgb = widgetPalette.accent.toArgb(),
                 completedColorArgb = widgetPalette.activeDot.toArgb(),
                 inactiveColorArgb = widgetPalette.inactiveDot.toArgb(),
-                textColorArgb = widgetPalette.textPrimary.toArgb()
+                textColorArgb = widgetPalette.textPrimary.toArgb(),
+                useMaterialYou3 = widgetPalette.isMaterialYou3
             )
         } else {
             null
         }
 
-        val headerBitmap = renderDotMatrixHeaderBitmap(
+        val headerBitmap = renderDotWordBitmap(
             context = context,
-            label = "FOCUS LOCK",
-            isLocked = isLocked,
-            density = density,
-            dotColorArgb = if (widgetConfig.showHeaderDots) {
+            text = if (widgetPalette.isMaterialYou3) "Focus Lock" else "FOCUS LOCK",
+            colorArgb = widgetPalette.textPrimary.toArgb(),
+            textSizeSp = 11f,
+            widthDp = 128f,
+            heightDp = 22f,
+            leadingDotColorArgb = if (widgetConfig.showHeaderDots) {
                 (if (isLocked) widgetPalette.success else widgetPalette.accent).toArgb()
             } else null,
-            textColorArgb = widgetPalette.textPrimary.toArgb()
+            density = density,
+            useMaterialYou3Font = widgetPalette.isMaterialYou3
         )
 
         provideContent {
-            NothingWidgetContent(
-                settings = settings,
-                xpState = xpState,
-                widgetConfig = widgetConfig,
-                widgetPalette = widgetPalette,
-                progressPercent = progressPercent,
-                isLocked = isLocked,
-                headerBitmap = headerBitmap,
-                ringBitmap = ringBitmap
-            )
+            GlanceTheme {
+                NothingWidgetContent(
+                    settings = settings,
+                    xpState = xpState,
+                    widgetConfig = widgetConfig,
+                    widgetPalette = widgetPalette,
+                    progressPercent = progressPercent,
+                    isLocked = isLocked,
+                    headerBitmap = headerBitmap,
+                    ringBitmap = ringBitmap
+                )
+            }
         }
     }
 
@@ -258,14 +266,14 @@ class NothingFocusWidget : GlanceAppWidget() {
                         Box(
                             modifier = GlanceModifier
                                 .cornerRadius(50.dp)
-                                .background(ColorProvider(chipBg))
+                                .background(ColorProvider(widgetPalette.primaryContainer))
                                 .padding(horizontal = 7.dp, vertical = 2.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = "${xpState.currentStreak}D",
                                 style = TextStyle(
-                                    color = ColorProvider(white),
+                                    color = ColorProvider(widgetPalette.onPrimaryContainer),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold
                                 ),
@@ -390,7 +398,8 @@ class NothingFocusWidget : GlanceAppWidget() {
             accentColorArgb: Int = android.graphics.Color.parseColor("#D71921"),
             completedColorArgb: Int = android.graphics.Color.WHITE,
             inactiveColorArgb: Int = android.graphics.Color.parseColor("#3A3A40"),
-            textColorArgb: Int = android.graphics.Color.WHITE
+            textColorArgb: Int = android.graphics.Color.WHITE,
+            useMaterialYou3: Boolean = false
         ): Bitmap {
             val sizePx = canvasSizePx.coerceAtLeast(640)
             val scale = sizePx / 720f
@@ -400,72 +409,101 @@ class NothingFocusWidget : GlanceAppWidget() {
             val cx = sizePx / 2f
             val cy = sizePx / 2f
             val radius = sizePx * 0.44f
-            val totalDots = 40
             val clamped = progressFraction.coerceIn(0f, 1f)
-            val activeDots = if (clamped > 0f) {
-                (totalDots * clamped).roundToInt().coerceIn(1, totalDots)
+
+            if (useMaterialYou3) {
+                val strokeW = 36f * scale
+                val oval = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+                val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = inactiveColorArgb
+                    style = Paint.Style.STROKE
+                    strokeWidth = strokeW
+                }
+                val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = android.graphics.SweepGradient(
+                        cx, cy,
+                        intArrayOf(completedColorArgb, accentColorArgb, 0xFFFFB2C8.toInt(), completedColorArgb),
+                        floatArrayOf(0f, 0.45f, 0.80f, 1f)
+                    )
+                    style = Paint.Style.STROKE
+                    strokeWidth = strokeW
+                    strokeCap = Paint.Cap.ROUND
+                }
+                canvas.drawArc(oval, 0f, 360f, false, trackPaint)
+                if (clamped > 0f) {
+                    canvas.drawArc(oval, -90f, clamped * 360f, false, arcPaint)
+                }
             } else {
-                0
-            }
-            val headIndex = (activeDots - 1).coerceAtLeast(0)
+                val totalDots = 40
+                val activeDots = if (clamped > 0f) {
+                    (totalDots * clamped).roundToInt().coerceIn(1, totalDots)
+                } else {
+                    0
+                }
+                val headIndex = (activeDots - 1).coerceAtLeast(0)
 
-            val inactivePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                color = inactiveColorArgb
-                style = Paint.Style.FILL
-            }
-            val completedPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                color = completedColorArgb
-                style = Paint.Style.FILL
-            }
-            val headPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                color = accentColorArgb
-                style = Paint.Style.FILL
-            }
+                val inactivePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    color = inactiveColorArgb
+                    style = Paint.Style.FILL
+                }
+                val completedPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    color = completedColorArgb
+                    style = Paint.Style.FILL
+                }
+                val headPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    color = accentColorArgb
+                    style = Paint.Style.FILL
+                }
 
-            val inactiveDotRadius = 10.8f * scale
-            val completedDotRadius = 11.4f * scale
-            val headDotRadius = 15.2f * scale
+                val inactiveDotRadius = 10.8f * scale
+                val completedDotRadius = 11.4f * scale
+                val headDotRadius = 15.2f * scale
 
-            for (i in 0 until totalDots) {
-                val angleRad = Math.toRadians(-90.0 + (360.0 / totalDots) * i)
-                val dx = cx + (radius * cos(angleRad)).toFloat()
-                val dy = cy + (radius * sin(angleRad)).toFloat()
-                when {
-                    i == headIndex && activeDots > 0 -> canvas.drawCircle(dx, dy, headDotRadius, headPaint)
-                    i < activeDots -> canvas.drawCircle(dx, dy, completedDotRadius, completedPaint)
-                    else -> canvas.drawCircle(dx, dy, inactiveDotRadius, inactivePaint)
+                for (i in 0 until totalDots) {
+                    val angleRad = Math.toRadians(-90.0 + (360.0 / totalDots) * i)
+                    val dx = cx + (radius * cos(angleRad)).toFloat()
+                    val dy = cy + (radius * sin(angleRad)).toFloat()
+                    when {
+                        i == headIndex && activeDots > 0 -> canvas.drawCircle(dx, dy, headDotRadius, headPaint)
+                        i < activeDots -> canvas.drawCircle(dx, dy, completedDotRadius, completedPaint)
+                        else -> canvas.drawCircle(dx, dy, inactiveDotRadius, inactivePaint)
+                    }
+                }
+
+                val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+                    color = inactiveColorArgb
+                    style = Paint.Style.STROKE
+                    strokeWidth = 5.5f * scale
+                    strokeCap = Paint.Cap.ROUND
+                }
+                val tickOuter = radius - 26f * scale
+                val tickInner = radius - 48f * scale
+                for (deg in listOf(-90.0, 0.0, 90.0, 180.0)) {
+                    val rad = Math.toRadians(deg)
+                    val cosA = cos(rad).toFloat()
+                    val sinA = sin(rad).toFloat()
+                    canvas.drawLine(
+                        cx + tickInner * cosA,
+                        cy + tickInner * sinA,
+                        cx + tickOuter * cosA,
+                        cy + tickOuter * sinA,
+                        tickPaint
+                    )
                 }
             }
 
-            val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                color = inactiveColorArgb
-                style = Paint.Style.STROKE
-                strokeWidth = 5.5f * scale
-                strokeCap = Paint.Cap.ROUND
+            val dotFace = if (useMaterialYou3) {
+                Typeface.create(loadWidgetM3Typeface(context), Typeface.BOLD)
+            } else {
+                loadDotTypeface(context)
             }
-            val tickOuter = radius - 26f * scale
-            val tickInner = radius - 48f * scale
-            for (deg in listOf(-90.0, 0.0, 90.0, 180.0)) {
-                val rad = Math.toRadians(deg)
-                val cosA = cos(rad).toFloat()
-                val sinA = sin(rad).toFloat()
-                canvas.drawLine(
-                    cx + tickInner * cosA,
-                    cy + tickInner * sinA,
-                    cx + tickOuter * cosA,
-                    cy + tickOuter * sinA,
-                    tickPaint
-                )
-            }
-
-            val dotFace = loadDotTypeface(context)
 
             if (showStudyHours) {
                 val mainPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
                     color = textColorArgb
                     textSize = 122f * scale
                     typeface = dotFace
-                    isFakeBoldText = true
+                    isFakeBoldText = !useMaterialYou3
                     textAlign = Paint.Align.CENTER
                 }
                 val maxInnerWidth = sizePx * 0.64f
@@ -484,10 +522,10 @@ class NothingFocusWidget : GlanceAppWidget() {
 
             if (percentText != null) {
                 val subPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
-                    color = accentColorArgb
+                    color = if (useMaterialYou3) 0xFFFFC971.toInt() else accentColorArgb
                     textSize = 76f * scale
                     typeface = dotFace
-                    isFakeBoldText = true
+                    isFakeBoldText = !useMaterialYou3
                     textAlign = Paint.Align.CENTER
                 }
                 val subCenterOffset = -(subPaint.descent() + subPaint.ascent()) / 2f

@@ -487,7 +487,7 @@ class StatsRepositoryAndUiTest {
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_section_new").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("NEW").assertIsDisplayed()
-        composeRule.onNodeWithText("Thermal Focus Receipt share card & plain-text copy")
+        composeRule.onNodeWithText("Classic hairy-fur Focus Cat SVG with all 4 unlocked fur skins")
             .performScrollTo()
             .assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_previous_toggle").assertDoesNotExist()

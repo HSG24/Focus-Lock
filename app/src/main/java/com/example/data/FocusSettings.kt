@@ -49,8 +49,8 @@ enum class DynamicIslandTheme(
     val displayName: String,
     val subtitle: String
 ) {
-    DOT("dot", "Dot", "OLED obsidian matrix & crimson telemetry"),
-    MATERIAL_YOU("material_you", "Material You", "Adaptive tonal surfaces & dynamic accents");
+    DOT("dot", "Dot", "OLED black matrix & crimson LED"),
+    MATERIAL_YOU("material_you", "Material You", "Neutral dark pill & dynamic M3 accents");
 
     companion object {
         fun fromName(raw: String?): DynamicIslandTheme {

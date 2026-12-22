@@ -927,10 +927,10 @@ internal fun LargeSettingsPreviewCardContent(
             Column {
                 Text(
                     text = if (isDot) "DOT MATRIX ISLAND" else "MATERIAL YOU ISLAND",
-                    fontFamily = if (isDot) DotGothic16 else JetBrainsMono,
+                    fontFamily = if (isDot) DotGothic16 else palette.bodyFont,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
+                    letterSpacing = if (isDot) 0.8.sp else 0.4.sp,
                     color = palette.primary
                 )
                 Text(

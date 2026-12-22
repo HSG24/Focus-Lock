@@ -144,28 +144,44 @@ fun Modifier.focusGlassPanel(
         }
 
         activePalette.isNothingDot -> {
-            // Precision Nothing OS Hardware Minimal: matte graphite module, crisp technical hairline,
-            // zero noisy corner dot clusters, surgical red telemetry LED only on active/elevated hero cards.
-            val fill = when {
-                highlightAccent != null -> Color(0xFF15090B)
-                elevated -> activePalette.surfaceElevated
-                else -> activePalette.surface
+            // Precision Nothing OS Hardware Minimal: anodized matte obsidian module with subtle
+            // vertical machining sheen, crisp top-lit bevel rim, and surgical red telemetry LED
+            // reserved for active/elevated hero cards.
+            val fillTop = when {
+                highlightAccent != null -> Color(0xFF1F0C0F)
+                elevated -> Color(0xFF1C1C24)
+                else -> Color(0xFF14141A)
+            }
+            val fillBottom = when {
+                highlightAccent != null -> Color(0xFF120709)
+                elevated -> Color(0xFF121218)
+                else -> Color(0xFF0C0C10)
             }
 
             this
                 .clip(shape)
-                .background(fill, shape)
+                .background(fillBottom, shape)
                 .drawWithContent {
                     val w = size.width
                     val h = size.height
                     val outline = shape.createOutline(size, layoutDirection, this)
 
-                    // Whisper-thin top matte hardware highlight
-                    val topWashH = (h * 0.18f).coerceAtLeast(1f)
+                    // 1. Subtle anodized matte vertical gradient body
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.verticalGradient(
+                            0.0f to fillTop,
+                            0.55f to fillBottom,
+                            1.0f to fillBottom
+                        )
+                    )
+
+                    // 2. Whisper-thin top matte hardware highlight catch
+                    val topWashH = (h * 0.24f).coerceAtLeast(1f)
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = if (elevated) 0.032f else 0.018f),
+                                Color.White.copy(alpha = if (elevated) 0.052f else 0.032f),
                                 Color.Transparent
                             ),
                             startY = 0f,
@@ -174,13 +190,13 @@ fun Modifier.focusGlassPanel(
                         size = Size(w, topWashH)
                     )
 
-                    // Subtle focal wash when highlighted
+                    // 3. Subtle focal wash when highlighted
                     if (highlightAccent != null && w > 0f && h > 0f) {
                         drawOutline(
                             outline = outline,
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    highlightAccent.copy(alpha = 0.13f),
+                                    highlightAccent.copy(alpha = 0.16f),
                                     Color.Transparent
                                 ),
                                 center = Offset(w * 0.90f, h * 0.14f),
@@ -189,42 +205,55 @@ fun Modifier.focusGlassPanel(
                         )
                     }
 
-                    // Interactive press highlight
+                    // 4. Interactive press highlight
                     if (pressBloom > 0.01f) {
                         drawOutline(
                             outline = outline,
-                            color = activePalette.primary.copy(alpha = 0.075f * pressBloom)
+                            color = activePalette.primary.copy(alpha = 0.085f * pressBloom)
                         )
                     }
 
                     drawContent()
 
-                    // Surgical Nothing Red hardware micro-LED reserved for elevated/highlighted modules
+                    // 5. Surgical Nothing Red hardware micro-LED reserved for elevated/highlighted modules
                     if (showOrnaments && (elevated || highlightAccent != null) && w >= 148.dp.toPx() && h >= 72.dp.toPx()) {
                         val ledColor = highlightAccent ?: activePalette.primary
                         val ledPad = 14.dp.toPx()
                         val ledCenter = Offset(w - ledPad, ledPad)
                         drawCircle(
-                            color = ledColor.copy(alpha = 0.22f),
-                            radius = 4.2.dp.toPx(),
+                            color = ledColor.copy(alpha = 0.28f),
+                            radius = 4.6.dp.toPx(),
                             center = ledCenter
                         )
                         drawCircle(
-                            color = ledColor.copy(alpha = 0.95f),
-                            radius = 1.65.dp.toPx(),
+                            color = ledColor.copy(alpha = 0.96f),
+                            radius = 1.7.dp.toPx(),
                             center = ledCenter
                         )
                     }
 
-                    // Razor-clean industrial matte hairline border
+                    // 6. Crisp top-lit anodized bevel hairline border (subtle warm bounce along bottom edge)
                     drawOutline(
                         outline = outline,
-                        color = when {
-                            highlightAccent != null -> highlightAccent.copy(alpha = 0.46f)
-                            elevated -> activePalette.borderHighlight.copy(alpha = 0.78f)
-                            else -> activePalette.border.copy(alpha = 0.88f)
-                        },
-                        style = Stroke(width = 0.85.dp.toPx())
+                        brush = Brush.verticalGradient(
+                            0.0f to (highlightAccent ?: Color.White).copy(
+                                alpha = when {
+                                    highlightAccent != null -> 0.56f
+                                    elevated -> 0.22f
+                                    else -> 0.15f
+                                }
+                            ),
+                            0.35f to when {
+                                highlightAccent != null -> highlightAccent.copy(alpha = 0.34f)
+                                elevated -> activePalette.borderHighlight.copy(alpha = 0.85f)
+                                else -> activePalette.border.copy(alpha = 0.95f)
+                            },
+                            1.0f to when {
+                                highlightAccent != null -> highlightAccent.copy(alpha = 0.22f)
+                                else -> activePalette.border.copy(alpha = 0.85f)
+                            }
+                        ),
+                        style = Stroke(width = 0.9.dp.toPx())
                     )
                 }
         }

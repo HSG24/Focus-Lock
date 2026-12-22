@@ -710,51 +710,23 @@ fun DynamicIslandThemeOptionCard(
             .testTag("di_theme_${theme.id}"),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Mini pill preview demonstrating genuine Dot vs Material You look
-        Box(
+        // Crisp VectorDrawable comparison graphic: Dot Matrix vs Material You 3
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(
+                id = if (isDot) com.example.R.drawable.ill_di_preview_dot else com.example.R.drawable.ill_di_preview_material_you
+            ),
+            contentDescription = "${theme.displayName} Dynamic Island preview",
+            contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(26.dp)
-                .clip(RoundedCornerShape(50))
-                .background(if (isDot) Color.Black else Color(0xFF101624))
+                .height(48.dp)
+                .clip(RoundedCornerShape(12.dp))
                 .border(
                     width = 0.8.dp,
-                    color = if (isDot) Color(0x55FF3342) else palette.primary.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(50)
+                    color = if (selected && enabled) palette.primary.copy(alpha = 0.55f) else palette.border.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(12.dp)
                 )
-                .padding(horizontal = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (isDot) {
-                    DotMatrixGlyphIcon(
-                        glyph = DotMatrixGlyph.LOCK,
-                        tint = Color(0xFFFF3342),
-                        contentDescription = null,
-                        unlitAlpha = 0f,
-                        modifier = Modifier.size(11.dp)
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .clip(CircleShape)
-                            .background(palette.primary)
-                    )
-                }
-                Text(
-                    text = "05:00",
-                    fontFamily = if (isDot) DotGothic16 else JetBrainsMono,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-            }
-        }
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -764,7 +736,7 @@ fun DynamicIslandThemeOptionCard(
             Text(
                 text = theme.displayName,
                 style = MaterialTheme.typography.titleMedium,
-                fontSize = 13.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (enabled) palette.textPrimary else palette.textSecondary.copy(alpha = 0.55f),
                 maxLines = 1,
@@ -779,5 +751,13 @@ fun DynamicIslandThemeOptionCard(
                 )
             }
         }
+        Text(
+            text = theme.subtitle,
+            fontSize = 10.5.sp,
+            lineHeight = 14.sp,
+            color = if (enabled) palette.textSecondary else palette.textSecondary.copy(alpha = 0.45f),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

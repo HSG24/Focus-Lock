@@ -15,8 +15,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,8 +60,29 @@ fun NothingWidgetStudioLivePreview(
     xpState: FocusXpState,
     schedules: List<FocusSchedule>
 ) {
-    val palette = remember(config, settingsState.appTheme) {
-        resolveWidgetPalette(config, settingsState.appTheme)
+    val context = LocalContext.current
+    val m3FallbackColorScheme = MaterialTheme.colorScheme
+    val palette = remember(config, settingsState.appTheme, context, m3FallbackColorScheme) {
+        val base = resolveWidgetPalette(config, settingsState.appTheme, context)
+                if (!config.useNothingMono && android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+                    base.copy(
+                        cardBg = Color(0xFF17181D),
+                        accent = m3FallbackColorScheme.primary,
+                        primaryContainer = m3FallbackColorScheme.primaryContainer,
+                        onPrimaryContainer = m3FallbackColorScheme.onPrimaryContainer,
+                        secondaryContainer = m3FallbackColorScheme.secondaryContainer,
+                        onSecondaryContainer = m3FallbackColorScheme.onSecondaryContainer,
+                        tertiaryContainer = m3FallbackColorScheme.tertiaryContainer,
+                        onTertiaryContainer = m3FallbackColorScheme.onTertiaryContainer,
+                        secondaryAccent = m3FallbackColorScheme.secondary,
+                        tertiaryAccent = m3FallbackColorScheme.tertiary,
+                        textPrimary = Color(0xFFF2F2F5),
+                        textSecondary = Color(0xFFB5B8C4),
+                        inactiveDot = Color(0xFF2E3039)
+                    )
+                } else {
+            base
+        }
     }
 
     when (kind) {
@@ -111,26 +138,27 @@ private fun GoalRingWidgetPreview(
                     )
                 }
                 Text(
-                    text = "FOCUS LOCK",
-                    fontFamily = DotGothic16,
+                    text = if (palette.isMaterialYou3) "Focus Lock" else "FOCUS LOCK",
+                    fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else DotGothic16,
                     fontSize = 9.5.sp,
+                    fontWeight = if (palette.isMaterialYou3) FontWeight.SemiBold else FontWeight.Normal,
                     color = palette.textPrimary,
-                    letterSpacing = 0.8.sp
+                    letterSpacing = if (palette.isMaterialYou3) 0.2.sp else 0.8.sp
                 )
             }
             if (settingsState.widgetShowStreakBadge) {
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(palette.chipBg)
+                        .background(palette.primaryContainer)
                         .padding(horizontal = 7.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "${xpState.currentStreak}D",
-                        fontFamily = JetBrainsMono,
+                        fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else JetBrainsMono,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.textPrimary
+                        color = palette.onPrimaryContainer
                     )
                 }
             }
@@ -147,28 +175,57 @@ private fun GoalRingWidgetPreview(
                     val cx = size.width / 2f
                     val cy = size.height / 2f
                     val radius = size.minDimension * 0.44f
-                    val dots = 40
-                    val activeCount = if (fraction > 0f) (dots * fraction).roundToInt().coerceIn(1, dots) else 0
-                    val headIndex = activeCount - 1
-                    for (i in 0 until dots) {
-                        val angle = Math.toRadians(-90.0 + (360.0 / dots) * i)
-                        val dx = cx + (radius * cos(angle)).toFloat()
-                        val dy = cy + (radius * sin(angle)).toFloat()
-                        val isHead = activeCount > 0 && i == headIndex
-                        val isDone = i < activeCount && !isHead
+                    if (palette.isMaterialYou3) {
+                        val strokeW = 7.dp.toPx()
                         drawCircle(
-                            color = when {
-                                isHead -> palette.accent
-                                isDone -> palette.activeDot
-                                else -> palette.inactiveDot
-                            },
-                            radius = when {
-                                isHead -> 2.3.dp.toPx()
-                                isDone -> 1.7.dp.toPx()
-                                else -> 1.5.dp.toPx()
-                            },
-                            center = Offset(dx, dy)
+                            color = palette.inactiveDot,
+                            radius = radius,
+                            center = Offset(cx, cy),
+                            style = Stroke(width = strokeW)
                         )
+                        if (fraction > 0f) {
+                            drawArc(
+                                brush = Brush.sweepGradient(
+                                    colors = listOf(
+                                        palette.secondaryAccent,
+                                        palette.accent,
+                                        palette.tertiaryAccent,
+                                        palette.secondaryAccent
+                                    ),
+                                    center = Offset(cx, cy)
+                                ),
+                                startAngle = -90f,
+                                sweepAngle = fraction * 360f,
+                                useCenter = false,
+                                topLeft = Offset(cx - radius, cy - radius),
+                                size = Size(radius * 2f, radius * 2f),
+                                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                            )
+                        }
+                    } else {
+                        val dots = 40
+                        val activeCount = if (fraction > 0f) (dots * fraction).roundToInt().coerceIn(1, dots) else 0
+                        val headIndex = activeCount - 1
+                        for (i in 0 until dots) {
+                            val angle = Math.toRadians(-90.0 + (360.0 / dots) * i)
+                            val dx = cx + (radius * cos(angle)).toFloat()
+                            val dy = cy + (radius * sin(angle)).toFloat()
+                            val isHead = activeCount > 0 && i == headIndex
+                            val isDone = i < activeCount && !isHead
+                            drawCircle(
+                                color = when {
+                                    isHead -> palette.accent
+                                    isDone -> palette.activeDot
+                                    else -> palette.inactiveDot
+                                },
+                                radius = when {
+                                    isHead -> 2.3.dp.toPx()
+                                    isDone -> 1.7.dp.toPx()
+                                    else -> 1.5.dp.toPx()
+                                },
+                                center = Offset(dx, dy)
+                            )
+                        }
                     }
                 }
             }
@@ -179,7 +236,7 @@ private fun GoalRingWidgetPreview(
                 if (settingsState.widgetShowStudyHours) {
                     Text(
                         text = timeLabel,
-                        fontFamily = DotGothic16,
+                        fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else DotGothic16,
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = palette.textPrimary
@@ -188,10 +245,10 @@ private fun GoalRingWidgetPreview(
                 if (settingsState.widgetShowGoalPercent) {
                     Text(
                         text = "$pct%",
-                        fontFamily = DotGothic16,
+                        fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else DotGothic16,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.accent
+                        color = if (palette.isMaterialYou3) palette.warmAccent else palette.accent
                     )
                 }
             }
@@ -248,19 +305,20 @@ private fun DotClockWidgetPreview(
                     Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(palette.accent))
                 }
                 Text(
-                    text = "FOCUS TIME",
-                    fontFamily = DotGothic16,
+                    text = if (palette.isMaterialYou3) "Focus Time" else "FOCUS TIME",
+                    fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else DotGothic16,
                     fontSize = 9.5.sp,
+                    fontWeight = if (palette.isMaterialYou3) FontWeight.SemiBold else FontWeight.Normal,
                     color = palette.textPrimary
                 )
             }
             if (!config.use24HourClock) {
                 Text(
                     text = amPm,
-                    fontFamily = JetBrainsMono,
+                    fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else JetBrainsMono,
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = palette.accent
+                    color = if (palette.isMaterialYou3) palette.warmAccent else palette.accent
                 )
             }
         }
@@ -268,16 +326,16 @@ private fun DotClockWidgetPreview(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = timeText,
-                fontFamily = DotGothic16,
+                fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else DotGothic16,
                 fontSize = 40.sp,
                 fontWeight = FontWeight.Bold,
                 color = palette.textPrimary,
-                letterSpacing = 2.sp
+                letterSpacing = if (palette.isMaterialYou3) (-0.5).sp else 2.sp
             )
             if (config.showSecondaryMetric) {
                 Text(
                     text = dateText,
-                    fontFamily = JetBrainsMono,
+                    fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else JetBrainsMono,
                     fontSize = 9.5.sp,
                     color = palette.textSecondary
                 )
@@ -287,17 +345,21 @@ private fun DotClockWidgetPreview(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(50))
-                .background(palette.chipBg)
+                .clip(RoundedCornerShape(if (palette.isMaterialYou3) 20.dp else 50.dp))
+                .background(palette.primaryContainer)
                 .padding(vertical = 6.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = if (config.enableQuickLockTap) "● TAP TO LOCK" else "OPEN FOCUS",
-                fontFamily = JetBrainsMono,
+                text = if (config.enableQuickLockTap) {
+                    if (palette.isMaterialYou3) "Start Focus" else "● TAP TO LOCK"
+                } else {
+                    if (palette.isMaterialYou3) "Open Focus" else "OPEN FOCUS"
+                },
+                fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else JetBrainsMono,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold,
-                color = palette.textPrimary
+                color = palette.onPrimaryContainer
             )
         }
     }
@@ -344,9 +406,10 @@ private fun HeatmapMatrixWidgetPreview(
                     Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(palette.accent))
                 }
                 Text(
-                    text = "CONSISTENCY MATRIX",
-                    fontFamily = DotGothic16,
+                    text = if (palette.isMaterialYou3) "Consistency" else "CONSISTENCY MATRIX",
+                    fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else DotGothic16,
                     fontSize = 10.sp,
+                    fontWeight = if (palette.isMaterialYou3) FontWeight.SemiBold else FontWeight.Normal,
                     color = palette.textPrimary
                 )
             }
@@ -354,15 +417,15 @@ private fun HeatmapMatrixWidgetPreview(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(palette.chipBg)
+                        .background(if (palette.isMaterialYou3) palette.tertiaryContainer else palette.primaryContainer)
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = "${maxOf(xpState.currentStreak, 5)}D STREAK",
-                        fontFamily = JetBrainsMono,
+                        text = if (palette.isMaterialYou3) "${maxOf(xpState.currentStreak, 5)}d streak" else "${maxOf(xpState.currentStreak, 5)}D STREAK",
+                        fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else JetBrainsMono,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.accent
+                        color = if (palette.isMaterialYou3) palette.onTertiaryContainer else palette.onPrimaryContainer
                     )
                 }
             }
@@ -383,16 +446,32 @@ private fun HeatmapMatrixWidgetPreview(
                     val lvl = pattern[(row * cols + col) % pattern.size]
                     val isLast = col == cols - 1 && row == rows - 1
                     val color = when {
+                        palette.isMaterialYou3 && (isLast || lvl == 3) -> if (isLast) palette.tertiaryAccent else palette.accent
+                        palette.isMaterialYou3 && lvl == 2 -> palette.secondaryAccent
+                        palette.isMaterialYou3 && lvl == 1 -> palette.warmAccent.copy(alpha = 0.72f)
                         isLast || lvl == 3 -> palette.accent
                         lvl == 2 -> palette.activeDot.copy(alpha = 0.85f)
                         lvl == 1 -> palette.activeDot.copy(alpha = 0.4f)
                         else -> palette.inactiveDot
                     }
-                    drawCircle(
-                        color = color,
-                        radius = if (isLast) r * 1.15f else r,
-                        center = Offset(col * cellW + cellW / 2f, row * cellH + cellH / 2f)
-                    )
+                    val cx = col * cellW + cellW / 2f
+                    val cy = row * cellH + cellH / 2f
+                    if (palette.isMaterialYou3) {
+                        val side = r * (if (isLast) 2.0f else 1.78f)
+                        val cr = side * 0.34f
+                        drawRoundRect(
+                            color = color,
+                            topLeft = Offset(cx - side / 2f, cy - side / 2f),
+                            size = Size(side, side),
+                            cornerRadius = CornerRadius(cr, cr)
+                        )
+                    } else {
+                        drawCircle(
+                            color = color,
+                            radius = if (isLast) r * 1.15f else r,
+                            center = Offset(cx, cy)
+                        )
+                    }
                 }
             }
         }
@@ -438,9 +517,10 @@ private fun NextScheduleWidgetPreview(
                     Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(palette.accent))
                 }
                 Text(
-                    text = "NEXT SCHEDULE",
-                    fontFamily = DotGothic16,
+                    text = if (palette.isMaterialYou3) "Next Schedule" else "NEXT SCHEDULE",
+                    fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else DotGothic16,
                     fontSize = 10.sp,
+                    fontWeight = if (palette.isMaterialYou3) FontWeight.SemiBold else FontWeight.Normal,
                     color = palette.textPrimary
                 )
             }
@@ -448,15 +528,15 @@ private fun NextScheduleWidgetPreview(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(palette.chipBg)
+                        .background(palette.secondaryContainer)
                         .padding(horizontal = 8.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = repeat,
-                        fontFamily = JetBrainsMono,
+                        fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else JetBrainsMono,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.textSecondary
+                        color = palette.onSecondaryContainer
                     )
                 }
             }
@@ -478,7 +558,7 @@ private fun NextScheduleWidgetPreview(
                 )
                 Text(
                     text = range,
-                    fontFamily = JetBrainsMono,
+                    fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else JetBrainsMono,
                     fontSize = 11.sp,
                     color = palette.textSecondary,
                     maxLines = 1
@@ -487,10 +567,10 @@ private fun NextScheduleWidgetPreview(
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = countdown,
-                fontFamily = DotGothic16,
+                fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else DotGothic16,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = palette.accent
+                color = if (palette.isMaterialYou3) palette.secondaryAccent else palette.accent
             )
         }
 
@@ -545,7 +625,7 @@ private fun GoalBarWidgetPreview(
                         fontFamily = JetBrainsMono,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.accent
+                        color = if (palette.isMaterialYou3) palette.warmAccent else palette.accent
                     )
                 }
             }
@@ -555,16 +635,16 @@ private fun GoalBarWidgetPreview(
         Box(
             modifier = Modifier
                 .size(40.dp)
-                .clip(CircleShape)
-                .background(palette.accent),
+                .clip(if (palette.isMaterialYou3) RoundedCornerShape(14.dp) else CircleShape)
+                .background(if (palette.isMaterialYou3) palette.secondaryContainer else palette.accent),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = if (config.enableQuickLockTap) "GO" else "IN",
-                fontFamily = JetBrainsMono,
+                fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else JetBrainsMono,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = if (palette.isMaterialYou3) palette.onSecondaryContainer else Color.White
             )
         }
     }
@@ -601,16 +681,17 @@ private fun StreakRankWidgetPreview(
                     Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(palette.accent))
                 }
                 Text(
-                    text = "STREAK",
-                    fontFamily = DotGothic16,
+                    text = if (palette.isMaterialYou3) "Streak" else "STREAK",
+                    fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else DotGothic16,
                     fontSize = 9.5.sp,
+                    fontWeight = if (palette.isMaterialYou3) FontWeight.SemiBold else FontWeight.Normal,
                     color = palette.textPrimary
                 )
             }
             if (config.showSecondaryMetric) {
                 Text(
                     text = xpState.rank.badgeCode,
-                    fontFamily = JetBrainsMono,
+                    fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else JetBrainsMono,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     color = palette.textSecondary
@@ -628,41 +709,65 @@ private fun StreakRankWidgetPreview(
                 val radius = size.minDimension * 0.42f
                 val dots = 28
                 val lit = streak.coerceAtMost(dots)
-                for (i in 0 until dots) {
-                    val angle = Math.toRadians(-90.0 + (360.0 / dots) * i)
-                    val dx = cx + (radius * cos(angle)).toFloat()
-                    val dy = cy + (radius * sin(angle)).toFloat()
-                    val isHead = lit > 0 && i == lit - 1
-                    val isLit = i < lit
-                    drawCircle(
-                        color = when {
-                            isHead -> palette.accent
-                            isLit -> palette.activeDot
-                            else -> palette.inactiveDot
-                        },
-                        radius = when {
-                            isHead -> 2.8.dp.toPx()
-                            isLit -> 2.0.dp.toPx()
-                            else -> 1.7.dp.toPx()
-                        },
-                        center = Offset(dx, dy)
-                    )
+                if (palette.isMaterialYou3) {
+                    val strokeW = 6.dp.toPx()
+                    drawCircle(color = palette.inactiveDot, radius = radius, center = Offset(cx, cy), style = Stroke(width = strokeW))
+                    if (lit > 0) {
+                        drawArc(
+                            brush = Brush.sweepGradient(
+                                colors = listOf(
+                                    palette.secondaryAccent,
+                                    palette.warmAccent,
+                                    palette.tertiaryAccent,
+                                    palette.secondaryAccent
+                                ),
+                                center = Offset(cx, cy)
+                            ),
+                            startAngle = -90f,
+                            sweepAngle = (lit / dots.toFloat()) * 360f,
+                            useCenter = false,
+                            topLeft = Offset(cx - radius, cy - radius),
+                            size = Size(radius * 2f, radius * 2f),
+                            style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                        )
+                    }
+                } else {
+                    for (i in 0 until dots) {
+                        val angle = Math.toRadians(-90.0 + (360.0 / dots) * i)
+                        val dx = cx + (radius * cos(angle)).toFloat()
+                        val dy = cy + (radius * sin(angle)).toFloat()
+                        val isHead = lit > 0 && i == lit - 1
+                        val isLit = i < lit
+                        drawCircle(
+                            color = when {
+                                isHead -> palette.accent
+                                isLit -> palette.activeDot
+                                else -> palette.inactiveDot
+                            },
+                            radius = when {
+                                isHead -> 2.8.dp.toPx()
+                                isLit -> 2.0.dp.toPx()
+                                else -> 1.7.dp.toPx()
+                            },
+                            center = Offset(dx, dy)
+                        )
+                    }
                 }
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = streak.toString(),
-                    fontFamily = DotGothic16,
+                    fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else DotGothic16,
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
                     color = palette.textPrimary
                 )
                 Text(
                     text = if (streak == 1) "DAY" else "DAYS",
-                    fontFamily = DotGothic16,
+                    fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else DotGothic16,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = palette.accent
+                    color = if (palette.isMaterialYou3) palette.warmAccent else palette.accent
                 )
             }
         }
@@ -671,16 +776,16 @@ private fun StreakRankWidgetPreview(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(50))
-                .background(palette.chipBg)
+                .background(if (palette.isMaterialYou3) palette.tertiaryContainer else palette.primaryContainer)
                 .padding(vertical = 5.dp, horizontal = 8.dp),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "${xpState.rank.title.uppercase(Locale.US)} · ${xpState.totalXp} XP",
-                fontFamily = JetBrainsMono,
+                fontFamily = if (palette.isMaterialYou3) FontFamily.SansSerif else JetBrainsMono,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
-                color = palette.textPrimary,
+                color = if (palette.isMaterialYou3) palette.onTertiaryContainer else palette.onPrimaryContainer,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -698,6 +803,34 @@ private fun PreviewDottedCapsuleBar(
             .fillMaxWidth()
             .height(10.dp)
     ) {
+        if (palette.isMaterialYou3) {
+            val clamped = progress.coerceIn(0f, 1f)
+            val barH = size.height * 0.72f
+            val top = (size.height - barH) / 2f
+            val r = barH / 2f
+            drawRoundRect(
+                color = palette.inactiveDot,
+                topLeft = Offset(0f, top),
+                size = Size(size.width, barH),
+                cornerRadius = CornerRadius(r, r)
+            )
+            val fillW = (size.width * clamped).coerceAtLeast(if (clamped > 0f) barH else 0f)
+            if (fillW > 0f) {
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            palette.secondaryAccent,
+                            palette.accent,
+                            palette.tertiaryAccent
+                        )
+                    ),
+                    topLeft = Offset(0f, top),
+                    size = Size(fillW, barH),
+                    cornerRadius = CornerRadius(r, r)
+                )
+            }
+            return@Canvas
+        }
         val count = 22
         val filled = if (progress > 0f) (count * progress.coerceIn(0f, 1f)).roundToInt().coerceIn(1, count) else 0
         val gap = 3.dp.toPx()

@@ -474,14 +474,23 @@ fun FloatingPillBottomBar(
                 .drawWithCache {
                     val strokeW = 0.9.dp.toPx()
                     onDrawWithContent {
+                        val r = CornerRadius(size.height / 2f, size.height / 2f)
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                0.0f to Color.White.copy(alpha = 0.055f),
+                                0.40f to Color.Transparent,
+                                1.0f to Color.Transparent
+                            ),
+                            cornerRadius = r
+                        )
                         drawContent()
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                0.0f to Color.White.copy(alpha = 0.16f),
-                                0.45f to palette.borderHighlight.copy(alpha = 0.65f),
+                                0.0f to Color.White.copy(alpha = 0.19f),
+                                0.45f to palette.borderHighlight.copy(alpha = 0.70f),
                                 1.0f to palette.border.copy(alpha = 0.88f)
                             ),
-                            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f),
+                            cornerRadius = r,
                             style = Stroke(width = strokeW)
                         )
                     }
@@ -517,12 +526,21 @@ fun FloatingPillBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .background(
-                Brush.verticalGradient(
-                    0.0f to Color.Transparent,
-                    0.35f to palette.background.copy(alpha = 0.68f),
-                    0.78f to palette.background.copy(alpha = 0.92f),
-                    1.0f to palette.background
-                )
+                if (palette.isNothingDot) {
+                    Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        0.48f to palette.background.copy(alpha = 0.20f),
+                        0.82f to palette.background.copy(alpha = 0.46f),
+                        1.0f to palette.background.copy(alpha = 0.64f)
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        0.35f to palette.background.copy(alpha = 0.68f),
+                        0.78f to palette.background.copy(alpha = 0.92f),
+                        1.0f to palette.background
+                    )
+                }
             )
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 10.dp),
@@ -652,10 +670,28 @@ fun FloatingPillBottomBar(
                                         }
                                         else -> {
                                             drawRoundRect(
-                                                color = palette.primary,
+                                                brush = Brush.verticalGradient(
+                                                    colors = listOf(Color(0xFFEC262F), palette.primary),
+                                                    startY = vInset,
+                                                    endY = vInset + pillH
+                                                ),
                                                 topLeft = Offset(pillX, vInset),
                                                 size = Size(pillW, pillH),
                                                 cornerRadius = corner,
+                                                alpha = pillAlpha
+                                            )
+                                            drawRoundRect(
+                                                brush = Brush.verticalGradient(
+                                                    0.0f to Color.White.copy(alpha = 0.34f),
+                                                    0.5f to Color.Transparent,
+                                                    1.0f to Color.Black.copy(alpha = 0.16f),
+                                                    startY = vInset,
+                                                    endY = vInset + pillH
+                                                ),
+                                                topLeft = Offset(pillX, vInset),
+                                                size = Size(pillW, pillH),
+                                                cornerRadius = corner,
+                                                style = Stroke(width = 0.8.dp.toPx()),
                                                 alpha = pillAlpha
                                             )
                                         }
@@ -780,9 +816,22 @@ fun FloatingPillBottomBar(
                                     }
                                     else -> {
                                         drawCircle(
-                                            color = palette.primary,
+                                            brush = Brush.verticalGradient(
+                                                colors = listOf(Color(0xFFEC262F), palette.primary)
+                                            ),
                                             radius = radius,
                                             center = center,
+                                            alpha = alpha
+                                        )
+                                        drawCircle(
+                                            brush = Brush.verticalGradient(
+                                                0.0f to Color.White.copy(alpha = 0.34f),
+                                                0.5f to Color.Transparent,
+                                                1.0f to Color.Black.copy(alpha = 0.16f)
+                                            ),
+                                            radius = radius,
+                                            center = center,
+                                            style = Stroke(width = 0.8.dp.toPx()),
                                             alpha = alpha
                                         )
                                     }

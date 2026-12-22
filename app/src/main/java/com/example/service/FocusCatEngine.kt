@@ -66,8 +66,7 @@ enum class CatTouchZone {
 
 enum class FocusCatProp {
     NONE,
-    SUNBEAM,
-    FEATHER_TOY
+    SUNBEAM
 }
 
 enum class FocusCatExpression {
@@ -199,7 +198,6 @@ data class FocusCatState(
             pose == FocusCatPose.EATING || pose == FocusCatPose.RUNNING_TO_FOOD -> "NOM"
             bubblesActive -> "BUBBLE"
             activeProp == FocusCatProp.SUNBEAM -> "BASK"
-            activeProp == FocusCatProp.FEATHER_TOY -> "PLAY"
             pose == FocusCatPose.YAWNING || expression == FocusCatExpression.YAWNING -> "YAWN"
             pose == FocusCatPose.WATCHING_MOTH || mothActive -> "FLUTTER"
             isSleeping -> "NAP"
@@ -225,7 +223,7 @@ object FocusCatEngine {
     private const val CALM_TICK_MS = 280L
     private const val SLEEP_TICK_MS = 650L
     private const val SLEEP_AFTER_IDLE_MS = 90_000L
-    private const val EXPANDED_BEHAVIOR_COUNT = 5
+    private const val EXPANDED_BEHAVIOR_COUNT = 4
     private const val SMALL_BEHAVIOR_COUNT = 3
 
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -1592,12 +1590,11 @@ object FocusCatEngine {
                 nextBehaviorAtMs = now + Random.nextLong(8_500L, 13_500L)
             } else {
                 val nextPhase = ((now % 4_000L) / 4_000f)
-                val dx = cur.propX - cur.positionX
                 emitIfChanged(
                     cur.copy(
                         propPhase = nextPhase,
-                        lookX = if (cur.activeProp == FocusCatProp.FEATHER_TOY) (dx * 2.0f).coerceIn(-0.85f, 0.85f) else 0f,
-                        lookY = if (cur.activeProp == FocusCatProp.FEATHER_TOY) -0.25f else 0f
+                        lookX = 0f,
+                        lookY = 0f
                     )
                 )
                 return
@@ -1763,9 +1760,8 @@ object FocusCatEngine {
                 }
                 nextBehaviorAtMs = now + Random.nextLong(11_000L, 16_000L)
             } else {
-                // Shuffled no-repeat cycle of all 5 expanded behaviors: none repeat until all 5 finish once, then resets randomly!
+                // Shuffled no-repeat cycle of all 4 expanded behaviors: none repeat until all finish once, then resets randomly!
                 val choice = nextExpandedBehaviorId()
-                val sidePropX = (cur.positionX + (if (cur.facingRight) 0.16f else -0.16f)).coerceIn(0.22f, 0.78f)
                 when (choice) {
                     0 -> {
                         // 1. Warm Golden Sunbeam Bask
@@ -1783,23 +1779,7 @@ object FocusCatEngine {
                         nextBehaviorAtMs = now + Random.nextLong(8_500L, 13_500L)
                     }
                     1 -> {
-                        // 2. Dangling Feather Wand Play (cat sits & bats accurately!)
-                        propEndsAtMs = now + 7_500L
-                        cur = cur.copy(
-                            mood = FocusCatMood.PLAYFUL,
-                            pose = FocusCatPose.SITTING,
-                            expression = FocusCatExpression.WIDE_PUPILS,
-                            activeProp = FocusCatProp.FEATHER_TOY,
-                            propX = sidePropX,
-                            propY = 0.48f,
-                            headTiltDeg = 0f,
-                            pupilDilation = 0.88f,
-                            moodCaption = "Batting the feather wand"
-                        )
-                        nextBehaviorAtMs = now + Random.nextLong(8_500L, 13_500L)
-                    }
-                    2 -> {
-                        // 3. Calm Side-View Stroll
+                        // 2. Calm Side-View Stroll
                         val destX = (Random.nextFloat() * 0.52f + 0.24f).let { candidate ->
                             if (abs(candidate - cur.positionX) < 0.16f) {
                                 if (cur.positionX > 0.5f) 0.26f else 0.74f
@@ -1818,8 +1798,8 @@ object FocusCatEngine {
                         )
                         nextBehaviorAtMs = now + Random.nextLong(10_000L, 15_000L)
                     }
-                    3 -> {
-                        // 4. Big Comfy Play-Bow Stretch
+                    2 -> {
+                        // 3. Big Comfy Play-Bow Stretch
                         cur = cur.copy(
                             mood = FocusCatMood.CALM,
                             pose = FocusCatPose.STRETCHING,
@@ -1833,7 +1813,7 @@ object FocusCatEngine {
                         nextBehaviorAtMs = now + Random.nextLong(8_500L, 13_500L)
                     }
                     else -> {
-                        // 5. Sunny Belly Lounge
+                        // 4. Sunny Belly Lounge
                         cur = cur.copy(
                             mood = FocusCatMood.CALM,
                             pose = FocusCatPose.BELLY_LOUNGE,

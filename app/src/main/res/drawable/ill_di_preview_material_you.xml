@@ -1,0 +1,113 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="240dp"
+    android:height="72dp"
+    android:viewportWidth="240"
+    android:viewportHeight="72">
+
+    <!-- Neutral deep charcoal obsidian stage (zero blue tint) -->
+    <path
+        android:fillColor="#0B0C0E"
+        android:pathData="M0,14 C0,6.27 6.27,0 14,0 L226,0 C233.73,0 240,6.27 240,14 L240,58 C240,65.73 233.73,72 226,72 L14,72 C6.27,72 0,65.73 0,58 Z" />
+
+    <!-- Neutral graphite Material You pill surface -->
+    <path
+        android:fillColor="#17181C"
+        android:strokeColor="#343740"
+        android:strokeWidth="1.0"
+        android:pathData="M36,14 L204,14 C216.15,14 226,23.85 226,36 C226,48.15 216.15,58 204,58 L36,58 C23.85,58 14,48.15 14,36 C14,23.85 23.85,14 36,14 Z" />
+
+    <!-- Subtle top glass rim -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#22FFFFFF"
+        android:strokeWidth="0.8"
+        android:pathData="M38,15.2 L202,15.2" />
+
+    <!-- Center camera punch hole on pure black core -->
+    <path
+        android:fillColor="#09090B"
+        android:strokeColor="#292B32"
+        android:strokeWidth="0.9"
+        android:pathData="M120,26.5 A9.5,9.5 0 1,1 119.99,26.5 Z" />
+    <path
+        android:fillColor="#1B1D24"
+        android:pathData="M120,32.2 A3.8,3.8 0 1,1 119.99,32.2 Z" />
+
+    <!-- Left Wing: Vibrant mint-jade M3 container circle + crisp lock emblem -->
+    <path
+        android:fillColor="#1D3A31"
+        android:pathData="M37,22.5 A13.5,13.5 0 1,1 36.99,22.5 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#7AE5C2"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M33.6,33.2 L33.6,30.6 C33.6,28.7 35.12,27.2 37.0,27.2 C38.88,27.2 40.4,28.7 40.4,30.6 L40.4,33.2" />
+    <path
+        android:fillColor="#7AE5C2"
+        android:pathData="M32.2,33.2 L41.8,33.2 C42.85,33.2 43.7,34.05 43.7,35.1 L43.7,41.6 C43.7,42.65 42.85,43.5 41.8,43.5 L32.2,43.5 C31.15,43.5 30.3,42.65 30.3,41.6 L30.3,35.1 C30.3,34.05 31.15,33.2 32.2,33.2 Z" />
+    <path
+        android:fillColor="#1D3A31"
+        android:pathData="M37,37.0 A1.35,1.35 0 1,1 36.99,37.0 Z" />
+
+    <!-- Clean warm neutral secondary pill next to lock badge -->
+    <path
+        android:fillColor="#24262D"
+        android:pathData="M61,30.5 L90,30.5 C93.04,30.5 95.5,32.96 95.5,36 C95.5,39.04 93.04,41.5 90,41.5 L61,41.5 C57.96,41.5 55.5,39.04 55.5,36 C55.5,32.96 57.96,30.5 61,30.5 Z" />
+    <path
+        android:fillColor="#FFB774"
+        android:pathData="M61.5,34.5 L81.5,34.5 C82.33,34.5 83,35.17 83,36 C83,36.83 82.33,37.5 81.5,37.5 L61.5,37.5 C60.67,37.5 60,36.83 60,36 C60,35.17 60.67,34.5 61.5,34.5 Z" />
+
+    <!-- Right Wing: Neutral charcoal M3 pill containing colorful amber ring + crisp "25:00" -->
+    <path
+        android:fillColor="#23252C"
+        android:pathData="M148,24 L212,24 C218.08,24 223,28.92 223,35 L223,37 C223,43.08 218.08,48 212,48 L148,48 C141.92,48 137,43.08 137,37 L137,35 C137,28.92 141.92,24 148,24 Z" />
+
+    <!-- Smooth Material You progress ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#383B45"
+        android:strokeWidth="2.3"
+        android:pathData="M150,29.5 A6.5,6.5 0 1,1 149.99,29.5 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FF9E64"
+        android:strokeWidth="2.3"
+        android:strokeLineCap="round"
+        android:pathData="M150,29.5 A6.5,6.5 0 1,1 144.1,38.8" />
+
+    <!-- Razor-sharp rounded sans-serif "25:00" -->
+    <!-- Digit 2 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F4F5F7"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M164.0,32.1 C164.0,30.9 165.1,30.2 166.6,30.2 C168.1,30.2 169.1,31.1 169.1,32.5 C169.1,34.4 163.9,37.4 163.9,41.3 L169.4,41.3" />
+    <!-- Digit 5 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F4F5F7"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M177.8,30.2 L173.0,30.2 L172.7,35.0 C173.5,34.4 174.5,34.2 175.6,34.4 C177.2,34.7 178.1,36.1 178.0,37.9 C177.9,39.9 176.5,41.3 174.7,41.3 C173.4,41.3 172.5,40.7 172.1,40.0" />
+    <!-- Rose-coral Colon -->
+    <path
+        android:fillColor="#FF88B5"
+        android:pathData="M181.6,32.8 A1.05,1.05 0 1,1 181.59,32.8 Z
+                          M181.6,38.7 A1.05,1.05 0 1,1 181.59,38.7 Z" />
+    <!-- Digit 0 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F4F5F7"
+        android:strokeWidth="1.75"
+        android:pathData="M188.3,30.2 C190.2,30.2 191.4,32.3 191.4,35.75 C191.4,39.2 190.2,41.3 188.3,41.3 C186.4,41.3 185.2,39.2 185.2,35.75 C185.2,32.3 186.4,30.2 188.3,30.2 Z" />
+    <!-- Digit 0 -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F4F5F7"
+        android:strokeWidth="1.75"
+        android:pathData="M198.2,30.2 C200.1,30.2 201.3,32.3 201.3,35.75 C201.3,39.2 200.1,41.3 198.2,41.3 C196.3,41.3 195.1,39.2 195.1,35.75 C195.1,32.3 196.3,30.2 198.2,30.2 Z" />
+</vector>

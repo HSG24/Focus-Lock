@@ -136,9 +136,54 @@ fun ThemeBackdropLayer(
         }
 
         AppVisualTheme.NOTHING_DOT -> {
+            val dotBreath by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 8200, easing = EaseInOutSine),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "dot_ambient_breath"
+            )
+
             Canvas(modifier = modifier.fillMaxSize()) {
-                // Uniform pure OLED black across the entire screen
+                val w = size.width
+                val h = size.height
                 drawRect(color = palette.background)
+
+                val scrollOffsetPx = scrollOffsetProvider().coerceAtLeast(0f)
+
+                // Whisper-subtle dark obsidian halo behind the center hero dial (zero loud red wash)
+                val midCenter = Offset(w * 0.5f, h * 0.42f - scrollOffsetPx * 0.2f)
+                val midRadius = (maxOf(w, h) * 0.44f).coerceAtLeast(1f)
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        0.0f to Color(0xFF1C1C22).copy(alpha = 0.24f),
+                        0.52f to Color(0xFF0E0E12).copy(alpha = 0.12f),
+                        1.0f to Color.Transparent,
+                        center = midCenter,
+                        radius = midRadius
+                    ),
+                    radius = midRadius,
+                    center = midCenter
+                )
+
+                // Very dim, minimal lower ambient glow echoing the subtle bottom dots
+                if (showBottomDecorations) {
+                    val horizonCenter = Offset(w * 0.5f, h * 1.02f)
+                    val horizonRadius = (maxOf(w, h) * 0.44f).coerceAtLeast(1f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0.0f to palette.primary.copy(alpha = 0.085f + dotBreath * 0.015f),
+                            0.45f to Color(0xFF290609).copy(alpha = 0.04f),
+                            1.0f to Color.Transparent,
+                            center = horizonCenter,
+                            radius = horizonRadius
+                        ),
+                        radius = horizonRadius,
+                        center = horizonCenter
+                    )
+                }
             }
         }
 
@@ -481,11 +526,11 @@ fun ThemedHeroOrbitFrame(
                 }
 
                 AppVisualTheme.NOTHING_DOT -> {
-                    // Authentic Nothing Phone Glyph Interface symmetrical outer light bars + 12-o'clock red LED
+                    // Minimal Nothing Phone Glyph symmetrical outer light bars + quiet zenith tick
                     val arcRectTopLeft = Offset(cx - outerR, cy - outerR)
                     val arcRectSize = Size(outerR * 2f, outerR * 2f)
-                    val glyphWhite = Color.White.copy(alpha = 0.20f + slowPhase * 0.09f)
-                    val glyphHalo = Color.White.copy(alpha = 0.045f + slowPhase * 0.02f)
+                    val glyphWhite = Color.White.copy(alpha = 0.22f + slowPhase * 0.08f)
+                    val glyphHalo = Color.White.copy(alpha = 0.04f + slowPhase * 0.02f)
 
                     // Left & Right Glyph light arc rails
                     for (startDeg in floatArrayOf(-34f, 146f)) {
@@ -505,30 +550,26 @@ fun ThemedHeroOrbitFrame(
                             useCenter = false,
                             topLeft = arcRectTopLeft,
                             size = arcRectSize,
-                            style = Stroke(width = 1.35.dp.toPx(), cap = StrokeCap.Round)
+                            style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round)
                         )
                     }
 
-                    // Bottom delicate calibration tick
+                    // Razor-clean zenith (12-o'clock) calibration tick — avoids colliding with ring's lead dot
                     drawLine(
-                        color = Color.White.copy(alpha = 0.24f),
-                        start = Offset(cx, cy + outerR - 3.dp.toPx()),
-                        end = Offset(cx, cy + outerR + 1.dp.toPx()),
-                        strokeWidth = 1.1.dp.toPx(),
+                        color = Color.White.copy(alpha = 0.26f),
+                        start = Offset(cx, cy - outerR - 1.dp.toPx()),
+                        end = Offset(cx, cy - outerR + 3.dp.toPx()),
+                        strokeWidth = 1.05.dp.toPx(),
                         cap = StrokeCap.Round
                     )
 
-                    // Surgical 12-o'clock Nothing Red hardware calibration micro-LED
-                    val topLed = Offset(cx, cy - outerR)
-                    drawCircle(
-                        color = palette.primary.copy(alpha = 0.24f + slowPhase * 0.16f),
-                        radius = 4.6.dp.toPx(),
-                        center = topLed
-                    )
-                    drawCircle(
-                        color = palette.primary.copy(alpha = 0.88f + slowPhase * 0.12f),
-                        radius = 1.85.dp.toPx(),
-                        center = topLed
+                    // Bottom matching delicate calibration tick
+                    drawLine(
+                        color = Color.White.copy(alpha = 0.22f),
+                        start = Offset(cx, cy + outerR - 3.dp.toPx()),
+                        end = Offset(cx, cy + outerR + 1.dp.toPx()),
+                        strokeWidth = 1.05.dp.toPx(),
+                        cap = StrokeCap.Round
                     )
                 }
 
@@ -611,24 +652,41 @@ fun ThemedTimerRing(
                         .let { if (clamped > 0f && it == 0) 1 else it }
                     val innerDialR = radius - 10.dp.toPx()
 
-                    // Recessed obsidian hardware dial interior + fine bezel ring
+                    // Recessed anodized obsidian hardware dial interior with subtle top-lit sheen
                     drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color(0xFF101014).copy(alpha = 0.78f),
-                                Color(0xFF060608).copy(alpha = 0.88f)
-                            ),
-                            center = Offset(cx, cy),
-                            radius = innerDialR
+                        brush = Brush.verticalGradient(
+                            0.0f to Color(0xFF16161C).copy(alpha = 0.84f),
+                            0.55f to Color(0xFF0A0A0D).copy(alpha = 0.90f),
+                            1.0f to Color(0xFF08080A).copy(alpha = 0.92f),
+                            startY = cy - innerDialR,
+                            endY = cy + innerDialR
                         ),
                         radius = innerDialR,
                         center = Offset(cx, cy)
                     )
+                    // Subtle overhead soft sheen inside dial
                     drawCircle(
-                        color = palette.border.copy(alpha = 0.90f),
+                        brush = Brush.radialGradient(
+                            0.0f to Color.White.copy(alpha = 0.04f),
+                            0.62f to Color.Transparent,
+                            center = Offset(cx, cy - innerDialR * 0.45f),
+                            radius = innerDialR * 0.88f
+                        ),
+                        radius = innerDialR,
+                        center = Offset(cx, cy)
+                    )
+                    // Subtle neutral machined bevel rim
+                    drawCircle(
+                        brush = Brush.verticalGradient(
+                            0.0f to Color.White.copy(alpha = 0.18f),
+                            0.50f to palette.borderHighlight.copy(alpha = 0.62f),
+                            1.0f to palette.border.copy(alpha = 0.82f),
+                            startY = cy - innerDialR,
+                            endY = cy + innerDialR
+                        ),
                         radius = innerDialR,
                         center = Offset(cx, cy),
-                        style = Stroke(width = 0.8.dp.toPx())
+                        style = Stroke(width = 0.85.dp.toPx())
                     )
 
                     // 4 razor-crisp cardinal index hairlines inside the recessed dial
@@ -637,10 +695,10 @@ fun ThemedTimerRing(
                         val tOuter = innerDialR - 2.dp.toPx()
                         val tInner = innerDialR - 6.5.dp.toPx()
                         drawLine(
-                            color = palette.textPrimary.copy(alpha = 0.28f),
+                            color = palette.textPrimary.copy(alpha = if (j == 0) 0.50f else 0.34f),
                             start = Offset(cx + (tInner * cos(rad)).toFloat(), cy + (tInner * sin(rad)).toFloat()),
                             end = Offset(cx + (tOuter * cos(rad)).toFloat(), cy + (tOuter * sin(rad)).toFloat()),
-                            strokeWidth = 1.dp.toPx(),
+                            strokeWidth = 1.05.dp.toPx(),
                             cap = StrokeCap.Round
                         )
                     }
@@ -655,28 +713,44 @@ fun ThemedTimerRing(
 
                         if (isActive) {
                             drawCircle(
-                                color = palette.primary.copy(
-                                    alpha = if (isLeadDot) 0.34f + ambientPulse * 0.20f else 0.14f
+                                brush = Brush.radialGradient(
+                                    0.0f to palette.primary.copy(
+                                        alpha = if (isLeadDot) 0.48f + ambientPulse * 0.20f else 0.20f
+                                    ),
+                                    0.5f to palette.primary.copy(
+                                        alpha = if (isLeadDot) 0.16f else 0.06f
+                                    ),
+                                    1.0f to Color.Transparent,
+                                    center = Offset(dx, dy),
+                                    radius = if (isLeadDot) 9.5.dp.toPx() else 5.2.dp.toPx()
                                 ),
-                                radius = if (isLeadDot) 7.dp.toPx() else 4.2.dp.toPx(),
+                                radius = if (isLeadDot) 9.5.dp.toPx() else 5.2.dp.toPx(),
                                 center = Offset(dx, dy)
                             )
                         }
                         drawCircle(
                             color = when {
-                                isLeadDot -> Color(0xFFFF5A62)
-                                isActive -> palette.primary
-                                i % 12 == 0 -> palette.textPrimary.copy(alpha = 0.38f)
-                                else -> palette.borderHighlight.copy(alpha = 0.50f)
+                                isLeadDot -> Color(0xFFFF5E66)
+                                isActive -> palette.primarySecondary
+                                i % 12 == 0 -> palette.textPrimary.copy(alpha = 0.58f)
+                                i % 4 == 0 -> palette.borderHighlight.copy(alpha = 0.88f)
+                                else -> palette.borderHighlight.copy(alpha = 0.66f)
                             },
                             radius = when {
-                                isLeadDot -> (2.9f + ambientPulse * 0.45f).dp.toPx()
-                                isActive -> 2.35.dp.toPx()
-                                i % 12 == 0 -> 1.6.dp.toPx()
-                                else -> 1.25.dp.toPx()
+                                isLeadDot -> (3.0f + ambientPulse * 0.42f).dp.toPx()
+                                isActive -> 2.4.dp.toPx()
+                                i % 12 == 0 -> 1.75.dp.toPx()
+                                else -> 1.3.dp.toPx()
                             },
                             center = Offset(dx, dy)
                         )
+                        if (isLeadDot) {
+                            drawCircle(
+                                color = Color(0xFFFFC5C8).copy(alpha = 0.88f),
+                                radius = 1.05.dp.toPx(),
+                                center = Offset(dx, dy)
+                            )
+                        }
                     }
                 }
 
@@ -1051,37 +1125,49 @@ fun ThemeMiniArtPreview(
             }
 
             AppVisualTheme.NOTHING_DOT -> {
-                // Upper glowing red micro-dot preview on pure OLED black
+                // Symmetrical minimal dim red micro-dots along top and bottom edges on OLED black
                 val dotPitch = 7.5.dp.toPx()
-                val dotR = 0.72.dp.toPx()
+                val dotR = 0.68.dp.toPx()
                 val cols = ((w - dotPitch) / dotPitch).toInt().coerceAtLeast(1)
                 val x0 = (w - (cols - 1) * dotPitch) * 0.5f
-                val rows = ((h * 0.28f) / dotPitch).toInt().coerceAtLeast(1)
+                val bandH = h * 0.28f
+                val rows = (bandH / dotPitch).toInt().coerceAtLeast(1)
                 for (r in 0..rows) {
-                    val y = 3.5.dp.toPx() + r * dotPitch
-                    val fade = (1f - (y / (h * 0.30f))).coerceIn(0f, 1f)
-                    val a = fade * fade * 0.44f
+                    val yTop = 3.2.dp.toPx() + r * dotPitch
+                    val fade = (1f - (yTop / bandH)).coerceIn(0f, 1f)
+                    val a = fade * fade * 0.40f
                     if (a < 0.02f) continue
+                    val yBot = h - yTop
                     for (c in 0 until cols) {
                         val cxDot = x0 + c * dotPitch
-                        val dotCenter = Offset(cxDot, y)
-                        val haloR = dotR * 2.8f
+                        // Top dot
                         drawCircle(
                             color = previewPalette.primary.copy(alpha = a * 0.22f),
-                            radius = haloR,
-                            center = dotCenter
+                            radius = dotR * 2.6f,
+                            center = Offset(cxDot, yTop)
                         )
                         drawCircle(
                             color = previewPalette.primarySecondary.copy(alpha = a),
                             radius = dotR,
-                            center = dotCenter
+                            center = Offset(cxDot, yTop)
+                        )
+                        // Matching bottom dot
+                        drawCircle(
+                            color = previewPalette.primary.copy(alpha = a * 0.22f),
+                            radius = dotR * 2.6f,
+                            center = Offset(cxDot, yBot)
+                        )
+                        drawCircle(
+                            color = previewPalette.primarySecondary.copy(alpha = a),
+                            radius = dotR,
+                            center = Offset(cxDot, yBot)
                         )
                     }
                 }
                 // Mini Precision 16-LED Nothing Red ring on left
                 val cx = w * 0.28f
                 val cy = h * 0.50f
-                val r = minOf(w, h) * 0.27f
+                val r = minOf(w, h) * 0.26f
                 val dots = 16
                 for (i in 0 until dots) {
                     val rad = Math.toRadians(-90.0 + (360.0 / dots) * i)
@@ -1089,36 +1175,40 @@ fun ThemeMiniArtPreview(
                     val py = cy + (r * sin(rad)).toFloat()
                     val active = i < 11
                     drawCircle(
-                        color = if (active) previewPalette.primary else Color(0xFF343440),
-                        radius = if (active) 1.55.dp.toPx() else 0.95.dp.toPx(),
+                        color = if (active) previewPalette.primary else Color(0xFF3E3E4C),
+                        radius = if (active) 1.5.dp.toPx() else 0.95.dp.toPx(),
                         center = Offset(px, py)
                     )
                 }
-                // Matte industrial hardware module on right with single surgical red LED
+                // Matte anodized hardware module on right with subtle top bevel & red LED
                 val cardX = w * 0.49f
                 val cardW = w * 0.41f
-                val cardH = h * 0.52f
-                val cardY = (h - cardH) / 2f
+                val cardH = h * 0.48f
+                val cardY = (h - cardH) * 0.5f
                 drawRoundRect(
-                    color = previewPalette.surfaceElevated,
+                    brush = Brush.verticalGradient(
+                        listOf(Color(0xFF1C1C24), Color(0xFF111116))
+                    ),
                     topLeft = Offset(cardX, cardY),
                     size = Size(cardW, cardH),
                     cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx())
                 )
                 drawRoundRect(
-                    color = previewPalette.borderHighlight,
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.20f), previewPalette.borderHighlight, previewPalette.border)
+                    ),
                     topLeft = Offset(cardX, cardY),
                     size = Size(cardW, cardH),
                     cornerRadius = CornerRadius(7.dp.toPx(), 7.dp.toPx()),
                     style = Stroke(width = 0.8.dp.toPx())
                 )
                 val ledCenter = Offset(cardX + cardW - 6.dp.toPx(), cardY + 6.dp.toPx())
-                drawCircle(color = previewPalette.primary.copy(alpha = 0.28f), radius = 3.5.dp.toPx(), center = ledCenter)
-                drawCircle(color = previewPalette.primary, radius = 1.4.dp.toPx(), center = ledCenter)
+                drawCircle(color = previewPalette.primary.copy(alpha = 0.26f), radius = 3.2.dp.toPx(), center = ledCenter)
+                drawCircle(color = previewPalette.primary, radius = 1.35.dp.toPx(), center = ledCenter)
 
                 for (d in 0 until 5) {
                     drawCircle(
-                        color = if (d < 3) Color.White.copy(alpha = 0.86f) else Color(0xFF3A3A46),
+                        color = if (d < 3) Color.White.copy(alpha = 0.88f) else Color(0xFF3F3F4D),
                         radius = 1.25.dp.toPx(),
                         center = Offset(cardX + 8.dp.toPx() + d * 6.dp.toPx(), cardY + cardH * 0.64f)
                     )

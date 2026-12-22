@@ -36,39 +36,24 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 33
+    const val CURRENT_RELEASE_ID = 35
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 33,
+            releaseId = 35,
             versionLabel = "Latest Update",
-            headline = "Thermal Focus Receipt, Rank Badges & Onboarding Polish",
+            headline = "Refreshed Dot Theme with Ambient Horizon",
             summary = "",
             items = listOf(
                 WhatsNewItem(
-                    title = "Crisp vector XP Rank badges & unlock challenge micro-badges",
+                    title = "Redesigned Dot theme with ambient crimson horizon & dot wave",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Thermal Focus Receipt share card & plain-text copy",
+                    title = "Refined Dot dial optics, hardware card depth & floating nav",
                     description = "",
                     category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Allow Restricted Settings visual guide atop setup permissions & Settings",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Cleaner onboarding welcome icon, theme list & lag-free transitions",
-                    description = "",
-                    category = WhatsNewCategory.FIX
-                ),
-                WhatsNewItem(
-                    title = "CLR button on unlock letters keyboard & updated Schedules guidance",
-                    description = "",
-                    category = WhatsNewCategory.FIX
                 )
             )
         )

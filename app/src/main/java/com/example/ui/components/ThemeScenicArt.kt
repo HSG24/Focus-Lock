@@ -146,11 +146,11 @@ fun ThemeScenicBackdropOverlay(
 }
 
 /**
- * DOT — Clean Minimal Dot-Matrix Atmosphere.
+ * DOT — Clean Minimal Symmetrical Dot-Matrix Atmosphere.
  *
- * Pure uniform micro-dot edge fade along the upper viewport (clearly visible yet airy and
- * unobtrusive) with a quiet matching bottom fade on non-utility pages — zero frame lines,
- * side rails, or corner brackets.
+ * Pure uniform Nothing LED micro-dot edge fade along the upper viewport mirrored with the
+ * exact same dim color, dot geometry, and minimal falloff along the bottom edge (omitted
+ * on Stats & Settings utility pages) — zero heavy horizon lines, arcs, or bright blooms.
  */
 private fun DrawScope.drawNothingHardwareFraming(
     palette: FocusThemePalette,
@@ -162,17 +162,18 @@ private fun DrawScope.drawNothingHardwareFraming(
     val w = size.width
     val h = size.height
 
-    // 1. Airy precision Nothing LED micro-dot matrix along the top edge (scrolls with page)
     val pitch = 20.dp.toPx()
     val dotR = 1.25.dp.toPx()
     val cols = ((w - pitch) / pitch).toInt().coerceAtLeast(1)
     val xStart = (w - (cols - 1) * pitch) * 0.5f
 
-    val topBandH = h * (if (variant == ScenicPageVariant.LOCK) 0.155f else 0.235f)
-    val topRows = (topBandH / pitch).toInt().coerceAtLeast(1)
-    val topPeakAlpha = 0.36f + breath * 0.06f
+    val peakAlpha = 0.36f + breath * 0.06f
     val haloRadius = dotR * 3.4f
     val pinpointRadius = dotR * 0.42f
+
+    // 1. Airy precision Nothing LED micro-dot matrix along the top edge (scrolls with page)
+    val topBandH = h * (if (variant == ScenicPageVariant.LOCK) 0.155f else 0.235f)
+    val topRows = (topBandH / pitch).toInt().coerceAtLeast(1)
     if (scrollOffsetPx < topBandH + haloRadius) {
         translate(top = -scrollOffsetPx) {
             for (r in 0..topRows) {
@@ -180,10 +181,8 @@ private fun DrawScope.drawNothingHardwareFraming(
                 if (y > topBandH) break
                 if (y - scrollOffsetPx + haloRadius < 0f) continue
                 val t = (1f - (y / topBandH)).coerceIn(0f, 1f)
-                // Smoothstep falloff so the overhead glowing red micro-dots stay cleanly visible across
-                // the header and fade softly to zero right above the 12-o'clock red dot above the Focus clock.
                 val vFade = t * t * (3f - 2f * t)
-                val alpha = vFade * topPeakAlpha
+                val alpha = vFade * peakAlpha
                 if (alpha < 0.01f) continue
                 for (c in 0 until cols) {
                     val x = xStart + c * pitch
@@ -191,7 +190,6 @@ private fun DrawScope.drawNothingHardwareFraming(
                     val hFade = (1f - nx * nx * 0.20f).coerceIn(0.62f, 1f)
                     val dotAlpha = alpha * hFade
                     val center = Offset(x, y)
-                    // Smooth radial outer red LED bloom
                     drawCircle(
                         brush = Brush.radialGradient(
                             0.00f to palette.primary.copy(alpha = dotAlpha * 0.42f),
@@ -203,13 +201,11 @@ private fun DrawScope.drawNothingHardwareFraming(
                         radius = haloRadius,
                         center = center
                     )
-                    // Crisp Nothing Red diode body
                     drawCircle(
                         color = palette.primarySecondary.copy(alpha = (dotAlpha * 1.10f).coerceAtMost(0.55f)),
                         radius = dotR,
                         center = center
                     )
-                    // Subtle hot LED pinpoint core
                     drawCircle(
                         color = Color(0xFFFF9AA0).copy(alpha = (dotAlpha * 0.72f).coerceAtMost(0.45f)),
                         radius = pinpointRadius,
@@ -220,26 +216,44 @@ private fun DrawScope.drawNothingHardwareFraming(
         }
     }
 
-    // 2. Subtle matching lower micro-dot ground fade (omitted on Stats & Settings)
+    // 2. Matching minimal dim LED micro-dot matrix along the bottom edge (omitted on Stats & Settings)
     if (showLowerHorizon) {
-        val bottomBandTop = h * 0.85f
-        val bottomBandH = h - bottomBandTop
+        val bottomBandH = h * (if (variant == ScenicPageVariant.LOCK) 0.155f else 0.220f)
+        val bottomBandTop = h - bottomBandH
         val bottomRows = (bottomBandH / pitch).toInt().coerceAtLeast(1)
-        val bottomPeakAlpha = 0.105f + breath * 0.015f
         for (r in 0..bottomRows) {
-            val y = h - pitch * 0.65f - r * pitch
+            val y = h - pitch * 0.55f - r * pitch
             if (y < bottomBandTop) break
-            val vFade = ((y - bottomBandTop) / bottomBandH).coerceIn(0f, 1f)
-            val alpha = vFade * vFade * bottomPeakAlpha
-            if (alpha < 0.008f) continue
+            val t = ((y - bottomBandTop) / bottomBandH).coerceIn(0f, 1f)
+            val vFade = t * t * (3f - 2f * t)
+            val alpha = vFade * peakAlpha
+            if (alpha < 0.01f) continue
             for (c in 0 until cols) {
                 val x = xStart + c * pitch
                 val nx = ((x / w) - 0.5f) * 2f
-                val hFade = (1f - nx * nx * 0.28f).coerceIn(0.52f, 1f)
+                val hFade = (1f - nx * nx * 0.20f).coerceIn(0.62f, 1f)
+                val dotAlpha = alpha * hFade
+                val center = Offset(x, y)
                 drawCircle(
-                    color = palette.textPrimary.copy(alpha = alpha * hFade),
-                    radius = dotR * 0.92f,
-                    center = Offset(x, y)
+                    brush = Brush.radialGradient(
+                        0.00f to palette.primary.copy(alpha = dotAlpha * 0.42f),
+                        0.45f to palette.primary.copy(alpha = dotAlpha * 0.14f),
+                        1.00f to Color.Transparent,
+                        center = center,
+                        radius = haloRadius
+                    ),
+                    radius = haloRadius,
+                    center = center
+                )
+                drawCircle(
+                    color = palette.primarySecondary.copy(alpha = (dotAlpha * 1.10f).coerceAtMost(0.55f)),
+                    radius = dotR,
+                    center = center
+                )
+                drawCircle(
+                    color = Color(0xFFFF9AA0).copy(alpha = (dotAlpha * 0.72f).coerceAtMost(0.45f)),
+                    radius = pinpointRadius,
+                    center = center
                 )
             }
         }
