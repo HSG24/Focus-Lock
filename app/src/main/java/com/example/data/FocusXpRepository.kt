@@ -212,7 +212,9 @@ object FocusXpRepository {
             .putInt(KEY_CACHED_STREAK, currentStreak)
             .apply()
 
-        _state?.value = readState(prefs)
+        val nextState = readState(prefs)
+        FocusCatCustomizationRepository.syncUnlocksForXp(appContext, nextState.totalXp)
+        _state?.value = nextState
     }
 
     /**
@@ -282,7 +284,9 @@ object FocusXpRepository {
             .apply()
 
         evaluateMissedDailyGoalsInternal(prefs, dailyGoalMinutes, Calendar.getInstance())
-        _state?.value = readState(prefs)
+        val nextState = readState(prefs)
+        FocusCatCustomizationRepository.syncUnlocksForXp(context.applicationContext, nextState.totalXp)
+        _state?.value = nextState
     }
 
     @Synchronized

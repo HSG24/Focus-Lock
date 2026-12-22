@@ -110,32 +110,6 @@ private enum class CatCoatPreset(
         eyeIrisGold = Color(0xFFFFEBA0),
         lashDark = Color(0xFF391F11)
     ),
-    OBSIDIAN_TUXEDO(
-        isTuxedoMask = true,
-        furSunlit = Color(0xFF555966),
-        furHighlight = Color(0xFF424650),
-        furBase = Color(0xFF2D3038),
-        furMid = Color(0xFF22242B),
-        furShadow = Color(0xFF17191E),
-        furDeep = Color(0xFF0E0F13),
-        furEdgeSoft = Color(0xFF08090C),
-        stripeFeather = Color(0xFF262830),
-        stripeMain = Color(0xFF1C1E24),
-        stripeDeep = Color(0xFF121318),
-        creamSunlit = Color(0xFFFFFFFF),
-        creamLight = Color(0xFFFDFEFF),
-        creamWarm = Color(0xFFEBF0F6),
-        creamShadow = Color(0xFFC8D2E0),
-        innerEarLight = Color(0xFFF7C2C6),
-        innerEarPink = Color(0xFFEB9EA5),
-        innerEarDeep = Color(0xFFC4737B),
-        cheekBlush = Color(0xFFEC929A),
-        eyeAmberDeep = Color(0xFF8C4E18),
-        eyeAmberMid = Color(0xFFD08D36),
-        eyeAmberBright = Color(0xFFF6CB74),
-        eyeIrisGold = Color(0xFFFFE694),
-        lashDark = Color(0xFF16100C)
-    ),
     SNOW_CLOUD(
         isTuxedoMask = false,
         furSunlit = Color(0xFFFFFFFF),
@@ -192,9 +166,8 @@ private enum class CatCoatPreset(
     companion object {
         fun forSkin(skin: CatFurSkin): CatCoatPreset = when (skin) {
             CatFurSkin.GINGER_TABBY -> GINGER_TABBY
-            CatFurSkin.OBSIDIAN_TUXEDO -> OBSIDIAN_TUXEDO
-            CatFurSkin.SNOW_CLOUD -> SNOW_CLOUD
             CatFurSkin.SOLAR_GOLD -> SOLAR_GOLD
+            CatFurSkin.SNOW_CLOUD -> SNOW_CLOUD
         }
     }
 }

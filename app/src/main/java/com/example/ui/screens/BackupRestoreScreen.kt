@@ -294,26 +294,15 @@ fun BackupRestoreScreen(
                         verticalSpacing = 14.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "INCLUDED IN BACKUP",
-                                fontFamily = JetBrainsMono,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 1.6.sp,
-                                color = palette.textSecondary
-                            )
-                            Text(
-                                text = "SCHEMA v${FocusBackupManager.SCHEMA_VERSION}",
-                                fontFamily = JetBrainsMono,
-                                fontSize = 10.sp,
-                                color = palette.primary
-                            )
-                        }
+                        Text(
+                            text = "INCLUDED IN BACKUP",
+                            fontFamily = JetBrainsMono,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.6.sp,
+                            color = palette.textSecondary,
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -475,8 +464,8 @@ fun BackupRestoreScreen(
                             },
                             shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = palette.surfaceElevated,
-                                contentColor = palette.textPrimary
+                                containerColor = palette.primary,
+                                contentColor = palette.onPrimary
                             ),
                             elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                             modifier = Modifier
@@ -487,7 +476,6 @@ fun BackupRestoreScreen(
                             Icon(
                                 imageVector = Icons.Outlined.UploadFile,
                                 contentDescription = null,
-                                tint = palette.primary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))

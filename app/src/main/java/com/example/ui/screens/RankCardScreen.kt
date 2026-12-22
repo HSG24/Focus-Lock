@@ -82,8 +82,9 @@ import java.util.Locale
 
 /**
  * Full-screen standalone XP Tier & Companion Fur Skins page opened from the Home / Stats XP cards.
- * Displays tier badge progress, daily midnight penalty guard, all 4 Nano Banana Fur Skins
- * (unlocked by default for testing, with tier progression badges preserved), and the 6-tier ladder.
+ * Displays tier badge progress, daily midnight penalty guard, the 3 Focus Cat Fur Skins
+ * (Ginger Tabby unlocked by default; Solar Amber & Snow Cloud permanently unlocked by rank),
+ * and the 6-tier ladder.
  */
 @Composable
 fun RankCardScreen(
@@ -96,6 +97,10 @@ fun RankCardScreen(
     val palette = LocalFocusTheme.current
     val haptics = rememberFocusHaptics()
     val customization by FocusCatCustomizationRepository.observe(context).collectAsStateWithLifecycle()
+
+    LaunchedEffect(xpState.totalXp) {
+        FocusCatCustomizationRepository.syncUnlocksForXp(context, xpState.totalXp)
+    }
 
     val nextRank = remember(xpState.rank) {
         val entries = FocusRank.entries
@@ -167,7 +172,7 @@ fun RankCardScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 14.dp),
+                .padding(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 44.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Top Bar
@@ -409,7 +414,7 @@ fun RankCardScreen(
                         color = palette.primary.copy(alpha = 0.14f)
                     ) {
                         Text(
-                            text = "ALL UNLOCKED",
+                            text = "${customization.unlockedCount}/${CatFurSkin.entries.size} UNLOCKED",
                             fontFamily = JetBrainsMono,
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
@@ -508,95 +513,128 @@ fun RankCardScreen(
                     )
                 }
 
-                // 2x2 Fur Skin Picker Cards (zero accessories)
+                // 3-Tier Fur Skin Picker Cards (Ginger Tabby default, Solar Amber Tactician, Snow Cloud Vanguard)
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CatFurSkin.entries.chunked(2).forEach { rowSkins ->
+                    CatFurSkin.entries.forEach { skin ->
+                        val unlocked = customization.isUnlocked(skin)
+                        val equipped = customization.equippedSkin == skin
+                        val skinShape = remember { RoundedCornerShape(20.dp) }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            rowSkins.forEach { skin ->
-                                val equipped = customization.equippedSkin == skin
-                                val skinShape = remember { RoundedCornerShape(20.dp) }
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(skinShape)
-                                        .background(
-                                            if (equipped) palette.primaryContainer.copy(alpha = 0.65f)
-                                            else palette.surfaceElevated.copy(alpha = 0.78f)
-                                        )
-                                        .border(
-                                            width = if (equipped) 1.4.dp else 0.8.dp,
-                                            color = if (equipped) palette.primary else palette.border,
-                                            shape = skinShape
-                                        )
-                                        .clickable {
-                                            haptics.segment()
-                                            FocusCatCustomizationRepository.equipSkin(context, skin, xpState.totalXp)
-                                            previewCatState = previewCatState.copy(
-                                                mood = FocusCatMood.PURRING,
-                                                expression = FocusCatExpression.HAPPY_SQUINT,
-                                                heartBurstSeq = previewCatState.heartBurstSeq + 1L,
-                                                purrUntilMs = System.currentTimeMillis() + 1_600L,
-                                                moodCaption = "Equipped ${skin.title}!"
-                                            )
-                                        }
-                                        .padding(12.dp)
-                                        .testTag("cat_skin_${skin.id}"),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    // Crisp Coat Swatch Emblem matching Nano Banana fur colors
-                                    Canvas(modifier = Modifier.size(30.dp)) {
-                                        val r = size.minDimension * 0.46f
-                                        val c = center
-                                        drawCircle(color = Color(skin.previewFurHex), radius = r, center = c)
-                                        // Cream chest bib half-oval on bottom half
-                                        drawCircle(
-                                            color = Color(skin.previewBibHex),
-                                            radius = r * 0.56f,
-                                            center = Offset(c.x, c.y + r * 0.34f)
-                                        )
-                                        // Signature stripe accent line on top
-                                        drawLine(
-                                            color = Color(skin.previewStripeHex),
-                                            start = Offset(c.x, c.y - r * 0.72f),
-                                            end = Offset(c.x, c.y - r * 0.18f),
-                                            strokeWidth = 3.dp.toPx(),
-                                            cap = androidx.compose.ui.graphics.StrokeCap.Round
-                                        )
-                                        drawCircle(
-                                            color = Color(skin.previewOutlineHex),
-                                            radius = r,
-                                            center = c,
-                                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx())
-                                        )
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(skinShape)
+                                .background(
+                                    when {
+                                        equipped -> palette.primaryContainer.copy(alpha = 0.65f)
+                                        unlocked -> palette.surfaceElevated.copy(alpha = 0.78f)
+                                        else -> palette.surfaceElevated.copy(alpha = 0.38f)
                                     }
-
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                                    ) {
-                                        Text(
-                                            text = skin.title,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = palette.textPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                )
+                                .border(
+                                    width = if (equipped) 1.4.dp else 0.8.dp,
+                                    color = when {
+                                        equipped -> palette.primary
+                                        unlocked -> palette.borderHighlight
+                                        else -> palette.border.copy(alpha = 0.65f)
+                                    },
+                                    shape = skinShape
+                                )
+                                .clickable {
+                                    if (unlocked) {
+                                        haptics.segment()
+                                        FocusCatCustomizationRepository.equipSkin(context, skin, xpState.totalXp)
+                                        previewCatState = previewCatState.copy(
+                                            mood = FocusCatMood.PURRING,
+                                            expression = FocusCatExpression.HAPPY_SQUINT,
+                                            heartBurstSeq = previewCatState.heartBurstSeq + 1L,
+                                            purrUntilMs = System.currentTimeMillis() + 1_600L,
+                                            moodCaption = "Equipped ${skin.title}!"
                                         )
-                                        Text(
-                                            text = if (equipped) "EQUIPPED" else "${skin.requiredTier.uppercase(Locale.US)} · ${skin.requiredXp} XP",
-                                            fontFamily = JetBrainsMono,
-                                            fontSize = 9.sp,
-                                            fontWeight = if (equipped) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (equipped) palette.primary else palette.textSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
+                                    } else {
+                                        haptics.reject()
+                                        previewCatState = previewCatState.copy(
+                                            moodCaption = "Reach ${skin.requiredTier} (${skin.requiredXp} XP) to unlock"
                                         )
                                     }
                                 }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                                .testTag("cat_skin_${skin.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Crisp Coat Swatch Emblem matching fur colors
+                            Canvas(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .graphicsLayer { alpha = if (unlocked) 1f else 0.50f }
+                            ) {
+                                val r = size.minDimension * 0.46f
+                                val c = center
+                                drawCircle(color = Color(skin.previewFurHex), radius = r, center = c)
+                                drawCircle(
+                                    color = Color(skin.previewBibHex),
+                                    radius = r * 0.56f,
+                                    center = Offset(c.x, c.y + r * 0.34f)
+                                )
+                                drawLine(
+                                    color = Color(skin.previewStripeHex),
+                                    start = Offset(c.x, c.y - r * 0.72f),
+                                    end = Offset(c.x, c.y - r * 0.18f),
+                                    strokeWidth = 3.dp.toPx(),
+                                    cap = androidx.compose.ui.graphics.StrokeCap.Round
+                                )
+                                drawCircle(
+                                    color = Color(skin.previewOutlineHex),
+                                    radius = r,
+                                    center = c,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.6.dp.toPx())
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = skin.title,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (unlocked) palette.textPrimary else palette.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = when {
+                                        equipped -> "EQUIPPED"
+                                        unlocked -> "${skin.requiredTier.uppercase(Locale.US)} · UNLOCKED"
+                                        else -> "REQUIRES ${skin.requiredTier.uppercase(Locale.US)} · ${skin.requiredXp} XP"
+                                    },
+                                    fontFamily = JetBrainsMono,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = if (equipped) FontWeight.Bold else FontWeight.Medium,
+                                    color = when {
+                                        equipped -> palette.primary
+                                        unlocked -> palette.success
+                                        else -> palette.textSecondary.copy(alpha = 0.78f)
+                                    },
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+
+                            when {
+                                equipped -> Icon(
+                                    imageVector = Icons.Outlined.CheckCircle,
+                                    contentDescription = "Equipped",
+                                    tint = palette.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                !unlocked -> Icon(
+                                    imageVector = Icons.Outlined.Lock,
+                                    contentDescription = "Locked",
+                                    tint = palette.textSecondary.copy(alpha = 0.70f),
+                                    modifier = Modifier.size(17.dp)
+                                )
                             }
                         }
                     }
@@ -714,6 +752,8 @@ fun RankCardScreen(
                     }
                 }
             }
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }
