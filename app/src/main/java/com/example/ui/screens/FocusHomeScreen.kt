@@ -596,7 +596,8 @@ fun FocusHomeScreen(
                 RankCardScreen(
                     xpState = xpState,
                     dailyGoalMinutes = settingsState.dailyGoalMinutes,
-                    onBack = { showRankSheet = false }
+                    onBack = { showRankSheet = false },
+                    modifier = Modifier.fillMaxSize()
                 )
             }
         }

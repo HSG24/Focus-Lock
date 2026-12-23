@@ -49,6 +49,7 @@ import com.example.data.NotificationBlockerRepository
 import com.example.ui.components.DynamicIslandDimensions
 import com.example.ui.components.DynamicIslandExpandedOnlyRoot
 import com.example.ui.components.DynamicIslandSmallOnlyRoot
+import com.example.ui.components.performDynamicIslandHaptic
 import com.example.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -326,7 +327,13 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 val durationMs = settings.dynamicIslandCelebrationDurationSec.coerceIn(3, 15) * 1000L
                 celebrationAutoHideJob = mainScope.launch {
                     delay(durationMs)
-                    DynamicIslandManager.dismissActiveCelebration(this@DynamicIslandService)
+                    val latest = DynamicIslandManager.uiState.value
+                    if (!latest.isEffectivelyExpanded && latest.activeCelebration?.id == celebration.id) {
+                        DynamicIslandManager.dismissActiveCelebration(
+                            context = this@DynamicIslandService,
+                            expectedCelebrationId = celebration.id
+                        )
+                    }
                 }
             }
         } else {
@@ -396,6 +403,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
         if (smallOverlayContainer == null) {
             val sView = ComposeView(this).apply {
+                isHapticFeedbackEnabled = true
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
                 setViewTreeLifecycleOwner(this@DynamicIslandService)
                 setViewTreeSavedStateRegistryOwner(this@DynamicIslandService)
@@ -423,6 +431,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                 }
             }
             val sContainer = SmallPillOverlayContainer(this).apply {
+                isHapticFeedbackEnabled = true
                 visibility = if (islandState.isEffectivelyExpanded) View.INVISIBLE else View.VISIBLE
                 setViewTreeLifecycleOwner(this@DynamicIslandService)
                 setViewTreeSavedStateRegistryOwner(this@DynamicIslandService)
@@ -460,6 +469,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
 
         if (expandedOverlayContainer == null) {
             val eView = ComposeView(this).apply {
+                isHapticFeedbackEnabled = true
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
                 setViewTreeLifecycleOwner(this@DynamicIslandService)
                 setViewTreeSavedStateRegistryOwner(this@DynamicIslandService)
@@ -528,6 +538,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             expandedModeFlow.value = mode
             val (childW, childH) = if (expanded) expandedChildDims(mode) else (0 to 0)
             val eContainer = FrameLayout(this).apply {
+                isHapticFeedbackEnabled = true
                 visibility = if (expanded) View.VISIBLE else View.GONE
                 setViewTreeLifecycleOwner(this@DynamicIslandService)
                 setViewTreeSavedStateRegistryOwner(this@DynamicIslandService)
@@ -1015,7 +1026,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                             gestureConsumed = true
                             trackingSmallGesture = false
                             prepareAnchorBeforeExpand()
-                            runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                            performDynamicIslandHaptic(this, context, HapticFeedbackConstants.KEYBOARD_TAP)
                             DynamicIslandManager.expandFromSwipe(this@DynamicIslandService)
                         }
                         return true
@@ -1032,7 +1043,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                             gestureConsumed = true
                             trackingSmallGesture = false
                             prepareAnchorBeforeExpand()
-                            runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                            performDynamicIslandHaptic(this, context, HapticFeedbackConstants.KEYBOARD_TAP)
                             DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
                         }
                     }
@@ -1074,7 +1085,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         gestureConsumed = true
                         trackingSmallGesture = false
                         prepareAnchorBeforeExpand()
-                        runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                        performDynamicIslandHaptic(this, context, HapticFeedbackConstants.KEYBOARD_TAP)
                         DynamicIslandManager.expandFromSwipe(this@DynamicIslandService)
                     }
                     return true
@@ -1088,13 +1099,13 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                         val dist = hypot(dx.toDouble(), dy.toDouble())
                         if (canSwipeExpandCurrent() && dy >= swipeDownThresholdPx && dy > abs(dx)) {
                             prepareAnchorBeforeExpand()
-                            runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                            performDynamicIslandHaptic(this, context, HapticFeedbackConstants.KEYBOARD_TAP)
                             DynamicIslandManager.expandFromSwipe(this@DynamicIslandService)
                             return true
                         }
                         if (dist <= maxTapDistancePx) {
                             prepareAnchorBeforeExpand()
-                            runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                            performDynamicIslandHaptic(this, context, HapticFeedbackConstants.KEYBOARD_TAP)
                             DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
                             performClick()
                             return true
@@ -1113,7 +1124,7 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                             gestureConsumed = true
                             trackingSmallGesture = false
                             prepareAnchorBeforeExpand()
-                            runCatching { performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                            performDynamicIslandHaptic(this, context, HapticFeedbackConstants.KEYBOARD_TAP)
                             DynamicIslandManager.toggleExpandedOnIslandClick(this@DynamicIslandService)
                             performClick()
                             return true

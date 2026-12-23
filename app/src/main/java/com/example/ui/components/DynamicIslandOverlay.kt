@@ -2,6 +2,12 @@ package com.example.ui.components
 
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.view.HapticFeedbackConstants
+import android.view.View
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -100,7 +106,9 @@ import com.example.service.DynamicIslandCelebrationType
 import com.example.service.DynamicIslandEssentialApp
 import com.example.service.DynamicIslandScheduleWarning
 import com.example.service.DynamicIslandUiState
+import com.example.service.FocusCatPose
 import com.example.service.FocusCatState
+import com.example.service.FocusCatSwatPhase
 import com.example.service.SmallPillAnchorGeometry
 import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.DotGothic16
@@ -344,6 +352,91 @@ fun DynamicIslandSmallOnlyRoot(
     }
 }
 
+internal fun performDynamicIslandHaptic(
+    view: View?,
+    context: Context,
+    constant: Int,
+    fallbackDurationMs: Long = 16L,
+    fallbackAmplitude: Int = 72
+) {
+    val flags = HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
+    var performed = false
+    if (view != null) {
+        runCatching {
+            view.isHapticFeedbackEnabled = true
+            performed = view.performHapticFeedback(constant, flags)
+            if (!performed && constant != HapticFeedbackConstants.CLOCK_TICK) {
+                performed = view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK, flags)
+            }
+            if (!performed) {
+                val root = view.rootView
+                if (root != null && root !== view) {
+                    root.isHapticFeedbackEnabled = true
+                    performed = root.performHapticFeedback(constant, flags) ||
+                        root.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK, flags)
+                }
+            }
+        }
+    }
+    if (performed) return
+
+    // Fallback for overlay windows where WindowManager drops performHapticFeedback (API 24-36).
+    runCatching {
+        val appCtx = context.applicationContext
+        val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            (appCtx.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            appCtx.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        if (vibrator != null && vibrator.hasVibrator()) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val amp = if (vibrator.hasAmplitudeControl()) {
+                    fallbackAmplitude.coerceIn(1, 255)
+                } else {
+                    VibrationEffect.DEFAULT_AMPLITUDE
+                }
+                vibrator.vibrate(VibrationEffect.createOneShot(fallbackDurationMs.coerceAtLeast(1L), amp))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(fallbackDurationMs.coerceAtLeast(1L))
+            }
+        }
+    }
+}
+
+private fun catPettingHapticConstant(zone: CatTouchZone): Triple<Int, Long, Int> {
+    return when (zone) {
+        CatTouchZone.TAIL -> Triple(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.REJECT
+            } else {
+                HapticFeedbackConstants.LONG_PRESS
+            },
+            38L,
+            150
+        )
+        CatTouchZone.BELLY, CatTouchZone.PAW -> Triple(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                HapticFeedbackConstants.SEGMENT_TICK
+            } else {
+                HapticFeedbackConstants.KEYBOARD_TAP
+            },
+            20L,
+            95
+        )
+        CatTouchZone.HEAD, CatTouchZone.CHIN, CatTouchZone.BACK, CatTouchZone.NONE -> Triple(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
+            } else {
+                HapticFeedbackConstants.CLOCK_TICK
+            },
+            14L,
+            62
+        )
+    }
+}
+
 @Composable
 fun DynamicIslandExpandedOnlyRoot(
     uiState: DynamicIslandUiState,
@@ -367,7 +460,64 @@ fun DynamicIslandExpandedOnlyRoot(
     onReleaseCatTouch: () -> Unit = {}
 ) {
     val spec = rememberDynamicIslandVisualSpec(settings.dynamicIslandTheme)
+    val hostView = LocalView.current
+    val context = LocalContext.current
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var lastPetHapticAtMs by remember { mutableLongStateOf(0L) }
+    var lastTouchZone by remember { mutableStateOf(CatTouchZone.NONE) }
+
+    val latestCatState by rememberUpdatedState(catState)
+    val latestOnPetCat by rememberUpdatedState(onPetCat)
+    val latestOnTouchCat by rememberUpdatedState(onTouchCat)
+    val latestOnReleaseCatTouch by rememberUpdatedState(onReleaseCatTouch)
+
+    val canReactToCatTouch: () -> Boolean = {
+        val cur = latestCatState
+        cur.pose != FocusCatPose.RUNNING_TO_FOOD &&
+            cur.pose != FocusCatPose.EATING &&
+            cur.swatPhase == FocusCatSwatPhase.NONE
+    }
+
+    val handlePetCat: (Float) -> Unit = { normX ->
+        if (canReactToCatTouch()) {
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastPetHapticAtMs >= 90L) {
+                lastPetHapticAtMs = now
+                val (constant, durMs, amp) = catPettingHapticConstant(CatTouchZone.HEAD)
+                performDynamicIslandHaptic(hostView, context, constant, durMs, amp)
+            }
+        }
+        latestOnPetCat(normX)
+    }
+
+    val handleTouchCat: ((CatTouchZone, Float, Boolean) -> Unit)? = if (onTouchCat != null) {
+        { zone, normX, isDrag ->
+            if (zone != CatTouchZone.NONE && canReactToCatTouch()) {
+                val now = SystemClock.elapsedRealtime()
+                val isFreshEntry = !isDrag || zone != lastTouchZone
+                val minIntervalMs = when (zone) {
+                    CatTouchZone.TAIL -> 450L
+                    CatTouchZone.BELLY, CatTouchZone.PAW -> 300L
+                    CatTouchZone.HEAD, CatTouchZone.CHIN, CatTouchZone.BACK -> 170L
+                    CatTouchZone.NONE -> Long.MAX_VALUE
+                }
+                if (isFreshEntry || (now - lastPetHapticAtMs) >= minIntervalMs) {
+                    lastPetHapticAtMs = now
+                    val (constant, durMs, amp) = catPettingHapticConstant(zone)
+                    performDynamicIslandHaptic(hostView, context, constant, durMs, amp)
+                }
+                lastTouchZone = zone
+            }
+            latestOnTouchCat?.invoke(zone, normX, isDrag)
+        }
+    } else {
+        null
+    }
+
+    val handleReleaseCatTouch: () -> Unit = {
+        lastTouchZone = CatTouchZone.NONE
+        latestOnReleaseCatTouch()
+    }
 
     val needsSecondTicker = uiState.activeKind == ActiveIslandKind.SCHEDULE_WARNING ||
         uiState.activeKind == ActiveIslandKind.SETTINGS_PREVIEW ||
@@ -400,12 +550,12 @@ fun DynamicIslandExpandedOnlyRoot(
                 onDismissNotificationSummary = onDismissNotificationSummary,
                 onDismissCelebration = onDismissCelebration,
                 onReturnToLock = onReturnToLock,
-                onPetCat = onPetCat,
+                onPetCat = handlePetCat,
                 onFeedCat = onFeedCat,
                 onSendButterflies = onSendButterflies,
                 onSendBubbles = onSendBubbles,
-                onTouchCat = onTouchCat,
-                onReleaseCatTouch = onReleaseCatTouch
+                onTouchCat = handleTouchCat,
+                onReleaseCatTouch = handleReleaseCatTouch
             )
         }
     }

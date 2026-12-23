@@ -36,24 +36,44 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 35
+    const val CURRENT_RELEASE_ID = 37
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 35,
+            releaseId = 37,
             versionLabel = "Latest Update",
-            headline = "Refreshed Dot Theme with Ambient Horizon",
+            headline = "Cozy Tea Sip, Horizontal Coat Gallery & Island Polish",
             summary = "",
             items = listOf(
                 WhatsNewItem(
-                    title = "Redesigned Dot theme with ambient crimson horizon & dot wave",
+                    title = "New cozy tea sip focus cat action & pencil-free studying desk",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Refined Dot dial optics, hardware card depth & floating nav",
+                    title = "Computer typing action now plays first on every Dynamic Island expand",
                     description = "",
                     category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Redesigned horizontal cat fur picker with tier locks & locked preview",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "3 new cat fur skins: Lilac Mist, Strawberry Cream & Matcha Mochi (removed Solar Amber)",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Fixed walking cat side-view face & plain cat tail",
+                    description = "",
+                    category = WhatsNewCategory.FIX
+                ),
+                WhatsNewItem(
+                    title = "Fixed Dynamic Island achievement vs notification summary order & petting haptics",
+                    description = "",
+                    category = WhatsNewCategory.FIX
                 )
             )
         )

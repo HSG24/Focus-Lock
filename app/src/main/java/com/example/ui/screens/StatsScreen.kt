@@ -460,7 +460,8 @@ fun StatsScreen(
             RankCardScreen(
                 xpState = xpState,
                 dailyGoalMinutes = dailyGoalMinutes,
-                onBack = { showRankXpSheet = false }
+                onBack = { showRankXpSheet = false },
+                modifier = Modifier.fillMaxSize()
             )
         }
     }

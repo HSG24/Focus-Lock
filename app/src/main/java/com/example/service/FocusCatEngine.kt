@@ -49,7 +49,9 @@ enum class FocusCatPose {
     KNEADING,
     YAWNING,
     WATCHING_MOTH,
-    BELLY_LOUNGE,
+    STUDYING_DESK,
+    COZY_SIP,
+    COMPUTER_KEYBOARD,
     QUIZ_HAPPY,
     QUIZ_WRONG
 }
@@ -66,7 +68,9 @@ enum class CatTouchZone {
 
 enum class FocusCatProp {
     NONE,
-    SUNBEAM
+    DESK_NOTEBOOK,
+    WARM_MUG,
+    COMPUTER_SETUP
 }
 
 enum class FocusCatExpression {
@@ -139,6 +143,12 @@ data class FocusCatState(
     val propX: Float = 0.64f,
     val propY: Float = 0.56f,
     val propPhase: Float = 0f,
+    /** Computer + keyboard sarcastic typing action state. */
+    val computerElapsedMs: Long = 0L,
+    val computerMessageIndex: Int = 0,
+    val computerMessage: String = "",
+    val computerTypedCount: Int = 0,
+    val computerFadeAlpha: Float = 1f,
     /** Real-cat physical touch animations & reactions per body part. */
     val headBendAmount: Float = 0f,
     val backArchAmount: Float = 0f,
@@ -197,7 +207,9 @@ data class FocusCatState(
             isTailIrritated || isBellyGuarded -> "HISS"
             pose == FocusCatPose.EATING || pose == FocusCatPose.RUNNING_TO_FOOD -> "NOM"
             bubblesActive -> "BUBBLE"
-            activeProp == FocusCatProp.SUNBEAM -> "BASK"
+            pose == FocusCatPose.STUDYING_DESK || activeProp == FocusCatProp.DESK_NOTEBOOK -> "STUDY"
+            pose == FocusCatPose.COZY_SIP || activeProp == FocusCatProp.WARM_MUG -> "SIP"
+            pose == FocusCatPose.COMPUTER_KEYBOARD || activeProp == FocusCatProp.COMPUTER_SETUP -> "TYPE"
             pose == FocusCatPose.YAWNING || expression == FocusCatExpression.YAWNING -> "YAWN"
             pose == FocusCatPose.WATCHING_MOTH || mothActive -> "FLUTTER"
             isSleeping -> "NAP"
@@ -225,6 +237,42 @@ object FocusCatEngine {
     private const val SLEEP_AFTER_IDLE_MS = 90_000L
     private const val EXPANDED_BEHAVIOR_COUNT = 4
     private const val SMALL_BEHAVIOR_COUNT = 3
+    private const val STUDY_DESK_DURATION_MS = 10_000L
+    private const val COZY_SIP_DURATION_MS = 9_500L
+    private const val COMPUTER_ACTION_DURATION_MS = 10_790L
+    internal const val COMPUTER_FADE_IN_MS = 550L
+    internal const val COMPUTER_LOOK_END_MS = 1_150L
+    internal const val COMPUTER_WALK_TO_KB_START_MS = 1_150L
+    internal const val COMPUTER_WALK_TO_KB_END_MS = 2_050L
+    internal const val COMPUTER_TYPE_START_MS = 2_300L
+    internal const val COMPUTER_MS_PER_CHAR = 80L
+    internal const val COMPUTER_STAND_PAUSE_MS = 300L
+    internal const val COMPUTER_WALK_BACK_MS = 900L
+    internal const val COMPUTER_HOLD_MS = 3_500L
+    internal const val COMPUTER_FADE_OUT_MS = 750L
+
+    internal fun computerTypeEndMs(msgLength: Int): Long =
+        COMPUTER_TYPE_START_MS + msgLength.coerceAtLeast(1) * COMPUTER_MS_PER_CHAR
+
+    internal fun computerWalkBackStartMs(msgLength: Int): Long =
+        computerTypeEndMs(msgLength) + COMPUTER_STAND_PAUSE_MS
+
+    internal fun computerWalkBackEndMs(msgLength: Int): Long =
+        computerWalkBackStartMs(msgLength) + COMPUTER_WALK_BACK_MS
+
+    internal fun computerHoldEndMs(msgLength: Int): Long =
+        computerWalkBackEndMs(msgLength) + COMPUTER_HOLD_MS
+
+    internal fun computerActionDurationMs(msgLength: Int): Long =
+        computerHoldEndMs(msgLength) + COMPUTER_FADE_OUT_MS
+
+    val SARCASTIC_COMPUTER_MESSAGES: List<String> = listOf(
+        "Oh wow, still locked in? Want a medal?",
+        "Daydreaming counts as studying, right?",
+        "404: Focus not found. Try again.",
+        "Plot twist: I'm the productive one.",
+        "Breaks are great. This is break #47."
+    )
 
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val _state = MutableStateFlow(FocusCatState())
@@ -244,6 +292,9 @@ object FocusCatEngine {
     private var bubblesStartedAtMs: Long = 0L
     private var bubblesEndsAtMs: Long = 0L
     private var propEndsAtMs: Long = 0L
+    private var computerStartedAtMs: Long = 0L
+    private var computerPlayedThisExpand: Boolean = false
+    private var lastComputerMessageIndex: Int = -1
     private var brushEndsAtMs: Long = 0L
     private val expandedBehaviorBag = mutableListOf<Int>()
     private val smallBehaviorBag = mutableListOf<Int>()
@@ -334,6 +385,9 @@ object FocusCatEngine {
             cur.pose == FocusCatPose.EATING ||
             cur.pose == FocusCatPose.SWATTING ||
             cur.pose == FocusCatPose.WATCHING_MOTH ||
+            cur.pose == FocusCatPose.STUDYING_DESK ||
+            cur.pose == FocusCatPose.COZY_SIP ||
+            cur.pose == FocusCatPose.COMPUTER_KEYBOARD ||
             cur.pose == FocusCatPose.GROOMING ||
             cur.pose == FocusCatPose.KNEADING ||
             cur.pose == FocusCatPose.YAWNING ||
@@ -376,6 +430,8 @@ object FocusCatEngine {
         bubblesStartedAtMs = 0L
         bubblesEndsAtMs = 0L
         propEndsAtMs = 0L
+        computerStartedAtMs = 0L
+        computerPlayedThisExpand = false
         brushEndsAtMs = 0L
         smallExprUntilMs = 0L
         nextSmallExprAtMs = now + 10_000L
@@ -416,6 +472,8 @@ object FocusCatEngine {
             bubblesStartedAtMs = 0L
             bubblesEndsAtMs = 0L
             propEndsAtMs = 0L
+            computerStartedAtMs = 0L
+            computerPlayedThisExpand = false
             brushEndsAtMs = 0L
             if (_state.value.bowlActive ||
                 _state.value.mothActive ||
@@ -438,6 +496,9 @@ object FocusCatEngine {
                     bubblePopped = false,
                     bubblePopProgress = 0f,
                     activeProp = FocusCatProp.NONE,
+                    computerElapsedMs = 0L,
+                    computerTypedCount = 0,
+                    computerFadeAlpha = 0f,
                     headBendAmount = 0f,
                     backArchAmount = 0f,
                     isBrushing = false,
@@ -521,11 +582,15 @@ object FocusCatEngine {
 
         if (expanded && !prevExpanded && !inQuiz && !inEssentialApp) {
             val cur = _state.value
-            if (cur.isSleeping) {
-                wakeUpSilently(now, FocusCatMood.ALERT, FocusCatPose.STRETCHING, "Big stretch...")
-                nextBehaviorAtMs = now + 7_500L
-            } else {
-                lastActivityMs = now
+            lastActivityMs = now
+            sleepEndsAtMs = 0L
+            mothStartedAtMs = 0L
+            mothEndsAtMs = 0L
+            bubblesStartedAtMs = 0L
+            bubblesEndsAtMs = 0L
+            brushEndsAtMs = 0L
+            if (!computerPlayedThisExpand && cur.swatPhase == FocusCatSwatPhase.NONE) {
+                _state.value = buildComputerStartState(cur, now)
             }
         }
         ensureRunning()
@@ -794,6 +859,8 @@ object FocusCatEngine {
         mothEndsAtMs = now + 11_000L
         bubblesEndsAtMs = 0L
         propEndsAtMs = 0L
+        computerStartedAtMs = 0L
+        computerPlayedThisExpand = false
         brushEndsAtMs = 0L
 
         _state.value = cur.copy(
@@ -931,6 +998,8 @@ object FocusCatEngine {
         bubblesStartedAtMs = 0L
         bubblesEndsAtMs = 0L
         propEndsAtMs = 0L
+        computerStartedAtMs = 0L
+        computerPlayedThisExpand = false
         brushEndsAtMs = 0L
 
         _state.value = cur.copy(
@@ -1574,9 +1643,78 @@ object FocusCatEngine {
             }
         }
 
-        // 8b. Active Prop Animations & Expiry (Sunbeam, Feather Wand)
-        if (cur.activeProp != FocusCatProp.NONE) {
-            if (now >= propEndsAtMs) {
+        // 8b. Active Prop Animations & Expiry (Studying Desk, Cozy Sip, Computer Keyboard)
+        if (cur.activeProp != FocusCatProp.NONE ||
+            cur.pose == FocusCatPose.STUDYING_DESK ||
+            cur.pose == FocusCatPose.COZY_SIP ||
+            cur.pose == FocusCatPose.COMPUTER_KEYBOARD
+        ) {
+            if (cur.pose == FocusCatPose.COMPUTER_KEYBOARD || cur.activeProp == FocusCatProp.COMPUTER_SETUP) {
+                val msg = cur.computerMessage.ifEmpty { SARCASTIC_COMPUTER_MESSAGES[0] }
+                val totalDurationMs = computerActionDurationMs(msg.length)
+                val typeEndMs = computerTypeEndMs(msg.length)
+                val walkBackStartMs = computerWalkBackStartMs(msg.length)
+                val walkBackEndMs = computerWalkBackEndMs(msg.length)
+                val holdEndMs = computerHoldEndMs(msg.length)
+                val elapsed = (now - computerStartedAtMs).coerceAtLeast(0L)
+                if (elapsed >= totalDurationMs) {
+                    cur = cur.copy(
+                        activeProp = FocusCatProp.NONE,
+                        propPhase = 0f,
+                        computerElapsedMs = 0L,
+                        computerMessage = "",
+                        computerTypedCount = 0,
+                        computerFadeAlpha = 0f,
+                        pose = FocusCatPose.SITTING,
+                        mood = FocusCatMood.CALM,
+                        expression = FocusCatExpression.NEUTRAL,
+                        headTiltDeg = 0f,
+                        pupilDilation = 0.58f,
+                        moodCaption = "Content & cozy"
+                    )
+                    nextBehaviorAtMs = now + Random.nextLong(8_500L, 13_500L)
+                } else {
+                    val fadeAlpha = when {
+                        elapsed < COMPUTER_FADE_IN_MS -> (elapsed.toFloat() / COMPUTER_FADE_IN_MS).coerceIn(0f, 1f)
+                        elapsed >= holdEndMs ->
+                            (1f - (elapsed - holdEndMs).toFloat() / COMPUTER_FADE_OUT_MS).coerceIn(0f, 1f)
+                        else -> 1f
+                    }
+                    val typedCount = if (elapsed < COMPUTER_TYPE_START_MS) {
+                        0
+                    } else {
+                        ((elapsed - COMPUTER_TYPE_START_MS) / COMPUTER_MS_PER_CHAR).toInt().coerceIn(0, msg.length)
+                    }
+                    val phaseCaption = when {
+                        elapsed < COMPUTER_FADE_IN_MS -> "Spotted a keyboard..."
+                        elapsed < COMPUTER_LOOK_END_MS -> "Checking out the PC..."
+                        elapsed < COMPUTER_WALK_TO_KB_END_MS -> "Walking to the keyboard..."
+                        elapsed < COMPUTER_TYPE_START_MS -> "Getting cozy at the desk..."
+                        elapsed < typeEndMs -> "Typing a hot take..."
+                        elapsed < walkBackStartMs -> "All done."
+                        elapsed < walkBackEndMs -> "Strolling back..."
+                        else -> "Read the screen."
+                    }
+                    emitIfChanged(
+                        cur.copy(
+                            computerElapsedMs = elapsed,
+                            computerMessage = msg,
+                            computerTypedCount = typedCount,
+                            computerFadeAlpha = fadeAlpha,
+                            propPhase = (elapsed.toFloat() / totalDurationMs).coerceIn(0f, 1f),
+                            expression = when {
+                                elapsed < COMPUTER_WALK_TO_KB_START_MS -> FocusCatExpression.WIDE_PUPILS
+                                elapsed < walkBackEndMs -> FocusCatExpression.NEUTRAL
+                                else -> FocusCatExpression.SUSPICIOUS
+                            },
+                            lookX = if (elapsed < walkBackEndMs) 0.4f else 0.35f,
+                            lookY = if (elapsed < COMPUTER_LOOK_END_MS) -0.15f else 0.05f,
+                            moodCaption = phaseCaption
+                        )
+                    )
+                    return
+                }
+            } else if (now >= propEndsAtMs) {
                 cur = cur.copy(
                     activeProp = FocusCatProp.NONE,
                     propPhase = 0f,
@@ -1589,12 +1727,13 @@ object FocusCatEngine {
                 )
                 nextBehaviorAtMs = now + Random.nextLong(8_500L, 13_500L)
             } else {
-                val nextPhase = ((now % 4_000L) / 4_000f)
+                val periodMs = if (cur.pose == FocusCatPose.COZY_SIP) 4_500L else 4_000L
+                val nextPhase = ((now % periodMs) / periodMs.toFloat())
                 emitIfChanged(
                     cur.copy(
                         propPhase = nextPhase,
-                        lookX = 0f,
-                        lookY = 0f
+                        lookX = if (cur.pose == FocusCatPose.COZY_SIP) 0f else 0.15f,
+                        lookY = if (cur.pose == FocusCatPose.COZY_SIP) 0.25f else 0.35f
                     )
                 )
                 return
@@ -1685,6 +1824,9 @@ object FocusCatEngine {
             cur.mood != FocusCatMood.PURRING &&
             cur.mood != FocusCatMood.CELEBRATING &&
             cur.pose != FocusCatPose.STRETCHING &&
+            cur.pose != FocusCatPose.STUDYING_DESK &&
+            cur.pose != FocusCatPose.COZY_SIP &&
+            cur.pose != FocusCatPose.COMPUTER_KEYBOARD &&
             cur.pose != FocusCatPose.GROOMING &&
             cur.pose != FocusCatPose.KNEADING
         ) {
@@ -1760,26 +1902,51 @@ object FocusCatEngine {
                 }
                 nextBehaviorAtMs = now + Random.nextLong(11_000L, 16_000L)
             } else {
-                // Shuffled no-repeat cycle of all 4 expanded behaviors: none repeat until all finish once, then resets randomly!
+                // Shuffled no-repeat cycle of 4 expanded behaviors (COMPUTER_KEYBOARD plays once first on expand, never in rotation!)
                 val choice = nextExpandedBehaviorId()
                 when (choice) {
                     0 -> {
-                        // 1. Warm Golden Sunbeam Bask
-                        propEndsAtMs = now + 7_500L
+                        // 1. Studying at a Desk on a Notebook
+                        propEndsAtMs = now + STUDY_DESK_DURATION_MS
                         cur = cur.copy(
                             mood = FocusCatMood.CALM,
-                            pose = FocusCatPose.LOAFING,
-                            expression = FocusCatExpression.HAPPY_SQUINT,
-                            activeProp = FocusCatProp.SUNBEAM,
+                            pose = FocusCatPose.STUDYING_DESK,
+                            expression = FocusCatExpression.NEUTRAL,
+                            activeProp = FocusCatProp.DESK_NOTEBOOK,
                             propX = cur.positionX,
                             propY = 0.50f,
+                            computerElapsedMs = 0L,
+                            computerTypedCount = 0,
+                            computerFadeAlpha = 0f,
                             headTiltDeg = 0f,
-                            moodCaption = "Basking in a sunbeam"
+                            lookX = 0.15f,
+                            lookY = 0.35f,
+                            moodCaption = "Studying at the desk"
                         )
-                        nextBehaviorAtMs = now + Random.nextLong(8_500L, 13_500L)
+                        nextBehaviorAtMs = now + STUDY_DESK_DURATION_MS + Random.nextLong(2_000L, 5_000L)
                     }
                     1 -> {
-                        // 2. Calm Side-View Stroll
+                        // 2. Cozy Tea / Matcha Sip
+                        propEndsAtMs = now + COZY_SIP_DURATION_MS
+                        cur = cur.copy(
+                            mood = FocusCatMood.CALM,
+                            pose = FocusCatPose.COZY_SIP,
+                            expression = FocusCatExpression.NEUTRAL,
+                            activeProp = FocusCatProp.WARM_MUG,
+                            propX = cur.positionX,
+                            propY = 0.50f,
+                            computerElapsedMs = 0L,
+                            computerTypedCount = 0,
+                            computerFadeAlpha = 0f,
+                            headTiltDeg = 0f,
+                            lookX = 0f,
+                            lookY = 0.25f,
+                            moodCaption = "Sipping warm tea"
+                        )
+                        nextBehaviorAtMs = now + COZY_SIP_DURATION_MS + Random.nextLong(2_000L, 5_000L)
+                    }
+                    2 -> {
+                        // 3. Calm Side-View Stroll
                         val destX = (Random.nextFloat() * 0.52f + 0.24f).let { candidate ->
                             if (abs(candidate - cur.positionX) < 0.16f) {
                                 if (cur.positionX > 0.5f) 0.26f else 0.74f
@@ -1790,6 +1957,9 @@ object FocusCatEngine {
                             pose = FocusCatPose.WALKING,
                             expression = FocusCatExpression.NEUTRAL,
                             activeProp = FocusCatProp.NONE,
+                            computerElapsedMs = 0L,
+                            computerTypedCount = 0,
+                            computerFadeAlpha = 0f,
                             headTiltDeg = 0f,
                             pupilDilation = 0.58f,
                             targetPositionX = destX,
@@ -1798,29 +1968,20 @@ object FocusCatEngine {
                         )
                         nextBehaviorAtMs = now + Random.nextLong(10_000L, 15_000L)
                     }
-                    2 -> {
-                        // 3. Big Comfy Play-Bow Stretch
+                    else -> {
+                        // 4. Big Comfy Play-Bow Stretch
                         cur = cur.copy(
                             mood = FocusCatMood.CALM,
                             pose = FocusCatPose.STRETCHING,
                             expression = FocusCatExpression.HAPPY_SQUINT,
                             activeProp = FocusCatProp.NONE,
+                            computerElapsedMs = 0L,
+                            computerTypedCount = 0,
+                            computerFadeAlpha = 0f,
                             headTiltDeg = 0f,
                             lookX = 0f,
                             lookY = -0.08f,
                             moodCaption = "Big comfy stretch"
-                        )
-                        nextBehaviorAtMs = now + Random.nextLong(8_500L, 13_500L)
-                    }
-                    else -> {
-                        // 4. Sunny Belly Lounge
-                        cur = cur.copy(
-                            mood = FocusCatMood.CALM,
-                            pose = FocusCatPose.BELLY_LOUNGE,
-                            expression = FocusCatExpression.HAPPY_SQUINT,
-                            activeProp = FocusCatProp.NONE,
-                            headTiltDeg = 0f,
-                            moodCaption = "Sunny belly lounge"
                         )
                         nextBehaviorAtMs = now + Random.nextLong(8_500L, 13_500L)
                     }
@@ -1829,6 +1990,56 @@ object FocusCatEngine {
         }
 
         emitIfChanged(cur)
+    }
+
+    private fun buildComputerStartState(cur: FocusCatState, now: Long): FocusCatState {
+        val msgIdx = pickNextComputerMessageIndex()
+        val msg = SARCASTIC_COMPUTER_MESSAGES[msgIdx]
+        val totalDurationMs = computerActionDurationMs(msg.length)
+        computerStartedAtMs = now
+        computerPlayedThisExpand = true
+        propEndsAtMs = now + totalDurationMs
+        nextBehaviorAtMs = now + totalDurationMs + Random.nextLong(2_500L, 5_500L)
+        return cur.copy(
+            mood = FocusCatMood.PLAYFUL,
+            pose = FocusCatPose.COMPUTER_KEYBOARD,
+            expression = FocusCatExpression.WIDE_PUPILS,
+            activeProp = FocusCatProp.COMPUTER_SETUP,
+            propX = 0.50f,
+            propY = 0.50f,
+            positionX = 0.50f,
+            targetPositionX = 0.50f,
+            facingRight = true,
+            bowlActive = false,
+            foodLevel = 0f,
+            bowlAlpha = 0f,
+            isLickingLips = false,
+            mothActive = false,
+            butterflyPerched = false,
+            bubblesActive = false,
+            isBrushing = false,
+            blinkAmount = 0f,
+            computerElapsedMs = 0L,
+            computerMessageIndex = msgIdx,
+            computerMessage = msg,
+            computerTypedCount = 0,
+            computerFadeAlpha = 0f,
+            headTiltDeg = 0f,
+            lookX = 0.35f,
+            lookY = -0.15f,
+            moodCaption = "Spotted a keyboard..."
+        )
+    }
+
+    private fun pickNextComputerMessageIndex(): Int {
+        val count = SARCASTIC_COMPUTER_MESSAGES.size
+        if (count <= 1) return 0
+        var idx = Random.nextInt(count)
+        if (idx == lastComputerMessageIndex) {
+            idx = (idx + 1 + Random.nextInt(count - 1)) % count
+        }
+        lastComputerMessageIndex = idx
+        return idx
     }
 
     private fun nextExpandedBehaviorId(): Int {

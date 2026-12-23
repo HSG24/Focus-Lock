@@ -10,9 +10,11 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Unlockable Focus Cat fur skins tied to Focus XP Tiers.
  *
- * - [GINGER_TABBY] is unlocked by default.
- * - [SOLAR_GOLD] unlocks permanently upon reaching [FocusRank.TACTICIAN].
- * - [SNOW_CLOUD] unlocks permanently upon reaching [FocusRank.VANGUARD].
+ * - [GINGER_TABBY] is unlocked by default ([FocusRank.INITIATE], 0 XP).
+ * - [LILAC_MIST] unlocks permanently upon reaching [FocusRank.APPRENTICE] (500 XP).
+ * - [STRAWBERRY_CREAM] unlocks permanently upon reaching [FocusRank.TACTICIAN] (1500 XP).
+ * - [SNOW_CLOUD] unlocks permanently upon reaching [FocusRank.VANGUARD] (3500 XP).
+ * - [MATCHA_MOCHI] unlocks permanently upon reaching [FocusRank.MONK] (7000 XP).
  *
  * Once a skin's required rank has been reached, its ID is persisted permanently in
  * [FocusCatCustomizationRepository] so it stays unlocked even if XP later drops below
@@ -42,29 +44,53 @@ enum class CatFurSkin(
         previewStripeHex = 0xFFDA7624L,
         previewOutlineHex = 0xFF452411L
     ),
-    SOLAR_GOLD(
-        id = "solar_gold",
-        title = "Solar Amber",
+    LILAC_MIST(
+        id = "lilac_mist",
+        title = "Lilac Mist",
+        requiredRank = FocusRank.APPRENTICE,
+        requiredXp = 500,
+        requiredTier = FocusRank.APPRENTICE.title,
+        tagline = "Pastel lavender coat & pearl cloud bib",
+        previewFurHex = 0xFFC5B4E3L,
+        previewBibHex = 0xFFF8F5FFL,
+        previewStripeHex = 0xFF8C72B8L,
+        previewOutlineHex = 0xFF3A2C54L
+    ),
+    STRAWBERRY_CREAM(
+        id = "strawberry_cream",
+        title = "Strawberry Cream",
         requiredRank = FocusRank.TACTICIAN,
-        requiredXp = FocusRank.TACTICIAN.minXp,
+        requiredXp = 1500,
         requiredTier = FocusRank.TACTICIAN.title,
-        tagline = "Sunlit marigold coat & ochre stripes",
-        previewFurHex = 0xFFFFBD38L,
-        previewBibHex = 0xFFFFF7E3L,
-        previewStripeHex = 0xFFD96B16L,
-        previewOutlineHex = 0xFF452411L
+        tagline = "Blush strawberry-milk coat & vanilla cream bib",
+        previewFurHex = 0xFFF3B5C1L,
+        previewBibHex = 0xFFFFF8F2L,
+        previewStripeHex = 0xFFD97288L,
+        previewOutlineHex = 0xFF5A2E38L
     ),
     SNOW_CLOUD(
         id = "snow_cloud",
         title = "Snow Cloud",
         requiredRank = FocusRank.VANGUARD,
-        requiredXp = FocusRank.VANGUARD.minXp,
+        requiredXp = 3500,
         requiredTier = FocusRank.VANGUARD.title,
         tagline = "Silver-white cloud coat & frost stripes",
         previewFurHex = 0xFFEBF0F6L,
         previewBibHex = 0xFFFFFFFFL,
         previewStripeHex = 0xFFB8C4D4L,
         previewOutlineHex = 0xFF3A4659L
+    ),
+    MATCHA_MOCHI(
+        id = "matcha_mochi",
+        title = "Matcha Mochi",
+        requiredRank = FocusRank.MONK,
+        requiredXp = 7000,
+        requiredTier = FocusRank.MONK.title,
+        tagline = "Soft matcha-cream coat & oat milk bib",
+        previewFurHex = 0xFFAECBA2L,
+        previewBibHex = 0xFFFAF6EBL,
+        previewStripeHex = 0xFF6B9463L,
+        previewOutlineHex = 0xFF2D422BL
     );
 
     val isDefaultUnlocked: Boolean get() = this == GINGER_TABBY
@@ -74,12 +100,16 @@ enum class CatFurSkin(
     fun isTierReached(currentXp: Int): Boolean = isRankReached(FocusRank.forXp(currentXp))
 
     fun isUnlocked(unlockedSkinIds: Set<String>): Boolean =
-        isDefaultUnlocked || id in unlockedSkinIds
+        UNLOCK_ALL_FOR_TESTING || isDefaultUnlocked || id in unlockedSkinIds
 
     fun isUnlockedForXp(currentXp: Int, unlockedSkinIds: Set<String>): Boolean =
-        isDefaultUnlocked || id in unlockedSkinIds || isTierReached(currentXp)
+        UNLOCK_ALL_FOR_TESTING || isDefaultUnlocked || id in unlockedSkinIds || isTierReached(currentXp)
 
     companion object {
+        /** Enforce rank-based permanent unlocks (only default [GINGER_TABBY] starts unlocked). */
+        const val UNLOCK_ALL_FOR_TESTING = false
+
+        /** Safely maps stored IDs (including removed "solar_gold") back to [GINGER_TABBY]. */
         fun fromId(raw: String?): CatFurSkin =
             entries.firstOrNull { it.id == raw } ?: GINGER_TABBY
     }
@@ -88,8 +118,13 @@ enum class CatFurSkin(
 @Immutable
 data class FocusCatCustomizationState(
     val equippedSkin: CatFurSkin = CatFurSkin.GINGER_TABBY,
-    val unlockedSkinIds: Set<String> = setOf(CatFurSkin.GINGER_TABBY.id)
+    val unlockedSkinIds: Set<String> = if (CatFurSkin.UNLOCK_ALL_FOR_TESTING) {
+        CatFurSkin.entries.map { it.id }.toSet()
+    } else {
+        setOf(CatFurSkin.GINGER_TABBY.id)
+    }
 ) {
+    // All skins return unlocked while UNLOCK_ALL_FOR_TESTING is enabled.
     fun isUnlocked(skin: CatFurSkin): Boolean = skin.isUnlocked(unlockedSkinIds)
 
     val unlockedCount: Int get() = CatFurSkin.entries.count { isUnlocked(it) }
@@ -163,12 +198,17 @@ object FocusCatCustomizationRepository {
     }
 
     private fun readState(prefs: SharedPreferences): FocusCatCustomizationState {
-        val unlockedIds = readUnlockedIds(prefs)
+        val persistedUnlockedIds = readUnlockedIds(prefs)
+        val effectiveUnlockedIds = if (CatFurSkin.UNLOCK_ALL_FOR_TESTING) {
+            CatFurSkin.entries.map { it.id }.toSet()
+        } else {
+            persistedUnlockedIds
+        }
         val storedSkin = CatFurSkin.fromId(prefs.getString(KEY_SKIN, null))
-        val safeEquipped = if (storedSkin.isUnlocked(unlockedIds)) storedSkin else CatFurSkin.GINGER_TABBY
+        val safeEquipped = if (storedSkin.isUnlocked(effectiveUnlockedIds)) storedSkin else CatFurSkin.GINGER_TABBY
         return FocusCatCustomizationState(
             equippedSkin = safeEquipped,
-            unlockedSkinIds = unlockedIds
+            unlockedSkinIds = effectiveUnlockedIds
         )
     }
 }

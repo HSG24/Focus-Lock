@@ -151,13 +151,16 @@ class FocusFinalReleaseTest {
     }
 
     @Test
-    fun whatsNew_containsLatestHighlightsInRelease35() {
-        assertEquals(35, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
+    fun whatsNew_containsLatestHighlightsInRelease37() {
+        assertEquals(37, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
         assertEquals(1, FocusWhatsNewCatalog.releases.size)
-        val items = FocusWhatsNewCatalog.releases.first().items
-        assertEquals(2, items.size)
+        val release = FocusWhatsNewCatalog.releases.first()
+        assertEquals("", release.summary)
+        val items = release.items
+        assertEquals(6, items.size)
         assertTrue(items.all { it.description.isEmpty() })
-        assertTrue(items.any { it.title.contains("Dot theme") })
+        assertTrue(items.any { it.title.contains("cozy tea sip") })
+        assertTrue(items.any { it.title.contains("horizontal cat fur picker") })
     }
 
     @Test

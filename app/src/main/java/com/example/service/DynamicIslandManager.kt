@@ -102,9 +102,8 @@ data class DynamicIslandUiState(
             inUnlockQuiz && focusCatEnabled -> ActiveIslandKind.QUIZ_CAT
             focusLockActive && focusCatEnabled -> ActiveIslandKind.FOCUS_CAT
             settingsPreviewActive -> ActiveIslandKind.SETTINGS_PREVIEW
-            notificationSummaryPending && isExpanded -> ActiveIslandKind.NOTIFICATION_SUMMARY
             activeCelebration != null -> ActiveIslandKind.CELEBRATION
-            notificationSummaryPending -> ActiveIslandKind.NOTIFICATION_SUMMARY
+            notificationSummaryPending && pendingCelebrationsCount == 0 -> ActiveIslandKind.NOTIFICATION_SUMMARY
             scheduleWarning != null -> ActiveIslandKind.SCHEDULE_WARNING
             else -> ActiveIslandKind.NONE
         }
@@ -183,6 +182,10 @@ object DynamicIslandManager {
         pendingCelebrations.clear()
         pendingCelebrations.addAll(restoredQueue)
         val settings = FocusSettingsRepository.getCurrent(appCtx)
+        if (!settings.dynamicIslandCelebrationEnabled && pendingCelebrations.isNotEmpty()) {
+            pendingCelebrations.clear()
+            persistCelebrationQueueLocked(appCtx)
+        }
         val hasSummaryItems = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
             NotificationBlockerRepository.getCurrent(appCtx).lastSessionSummary.isNotEmpty()
         } else {
@@ -684,17 +687,34 @@ object DynamicIslandManager {
             _uiState.value.notificationSummaryPending
         }
 
+        if (!settings.dynamicIslandCelebrationEnabled && pendingCelebrations.isNotEmpty()) {
+            pendingCelebrations.clear()
+            persistCelebrationQueueLocked(appCtx)
+        }
+
+        val canPromoteNow = settings.dynamicIslandEnabled &&
+            settings.dynamicIslandCelebrationEnabled &&
+            _uiState.value.activeCelebration == null &&
+            pendingCelebrations.isNotEmpty() &&
+            isDeviceUnlockedAndInteractive(appCtx)
+        val promotedCelebration = if (canPromoteNow) {
+            val next = pendingCelebrations.removeFirst()
+            persistCelebrationQueueLocked(appCtx)
+            next
+        } else {
+            _uiState.value.activeCelebration
+        }
+
         _uiState.value = _uiState.value.copy(
             essentialApp = null,
             focusLockActive = false,
             inUnlockQuiz = false,
+            activeCelebration = promotedCelebration,
+            pendingCelebrationsCount = pendingCelebrations.size,
             notificationSummaryPending = nextNotifPending,
             isExpanded = false
         )
 
-        if (settings.dynamicIslandEnabled && settings.dynamicIslandCelebrationEnabled) {
-            promoteNextCelebrationIfUnlockedLocked(appCtx)
-        }
         syncServiceLocked(appCtx)
     }
 
@@ -724,13 +744,19 @@ object DynamicIslandManager {
     }
 
     @Synchronized
-    fun dismissActiveCelebration(context: Context) {
+    fun dismissActiveCelebration(
+        context: Context,
+        expectedCelebrationId: String? = null
+    ) {
         val appCtx = context.applicationContext
         ensureInitialized(appCtx)
-        val wasCelebration = _uiState.value.activeKind == ActiveIslandKind.CELEBRATION
-        _uiState.value = _uiState.value.copy(
+        val current = _uiState.value
+        val active = current.activeCelebration ?: return
+        if (expectedCelebrationId != null && active.id != expectedCelebrationId) return
+        val wasCelebration = current.activeKind == ActiveIslandKind.CELEBRATION
+        _uiState.value = current.copy(
             activeCelebration = null,
-            isExpanded = if (wasCelebration) false else _uiState.value.isExpanded
+            isExpanded = if (wasCelebration) false else current.isExpanded
         )
         promoteNextCelebrationIfUnlockedLocked(appCtx)
         syncServiceLocked(appCtx)
@@ -998,7 +1024,19 @@ object DynamicIslandManager {
 
     private fun promoteNextCelebrationIfUnlockedLocked(appCtx: Context) {
         if (_uiState.value.activeCelebration != null) return
-        if (pendingCelebrations.isEmpty()) return
+        if (pendingCelebrations.isEmpty()) {
+            if (_uiState.value.pendingCelebrationsCount != 0) {
+                _uiState.value = _uiState.value.copy(pendingCelebrationsCount = 0)
+            }
+            return
+        }
+        val settings = FocusSettingsRepository.getCurrent(appCtx)
+        if (!settings.dynamicIslandCelebrationEnabled) {
+            pendingCelebrations.clear()
+            persistCelebrationQueueLocked(appCtx)
+            _uiState.value = _uiState.value.copy(pendingCelebrationsCount = 0)
+            return
+        }
         if (!isDeviceUnlockedAndInteractive(appCtx)) {
             _uiState.value = _uiState.value.copy(pendingCelebrationsCount = pendingCelebrations.size)
             return
