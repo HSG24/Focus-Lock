@@ -1035,9 +1035,47 @@ object FocusCatEngine {
     }
 
     /**
+     * Actions that must finish completely before a queued notification slap/swat plays:
+     * studying desk, computer typing, cozy tea/coffee sip, and manual play actions
+     * (feed, butterflies, bubbles, brush). All other states (sleep, stretch, loaf, walk, etc.)
+     * are interrupted immediately for the swat.
+     */
+    internal fun isSwatDeferredActionActive(cur: FocusCatState): Boolean {
+        return cur.pose == FocusCatPose.STUDYING_DESK ||
+            cur.pose == FocusCatPose.COMPUTER_KEYBOARD ||
+            cur.pose == FocusCatPose.COZY_SIP ||
+            cur.activeProp == FocusCatProp.DESK_NOTEBOOK ||
+            cur.activeProp == FocusCatProp.COMPUTER_SETUP ||
+            cur.activeProp == FocusCatProp.WARM_MUG ||
+            cur.bowlActive ||
+            cur.pose == FocusCatPose.RUNNING_TO_FOOD ||
+            cur.pose == FocusCatPose.EATING ||
+            cur.isLickingLips ||
+            cur.mothActive ||
+            cur.pose == FocusCatPose.WATCHING_MOTH ||
+            cur.bubblesActive ||
+            cur.isBrushing
+    }
+
+    @Synchronized
+    private fun drainDeferredSwatsIfReadyLocked(): Boolean {
+        if (!isExpandedMode || isInQuizMode || isInEssentialAppMode) return false
+        if (pendingSwatHolds.isEmpty()) return false
+        if (swatJob?.isActive == true) return false
+        if (isSwatDeferredActionActive(_state.value)) return false
+        startNextSwatLocked()
+        return true
+    }
+
+    /**
      * Swatting Blocked Notifications: when a notification is blocked while Focus Cat is expanded,
      * queues a sneaky notification bubble that the cat leaps to swat away, releasing the held
      * blocked-count increment on the exact paw-impact frame.
+     *
+     * If the cat is performing a protected action (studying, computer keyboard, cozy tea/coffee,
+     * or any manual action like feed, butterflies, bubbles, or brushing), the swat is held
+     * cleanly until that action finishes. Otherwise (including sleep/stretch/loaf/idle), the swat
+     * starts immediately.
      */
     @Synchronized
     fun enqueueNotificationSwat(heldCount: Boolean) {
@@ -1062,8 +1100,11 @@ object FocusCatEngine {
 
         pendingSwatHolds.addLast(heldCount)
         _state.value = _state.value.copy(pendingSwatsInQueue = pendingSwatHolds.size)
-        if (swatJob?.isActive != true) {
+        if (swatJob?.isActive != true && !isSwatDeferredActionActive(_state.value)) {
+            sleepEndsAtMs = 0L
             startNextSwatLocked()
+        } else {
+            ensureRunning()
         }
     }
 
@@ -1766,6 +1807,14 @@ object FocusCatEngine {
                 headTiltDeg = 0f,
                 moodCaption = "Silky smooth coat"
             )
+        }
+
+        // 9b. Drain any deferred notification swat right after a protected action completes
+        if (pendingSwatHolds.isNotEmpty() && !isSwatDeferredActionActive(cur)) {
+            emitIfChanged(cur)
+            if (drainDeferredSwatsIfReadyLocked()) {
+                return
+            }
         }
 
         // 10. Milestone celebration decay

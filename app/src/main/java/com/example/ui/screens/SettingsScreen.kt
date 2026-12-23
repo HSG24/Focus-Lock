@@ -690,7 +690,7 @@ fun SettingsScreen(
                                 SettingsNavRow(
                                     icon = Icons.Outlined.Flag,
                                     title = "Daily Focus Goal",
-                                    subtitle = "+10 XP/hr · +100 goal bonus",
+                                    subtitle = "+60 XP/hr · +150 goal bonus",
                                     badgeText = goalFormatted,
                                     onClick = onOpenGoalDialog,
                                     testTag = "settings_daily_goal_row"
@@ -1970,7 +1970,7 @@ private fun DailyGoalDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = "+10 XP/hr · +100 XP goal bonus · -150 XP missed · -300 XP early unlock",
+                    text = "+60 XP/hr · +150 XP goal bonus · -100 XP missed · -300 XP early unlock",
                     fontFamily = JetBrainsMono,
                     fontSize = 10.sp,
                     color = palette.textSecondary.copy(alpha = 0.85f)

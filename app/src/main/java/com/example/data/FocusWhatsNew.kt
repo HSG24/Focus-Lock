@@ -36,42 +36,42 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 37
+    const val CURRENT_RELEASE_ID = 38
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 37,
+            releaseId = 38,
             versionLabel = "Latest Update",
-            headline = "Cozy Tea Sip, Horizontal Coat Gallery & Island Polish",
+            headline = "60 XP/hr, Cat Coat Faces, Smarter Swat & Lock Layout",
             summary = "",
             items = listOf(
                 WhatsNewItem(
-                    title = "New cozy tea sip focus cat action & pencil-free studying desk",
+                    title = "Updated XP to 60 XP/hr, +150 XP daily goal bonus & -100 XP missed goal penalty",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Computer typing action now plays first on every Dynamic Island expand",
+                    title = "Static cat face preview in companion fur skin selector cards",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Redesigned horizontal cat fur picker with tier locks & locked preview",
+                    title = "Real-time rear-view computer typing animation with walking cat",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "3 new cat fur skins: Lilac Mist, Strawberry Cream & Matcha Mochi (removed Solar Amber)",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Fixed walking cat side-view face & plain cat tail",
+                    title = "Held notification swat until study, computer, tea, or manual cat actions finish",
                     description = "",
                     category = WhatsNewCategory.FIX
                 ),
                 WhatsNewItem(
-                    title = "Fixed Dynamic Island achievement vs notification summary order & petting haptics",
+                    title = "Adaptive lock screen spacing keeps time & date below the Dynamic Island",
+                    description = "",
+                    category = WhatsNewCategory.FIX
+                ),
+                WhatsNewItem(
+                    title = "Removed bottom dots from lock screen in Dot theme",
                     description = "",
                     category = WhatsNewCategory.FIX
                 )

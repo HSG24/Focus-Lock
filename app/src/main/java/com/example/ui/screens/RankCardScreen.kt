@@ -89,6 +89,7 @@ import com.example.service.FocusCatExpression
 import com.example.service.FocusCatMood
 import com.example.service.FocusCatPose
 import com.example.service.FocusCatState
+import com.example.ui.components.CatSkinStaticFaceBadge
 import com.example.ui.components.GingerTabbyFullBodyStage
 import com.example.ui.components.ScenicPageVariant
 import com.example.ui.components.ThemeBackdropLayer
@@ -477,7 +478,7 @@ fun RankCardScreen(
                             color = palette.textPrimary
                         )
                         Text(
-                            text = "+10 XP/hr • +100 goal",
+                            text = "+60 XP/hr • +150 goal",
                             fontFamily = JetBrainsMono,
                             fontSize = 10.sp,
                             color = palette.textSecondary
@@ -510,9 +511,9 @@ fun RankCardScreen(
 
                         Text(
                             text = if (goalSafe) {
-                                "SAFE • Today's Goal Met (+100 XP bonus)"
+                                "SAFE • Today's Goal Met (+150 XP bonus)"
                             } else {
-                                "$remStr left before -150 XP midnight penalty"
+                                "$remStr left before -100 XP midnight penalty"
                             },
                             fontFamily = JetBrainsMono,
                             fontSize = 11.sp,
@@ -801,71 +802,12 @@ fun RankCardScreen(
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Canvas(
+                                CatSkinStaticFaceBadge(
+                                    skin = skin,
                                     modifier = Modifier
-                                        .size(38.dp)
+                                        .size(54.dp)
                                         .graphicsLayer { alpha = if (unlocked) 1f else 0.72f }
-                                ) {
-                                    val w = size.width
-                                    val h = size.height
-                                    val cx = w * 0.5f
-                                    val cy = h * 0.58f
-                                    val r = minOf(w, h) * 0.36f
-                                    val furColor = Color(skin.previewFurHex)
-                                    val bibColor = Color(skin.previewBibHex)
-                                    val stripeColor = Color(skin.previewStripeHex)
-                                    val outlineColor = Color(skin.previewOutlineHex)
-                                    val strokeW = 1.4.dp.toPx()
-
-                                    // Cute pointed ears tucked seamlessly into the circular head
-                                    val leftEar = Path().apply {
-                                        moveTo(cx - r * 0.80f, cy - r * 0.24f)
-                                        lineTo(cx - r * 0.68f, cy - r * 1.18f)
-                                        lineTo(cx - r * 0.14f, cy - r * 0.78f)
-                                        close()
-                                    }
-                                    val rightEar = Path().apply {
-                                        moveTo(cx + r * 0.80f, cy - r * 0.24f)
-                                        lineTo(cx + r * 0.68f, cy - r * 1.18f)
-                                        lineTo(cx + r * 0.14f, cy - r * 0.78f)
-                                        close()
-                                    }
-                                    drawPath(leftEar, color = furColor)
-                                    drawPath(
-                                        leftEar,
-                                        color = outlineColor,
-                                        style = Stroke(width = strokeW, join = StrokeJoin.Round)
-                                    )
-                                    drawPath(rightEar, color = furColor)
-                                    drawPath(
-                                        rightEar,
-                                        color = outlineColor,
-                                        style = Stroke(width = strokeW, join = StrokeJoin.Round)
-                                    )
-
-                                    // Circular coat medallion head
-                                    drawCircle(color = furColor, radius = r, center = Offset(cx, cy))
-                                    // Cream bib / muzzle patch
-                                    drawCircle(
-                                        color = bibColor,
-                                        radius = r * 0.54f,
-                                        center = Offset(cx, cy + r * 0.34f)
-                                    )
-                                    // Forehead tabby stripe
-                                    drawLine(
-                                        color = stripeColor,
-                                        start = Offset(cx, cy - r * 0.74f),
-                                        end = Offset(cx, cy - r * 0.20f),
-                                        strokeWidth = 2.6.dp.toPx(),
-                                        cap = StrokeCap.Round
-                                    )
-                                    drawCircle(
-                                        color = outlineColor,
-                                        radius = r,
-                                        center = Offset(cx, cy),
-                                        style = Stroke(width = strokeW)
-                                    )
-                                }
+                                )
 
                                 // Corner status badge: check when equipped on island, lock when locked
                                 if (equipped || !unlocked) {

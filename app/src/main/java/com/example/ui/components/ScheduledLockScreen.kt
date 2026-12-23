@@ -13,10 +13,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -244,6 +248,7 @@ fun ScheduledLockScreen(
     ) {
         ThemeBackdropLayer(
             palette = palette,
+            showBottomDecorations = !palette.isNothingDot,
             scrollOffsetProvider = scrollOffsetProvider
         )
         ThemeScenicBackdropOverlay(
@@ -311,6 +316,59 @@ fun ScheduledLockScreen(
                     )
                 }
             } else {
+        val settingsState by FocusSettingsRepository.observe(context).collectAsState()
+        val statusBarTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+        val islandClearanceDp = if (!isPreview && BuildConfig.ENABLE_DYNAMIC_ISLAND && settingsState.dynamicIslandEnabled) {
+            val islandBottom = (settingsState.dynamicIslandTopOffsetDp + settingsState.dynamicIslandHeightDp + 10).dp
+            (islandBottom - statusBarTopDp).coerceAtLeast(10.dp)
+        } else {
+            0.dp
+        }
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (isPreview) Modifier
+                    else Modifier
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                )
+        ) {
+            val estAppsHeightDp = when {
+                isPreview || allowedApps.isEmpty() -> 0f
+                appLayout == LockAppLayout.PILL_ROW -> when {
+                    allowedApps.size <= 3 -> 96f
+                    allowedApps.size <= 6 -> 144f
+                    allowedApps.size <= 9 -> 192f
+                    else -> 240f
+                }
+                else -> when {
+                    allowedApps.size <= 4 -> 108f
+                    allowedApps.size <= 8 -> 178f
+                    else -> 248f
+                }
+            }
+            val pressure = if (isPreview) {
+                0f
+            } else {
+                val baseNeededDp = 610f + estAppsHeightDp + islandClearanceDp.value
+                ((baseNeededDp - maxHeight.value) / 170f).coerceIn(0f, 1f)
+            }
+
+            val outerVPad = (20f - pressure * 10f).dp
+            val topPad = maxOf(outerVPad, islandClearanceDp)
+            val sectionGap = ((16f - pressure * 6f) * scale).dp
+            val headerGap = ((6f - pressure * 3f) * scale).dp
+            val clockFontSp = ((11f - pressure * 1.0f) * scale).coerceAtLeast(8f).sp
+            val titleFontSp = ((26f - pressure * 4.5f) * scale).coerceAtLeast(16f).sp
+            val subjectTopPad = (4f - pressure * 3f).dp
+            val monolithPadV = ((22f - pressure * 8f) * scale).coerceAtLeast(12f).dp
+            val monolithGap = ((18f - pressure * 6f) * scale).coerceAtLeast(10f).dp
+            val ringSize = ((208f - pressure * 38f) * scale).coerceIn(116f, 220f).dp
+            val remainingSp = (((if (hours > 0L) 30f else 38f) - pressure * 6f) * scale).coerceAtLeast(18f).sp
+            val trayPadV = ((14f - pressure * 4f) * scale).coerceAtLeast(8f).dp
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -319,26 +377,24 @@ fun ScheduledLockScreen(
                         Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                     } else {
                         Modifier
-                            .statusBarsPadding()
-                            .navigationBarsPadding()
                             .verticalScroll(scrollState)
-                            .padding(horizontal = 22.dp, vertical = 20.dp)
+                            .padding(start = 22.dp, end = 22.dp, top = topPad, bottom = outerVPad)
                     }
                 ),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = if (!isPreview && pressure > 0.6f) Arrangement.Top else Arrangement.Center
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 400.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy((16f * scale).dp)
+                verticalArrangement = Arrangement.spacedBy(sectionGap)
             ) {
                 // 1. Borderless Editorial Ambient Header
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy((6f * scale).dp),
+                    verticalArrangement = Arrangement.spacedBy(headerGap),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp)
@@ -347,7 +403,7 @@ fun ScheduledLockScreen(
                     Text(
                         text = "$liveClockText · $liveDateText",
                         fontFamily = JetBrainsMono,
-                        fontSize = (11f * scale).coerceAtLeast(8f).sp,
+                        fontSize = clockFontSp,
                         letterSpacing = 0.8.sp,
                         color = palette.textSecondary,
                         maxLines = 1,
@@ -357,7 +413,7 @@ fun ScheduledLockScreen(
                     Text(
                         text = "Focus Mode",
                         fontFamily = palette.displayFont,
-                        fontSize = (26f * scale).coerceAtLeast(16f).sp,
+                        fontSize = titleFontSp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.4).sp,
                         color = palette.textPrimary,
@@ -374,7 +430,7 @@ fun ScheduledLockScreen(
                                 if (hapticKeypad) haptics.tap()
                                 showSubjectSwitcher = true
                             },
-                            modifier = Modifier.padding(top = 4.dp)
+                            modifier = Modifier.padding(top = subjectTopPad)
                         )
                     }
                 }
@@ -384,14 +440,13 @@ fun ScheduledLockScreen(
                     palette = palette,
                     cornerRadius = (32f * scale).coerceAtLeast(20f).dp,
                     contentPaddingHorizontal = (20f * scale).coerceAtLeast(12f).dp,
-                    contentPaddingVertical = (22f * scale).coerceAtLeast(14f).dp,
-                    verticalSpacing = (18f * scale).coerceAtLeast(11f).dp,
+                    contentPaddingVertical = monolithPadV,
+                    verticalSpacing = monolithGap,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("scheduled_lock_monolith_card")
                 ) {
                     // Hero Theme-Adaptive Timer Ring
-                    val ringSize = (208f * scale).coerceIn(116f, 220f).dp
                     ThemedTimerRing(
                         progress = progressFraction.coerceAtLeast(0.02f),
                         size = ringSize,
@@ -412,7 +467,7 @@ fun ScheduledLockScreen(
                             Text(
                                 text = formattedRemaining,
                                 fontFamily = palette.numeralFont,
-                                fontSize = ((if (hours > 0L) 30f else 38f) * scale).coerceAtLeast(18f).sp,
+                                fontSize = remainingSp,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = (-0.5).sp,
                                 color = palette.textPrimary,
@@ -497,7 +552,7 @@ fun ScheduledLockScreen(
                         palette = palette,
                         cornerRadius = (26f * scale).coerceAtLeast(18f).dp,
                         contentPaddingHorizontal = (16f * scale).coerceAtLeast(10f).dp,
-                        contentPaddingVertical = (14f * scale).coerceAtLeast(9f).dp,
+                        contentPaddingVertical = trayPadV,
                         verticalSpacing = (10f * scale).coerceAtLeast(6f).dp,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -619,6 +674,7 @@ fun ScheduledLockScreen(
                     }
                 }
             }
+        }
         }
             }
         }

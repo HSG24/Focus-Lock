@@ -631,6 +631,52 @@ fun GingerTabbyFaceCanvas(
 }
 
 /**
+ * Static, non-animated cat face portrait rendered with the exact volumetric head art
+ * for companion fur skin selector cards.
+ */
+@Composable
+fun CatSkinStaticFaceBadge(
+    skin: CatFurSkin,
+    modifier: Modifier = Modifier
+) {
+    val coat = remember(skin) { CatCoatPreset.forSkin(skin) }
+    val cache = remember { CatPathCache() }
+    val staticState = remember {
+        FocusCatState(
+            mood = FocusCatMood.CALM,
+            pose = FocusCatPose.SITTING,
+            expression = FocusCatExpression.NEUTRAL,
+            pupilDilation = 0.62f,
+            blinkAmount = 0f,
+            earTwitch = 0f,
+            lookX = 0f,
+            lookY = 0f
+        )
+    }
+
+    Canvas(
+        modifier = modifier.semantics { contentDescription = "${skin.title} cat face preview" }
+    ) {
+        val minDim = size.minDimension
+        val cx = size.width * 0.5f
+        val cy = size.height * 0.57f
+        val headRadius = minDim * 0.365f
+        GingerTabbyPalette.activeCoat = coat
+
+        drawVolumetricFrontHead(
+            center = Offset(cx, cy),
+            radius = headRadius,
+            catState = staticState,
+            isSuspiciousMode = false,
+            isMiniIcon = true,
+            lickPhase = 0f,
+            exprPhase = 0f,
+            cache = cache
+        )
+    }
+}
+
+/**
  * Right wing of the Small Focus Lock Cat Island:
  * Crisp, unmistakable animated cat-activity icon (paw print / heart / yarn / bowl / moon)
  * paired with a clear 1-word status indicator (NO timer, NO ambiguous equalizer bars).

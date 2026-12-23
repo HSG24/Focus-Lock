@@ -216,8 +216,9 @@ private fun DrawScope.drawNothingHardwareFraming(
         }
     }
 
-    // 2. Matching minimal dim LED micro-dot matrix along the bottom edge (omitted on Stats & Settings)
-    if (showLowerHorizon) {
+    // 2. Matching minimal dim LED micro-dot matrix along the bottom edge
+    // (omitted on Stats, Settings, and Lock screen so Dot lock screen keeps top dots only)
+    if (showLowerHorizon && variant != ScenicPageVariant.LOCK) {
         val bottomBandH = h * (if (variant == ScenicPageVariant.LOCK) 0.155f else 0.220f)
         val bottomBandTop = h - bottomBandH
         val bottomRows = (bottomBandH / pitch).toInt().coerceAtLeast(1)

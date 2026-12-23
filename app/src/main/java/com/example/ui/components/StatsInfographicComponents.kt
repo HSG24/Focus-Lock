@@ -423,7 +423,7 @@ fun RankXpBottomSheet(
                         color = palette.textPrimary
                     )
                     Text(
-                        text = "+10 XP/hr • +100 goal bonus",
+                        text = "+60 XP/hr • +150 goal bonus",
                         fontFamily = JetBrainsMono,
                         fontSize = 10.5.sp,
                         color = palette.textSecondary
@@ -456,9 +456,9 @@ fun RankXpBottomSheet(
 
                     Text(
                         text = if (goalSafe) {
-                            "SAFE • Today's Goal Met (+100 XP bonus)"
+                            "SAFE • Today's Goal Met (+150 XP bonus)"
                         } else {
-                            "$remStr left before -150 XP midnight penalty"
+                            "$remStr left before -100 XP midnight penalty"
                         },
                         fontFamily = JetBrainsMono,
                         fontSize = 11.5.sp,

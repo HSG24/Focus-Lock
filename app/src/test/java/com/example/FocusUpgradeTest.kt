@@ -63,7 +63,7 @@ class FocusUpgradeTest {
     @Test
     fun xpRepository_awardsHourlyRateAndDailyBonusOncePerDay() {
         val now = System.currentTimeMillis()
-        // 30 mins -> 5 XP (10 XP/hr), goal 60 mins (not met yet)
+        // 30 mins -> 30 XP (60 XP/hr), goal 60 mins (not met yet)
         FocusXpRepository.recordCompletedSession(
             context = context,
             sessionStartTimeMs = now,
@@ -71,10 +71,10 @@ class FocusUpgradeTest {
             dailyGoalMinutes = 60L
         )
         var state = FocusXpRepository.getCurrent(context)
-        assertEquals(5, state.totalXp)
+        assertEquals(30, state.totalXp)
         assertEquals(FocusRank.INITIATE, state.rank)
 
-        // Another 36 mins -> +6 XP + 100 daily goal bonus = 111 XP
+        // Another 36 mins -> +36 XP + 150 daily goal bonus = 216 XP
         FocusXpRepository.recordCompletedSession(
             context = context,
             sessionStartTimeMs = now,
@@ -82,9 +82,9 @@ class FocusUpgradeTest {
             dailyGoalMinutes = 60L
         )
         state = FocusXpRepository.getCurrent(context)
-        assertEquals(111, state.totalXp)
+        assertEquals(216, state.totalXp)
 
-        // Another 60 mins same day -> +10 XP, no duplicate daily bonus = 121 XP
+        // Another 60 mins same day -> +60 XP, no duplicate daily bonus = 276 XP
         FocusXpRepository.recordCompletedSession(
             context = context,
             sessionStartTimeMs = now,
@@ -92,7 +92,7 @@ class FocusUpgradeTest {
             dailyGoalMinutes = 60L
         )
         state = FocusXpRepository.getCurrent(context)
-        assertEquals(121, state.totalXp)
+        assertEquals(276, state.totalXp)
     }
 
     @Test
@@ -135,8 +135,8 @@ class FocusUpgradeTest {
             nowCal = Calendar.getInstance()
         )
         var state = FocusXpRepository.getCurrent(context)
-        assertEquals(50, state.totalXp) // 200 - 150 = 50
-        assertTrue(state.history.any { it.deltaXp == -150 })
+        assertEquals(100, state.totalXp) // 200 - 100 = 100
+        assertTrue(state.history.any { it.deltaXp == -100 })
 
         // Re-running evaluation on same day must not penalize twice
         FocusXpRepository.evaluateMissedDailyGoals(
@@ -145,7 +145,7 @@ class FocusUpgradeTest {
             nowCal = Calendar.getInstance()
         )
         state = FocusXpRepository.getCurrent(context)
-        assertEquals(50, state.totalXp)
+        assertEquals(100, state.totalXp)
 
         // Evaluate a second missed day (simulate 2 days earlier) -> clamps cleanly at 0
         val twoDaysAgo = Calendar.getInstance().apply { add(Calendar.DATE, -2) }

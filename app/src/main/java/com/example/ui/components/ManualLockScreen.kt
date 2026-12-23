@@ -26,9 +26,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,6 +40,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -238,6 +242,7 @@ fun ManualLockScreen(
     ) {
         ThemeBackdropLayer(
             palette = palette,
+            showBottomDecorations = !palette.isNothingDot,
             scrollOffsetProvider = scrollOffsetProvider
         )
         ThemeScenicBackdropOverlay(
@@ -424,272 +429,319 @@ private fun ManualLockedOverview(
         (0.08f + secInMin * 0.92f).coerceIn(0.08f, 1f)
     }
 
-    Column(
+    val context = LocalContext.current
+    val settingsState by FocusSettingsRepository.observe(context).collectAsState()
+    val statusBarTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val islandClearanceDp = if (BuildConfig.ENABLE_DYNAMIC_ISLAND && settingsState.dynamicIslandEnabled) {
+        val islandBottom = (settingsState.dynamicIslandTopOffsetDp + settingsState.dynamicIslandHeightDp + 10).dp
+        (islandBottom - statusBarTopDp).coerceAtLeast(10.dp)
+    } else {
+        0.dp
+    }
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .verticalScroll(scrollState)
-            .padding(horizontal = 22.dp, vertical = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
     ) {
+        val availableHeightDp = maxHeight.value
+        val estAppsHeightDp = when {
+            allowedApps.isEmpty() -> 0f
+            appLayout == LockAppLayout.PILL_ROW -> when {
+                allowedApps.size <= 3 -> 96f
+                allowedApps.size <= 6 -> 144f
+                allowedApps.size <= 9 -> 192f
+                else -> 240f
+            }
+            else -> when {
+                allowedApps.size <= 4 -> 108f
+                allowedApps.size <= 8 -> 178f
+                else -> 248f
+            }
+        }
+        val baseNeededDp = (if (showSessionTimer) 595f else 485f) + estAppsHeightDp + islandClearanceDp.value
+        val pressure = ((baseNeededDp - availableHeightDp) / 170f).coerceIn(0f, 1f)
+
+        val outerVPad = (20f - pressure * 10f).dp
+        val topPad = maxOf(outerVPad, islandClearanceDp)
+        val sectionGap = (16f - pressure * 6f).dp
+        val headerGap = (6f - pressure * 3f).dp
+        val clockFontSp = (11f - pressure * 1.0f).sp
+        val titleFontSp = (26f - pressure * 4.5f).sp
+        val subjectTopPad = (4f - pressure * 3f).dp
+        val monolithPadV = (24f - pressure * 9f).dp
+        val monolithGap = (18f - pressure * 6f).dp
+        val orbitSize = (236f - pressure * 42f).dp
+        val ringSize = (208f - pressure * 38f).dp
+        val elapsedSp = if (elapsedSec >= 3600L) (29f - pressure * 4f).sp else (36f - pressure * 6f).sp
+        val trayPadV = (14f - pressure * 4f).dp
+
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 400.dp),
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(start = 22.dp, end = 22.dp, top = topPad, bottom = outerVPad),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = if (pressure > 0.6f) Arrangement.Top else Arrangement.Center
         ) {
-            // 1. Borderless Editorial Ambient Header
             Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 400.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp)
-                    .testTag("manual_lock_header")
+                verticalArrangement = Arrangement.spacedBy(sectionGap)
             ) {
-                Text(
-                    text = "$liveClockText · $liveDateText",
-                    fontFamily = JetBrainsMono,
-                    fontSize = 11.sp,
-                    letterSpacing = 0.8.sp,
-                    color = palette.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-
-                Text(
-                    text = "Focus Mode",
-                    fontFamily = palette.displayFont,
-                    fontSize = 26.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.4).sp,
-                    color = palette.textPrimary,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1
-                )
-
-                ActiveSubjectSelectorPill(
-                    subject = activeSubject,
-                    compact = true,
-                    onClick = onOpenSubjectSwitcher,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-
-            // 2. Unified Sanctuary Monolith Card
-            SanctuaryMonolithCard(
-                palette = palette,
-                cornerRadius = 32.dp,
-                contentPaddingHorizontal = 20.dp,
-                contentPaddingVertical = 24.dp,
-                verticalSpacing = 18.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("manual_lock_monolith_card")
-            ) {
-                if (showSessionTimer) {
-                    ThemedHeroOrbitFrame(
-                        modifier = Modifier.size(236.dp),
-                        palette = palette
-                    ) {
-                        ThemedTimerRing(
-                            progress = minuteProgress,
-                            size = 208.dp,
-                            palette = palette
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                FocusLockEmblem(
-                                    size = 34.dp,
-                                    showAmbientGlow = false
-                                )
-                                Text(
-                                    text = formattedElapsed,
-                                    fontFamily = palette.numeralFont,
-                                    fontSize = if (elapsedSec >= 3600L) 29.sp else 36.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.5).sp,
-                                    color = palette.textPrimary,
-                                    maxLines = 1,
-                                    modifier = Modifier.testTag("manual_lock_elapsed_text")
-                                )
-                                Text(
-                                    text = "ELAPSED",
-                                    fontFamily = JetBrainsMono,
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    letterSpacing = 1.9.sp,
-                                    color = palette.primary
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.padding(vertical = 12.dp)
-                    ) {
-                        FocusLockEmblem(
-                            size = 112.dp,
-                            showAmbientGlow = true,
-                            modifier = Modifier.graphicsLayer {
-                                scaleX = breathScale
-                                scaleY = breathScale
-                            }
-                        )
-                        Text(
-                            text = "STAY PRESENT",
-                            fontFamily = JetBrainsMono,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 2.2.sp,
-                            color = palette.primary
-                        )
-                    }
-                }
-
-                ThemedDivider(palette = palette)
-
-                // Concentric 3-Tile Bento Telemetry Strip
-                Row(
+                // 1. Borderless Editorial Ambient Header
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(headerGap),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("manual_lock_telemetry_row"),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(horizontal = 4.dp)
+                        .testTag("manual_lock_header")
                 ) {
-                    val goalAchieved = dailyGoalPercent >= 100
-                    SanctuaryBentoTile(
-                        icon = if (goalAchieved) Icons.Outlined.CheckCircle else Icons.Outlined.Flag,
-                        iconTint = if (goalAchieved) palette.success else palette.primary,
-                        value = "$dailyGoalPercent%",
-                        valueColor = if (goalAchieved) palette.success else palette.textPrimary,
-                        label = "GOAL",
-                        scale = 1f,
-                        palette = palette,
-                        modifier = Modifier.weight(1f)
+                    Text(
+                        text = "$liveClockText · $liveDateText",
+                        fontFamily = JetBrainsMono,
+                        fontSize = clockFontSp,
+                        letterSpacing = 0.8.sp,
+                        color = palette.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    SanctuaryBentoTile(
-                        icon = Icons.Outlined.LocalFireDepartment,
-                        iconTint = palette.warning,
-                        value = "${currentStreak}d",
-                        valueColor = palette.textPrimary,
-                        label = "STREAK",
-                        scale = 1f,
-                        palette = palette,
-                        modifier = Modifier.weight(1f)
+
+                    Text(
+                        text = "Focus Mode",
+                        fontFamily = palette.displayFont,
+                        fontSize = titleFontSp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.4).sp,
+                        color = palette.textPrimary,
+                        textAlign = TextAlign.Center,
+                        maxLines = 1
                     )
-                    if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+
+                    ActiveSubjectSelectorPill(
+                        subject = activeSubject,
+                        compact = true,
+                        onClick = onOpenSubjectSwitcher,
+                        modifier = Modifier.padding(top = subjectTopPad)
+                    )
+                }
+
+                // 2. Unified Sanctuary Monolith Card
+                SanctuaryMonolithCard(
+                    palette = palette,
+                    cornerRadius = 32.dp,
+                    contentPaddingHorizontal = 20.dp,
+                    contentPaddingVertical = monolithPadV,
+                    verticalSpacing = monolithGap,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("manual_lock_monolith_card")
+                ) {
+                    if (showSessionTimer) {
+                        ThemedHeroOrbitFrame(
+                            modifier = Modifier.size(orbitSize),
+                            palette = palette
+                        ) {
+                            ThemedTimerRing(
+                                progress = minuteProgress,
+                                size = ringSize,
+                                palette = palette
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    FocusLockEmblem(
+                                        size = (34f - pressure * 6f).dp,
+                                        showAmbientGlow = false
+                                    )
+                                    Text(
+                                        text = formattedElapsed,
+                                        fontFamily = palette.numeralFont,
+                                        fontSize = elapsedSp,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = (-0.5).sp,
+                                        color = palette.textPrimary,
+                                        maxLines = 1,
+                                        modifier = Modifier.testTag("manual_lock_elapsed_text")
+                                    )
+                                    Text(
+                                        text = "ELAPSED",
+                                        fontFamily = JetBrainsMono,
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        letterSpacing = 1.9.sp,
+                                        color = palette.primary
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(vertical = (12f - pressure * 5f).dp)
+                        ) {
+                            FocusLockEmblem(
+                                size = (112f - pressure * 18f).dp,
+                                showAmbientGlow = true,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = breathScale
+                                    scaleY = breathScale
+                                }
+                            )
+                            Text(
+                                text = "STAY PRESENT",
+                                fontFamily = JetBrainsMono,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 2.2.sp,
+                                color = palette.primary
+                            )
+                        }
+                    }
+
+                    ThemedDivider(palette = palette)
+
+                    // Concentric 3-Tile Bento Telemetry Strip
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("manual_lock_telemetry_row"),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val goalAchieved = dailyGoalPercent >= 100
                         SanctuaryBentoTile(
-                            icon = Icons.Outlined.NotificationsOff,
-                            iconTint = if (silencedCount > 0) palette.primary else palette.textSecondary,
-                            value = "$silencedCount",
-                            valueColor = palette.textPrimary,
-                            label = "SILENCED",
+                            icon = if (goalAchieved) Icons.Outlined.CheckCircle else Icons.Outlined.Flag,
+                            iconTint = if (goalAchieved) palette.success else palette.primary,
+                            value = "$dailyGoalPercent%",
+                            valueColor = if (goalAchieved) palette.success else palette.textPrimary,
+                            label = "GOAL",
                             scale = 1f,
                             palette = palette,
                             modifier = Modifier.weight(1f)
                         )
+                        SanctuaryBentoTile(
+                            icon = Icons.Outlined.LocalFireDepartment,
+                            iconTint = palette.warning,
+                            value = "${currentStreak}d",
+                            valueColor = palette.textPrimary,
+                            label = "STREAK",
+                            scale = 1f,
+                            palette = palette,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
+                            SanctuaryBentoTile(
+                                icon = Icons.Outlined.NotificationsOff,
+                                iconTint = if (silencedCount > 0) palette.primary else palette.textSecondary,
+                                value = "$silencedCount",
+                                valueColor = palette.textPrimary,
+                                label = "SILENCED",
+                                scale = 1f,
+                                palette = palette,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
                 }
-            }
 
-            // 3. Matching Companion Essential Apps Tray
-            if (allowedApps.isNotEmpty()) {
-                SanctuaryMonolithCard(
-                    palette = palette,
-                    cornerRadius = 26.dp,
-                    contentPaddingHorizontal = 16.dp,
-                    contentPaddingVertical = 14.dp,
-                    verticalSpacing = 10.dp,
+                // 3. Matching Companion Essential Apps Tray
+                if (allowedApps.isNotEmpty()) {
+                    SanctuaryMonolithCard(
+                        palette = palette,
+                        cornerRadius = 26.dp,
+                        contentPaddingHorizontal = 16.dp,
+                        contentPaddingVertical = trayPadV,
+                        verticalSpacing = (10f - pressure * 2f).dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("manual_lock_apps_tray")
+                    ) {
+                        Text(
+                            text = "ESSENTIAL ACCESS",
+                            fontFamily = JetBrainsMono,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 1.8.sp,
+                            color = palette.textSecondary.copy(alpha = 0.72f)
+                        )
+                        LockAllowedAppsSection(
+                            apps = allowedApps,
+                            layout = appLayout,
+                            palette = lockPalette,
+                            onAppClick = onLaunchApp,
+                            isPreview = false,
+                            pillButtonSizeDp = minimalPillButtonSizeDp.coerceIn(
+                                FocusSettingsRepository.MIN_PILL_BUTTON_SIZE_DP,
+                                FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP
+                            ),
+                            iconCache = iconCache,
+                            readFromCacheOnly = false
+                        )
+                    }
+                }
+
+                // 4. Tactile Unlock Session Pill Button
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy((8f - pressure * 2f).dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("manual_lock_apps_tray")
+                        .padding(top = (4f - pressure * 2f).dp)
                 ) {
+                    val unlockInteraction = remember { MutableInteractionSource() }
+                    val unlockScale = rememberSpringPressScale(unlockInteraction)
+                    Button(
+                        onClick = onStartUnlockQuiz,
+                        interactionSource = unlockInteraction,
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.24f)),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = palette.primary,
+                            contentColor = palette.onPrimary
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(
+                            defaultElevation = 0.dp,
+                            pressedElevation = 0.dp
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height((56f - pressure * 6f).dp)
+                            .graphicsLayer {
+                                scaleX = unlockScale
+                                scaleY = unlockScale
+                            }
+                            .testTag("manual_lock_unlock_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Key,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Unlock Session",
+                            fontFamily = palette.bodyFont,
+                            fontSize = 15.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.2.sp
+                        )
+                    }
+
                     Text(
-                        text = "ESSENTIAL ACCESS",
+                        text = "COMPLETE 10 QUICK CHALLENGES TO UNLOCK",
                         fontFamily = JetBrainsMono,
                         fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = 1.8.sp,
-                        color = palette.textSecondary.copy(alpha = 0.72f)
-                    )
-                    LockAllowedAppsSection(
-                        apps = allowedApps,
-                        layout = appLayout,
-                        palette = lockPalette,
-                        onAppClick = onLaunchApp,
-                        isPreview = false,
-                        pillButtonSizeDp = minimalPillButtonSizeDp.coerceIn(
-                            FocusSettingsRepository.MIN_PILL_BUTTON_SIZE_DP,
-                            FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP
-                        ),
-                        iconCache = iconCache,
-                        readFromCacheOnly = false
+                        letterSpacing = 1.4.sp,
+                        color = palette.textSecondary.copy(alpha = 0.68f),
+                        textAlign = TextAlign.Center
                     )
                 }
-            }
-
-            // 4. Tactile Unlock Session Pill Button
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp)
-            ) {
-                val unlockInteraction = remember { MutableInteractionSource() }
-                val unlockScale = rememberSpringPressScale(unlockInteraction)
-                Button(
-                    onClick = onStartUnlockQuiz,
-                    interactionSource = unlockInteraction,
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.24f)),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = palette.primary,
-                        contentColor = palette.onPrimary
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(
-                        defaultElevation = 0.dp,
-                        pressedElevation = 0.dp
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .graphicsLayer {
-                            scaleX = unlockScale
-                            scaleY = unlockScale
-                        }
-                        .testTag("manual_lock_unlock_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Key,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Unlock Session",
-                        fontFamily = palette.bodyFont,
-                        fontSize = 15.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.2.sp
-                    )
-                }
-
-                Text(
-                    text = "COMPLETE 10 QUICK CHALLENGES TO UNLOCK",
-                    fontFamily = JetBrainsMono,
-                    fontSize = 9.5.sp,
-                    letterSpacing = 1.4.sp,
-                    color = palette.textSecondary.copy(alpha = 0.68f),
-                    textAlign = TextAlign.Center
-                )
             }
         }
     }

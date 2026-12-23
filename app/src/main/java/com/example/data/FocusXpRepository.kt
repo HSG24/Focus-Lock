@@ -78,9 +78,9 @@ object FocusXpRepository {
     private const val KEY_DAILY_FOCUS_MS_MAP = "daily_focus_ms_map_json"
     private const val KEY_CACHED_STREAK = "cached_streak"
 
-    const val XP_PER_HOUR = 10
-    const val DAILY_GOAL_BONUS_XP = 100
-    const val MISSED_GOAL_PENALTY_XP = 150
+    const val XP_PER_HOUR = 60
+    const val DAILY_GOAL_BONUS_XP = 150
+    const val MISSED_GOAL_PENALTY_XP = 100
     const val EARLY_SCHEDULE_UNLOCK_PENALTY_XP = 300
 
     @Volatile
