@@ -680,8 +680,8 @@ fun RankCardScreen(
                             shape = RoundedCornerShape(50),
                             color = Color(0xCC111318),
                             modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(top = 10.dp)
+                                .align(Alignment.TopEnd)
+                                .padding(top = 10.dp, start = 10.dp, end = 10.dp)
                                 .border(0.9.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(50))
                                 .testTag("cat_skin_locked_preview_badge")
                         ) {
