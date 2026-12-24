@@ -481,7 +481,26 @@ fun SettingsScreen(
         }
     }
 
-    val staticBackdropOffset = remember { { 0f } }
+    val scrollOffsetProvider = remember(
+        activeSubPage,
+        hubScrollState,
+        widgetScrollState,
+        dynamicIslandScrollState,
+        appsScrollState,
+        lockBehaviorScrollState,
+        permissionsScrollState
+    ) {
+        {
+            when (activeSubPage) {
+                SettingsSubPage.HUB -> hubScrollState.value.toFloat()
+                SettingsSubPage.WIDGET_STUDIO -> widgetScrollState.value.toFloat()
+                SettingsSubPage.DYNAMIC_ISLAND, SettingsSubPage.LIVE_PILL -> dynamicIslandScrollState.value.toFloat()
+                SettingsSubPage.APPS_AND_LAYOUT -> appsScrollState.value.toFloat()
+                SettingsSubPage.LOCK_BEHAVIOR -> lockBehaviorScrollState.value.toFloat()
+                SettingsSubPage.PERMISSIONS -> permissionsScrollState.value.toFloat()
+            }
+        }
+    }
 
     Box(
         modifier = modifier
@@ -492,12 +511,12 @@ fun SettingsScreen(
         ThemeBackdropLayer(
             palette = palette,
             showBottomDecorations = false,
-            scrollOffsetProvider = staticBackdropOffset
+            scrollOffsetProvider = scrollOffsetProvider
         )
         ThemeScenicBackdropOverlay(
             variant = ScenicPageVariant.SETTINGS,
             palette = palette,
-            scrollOffsetProvider = staticBackdropOffset
+            scrollOffsetProvider = scrollOffsetProvider
         )
 
         AnimatedContent(

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -432,11 +433,15 @@ private fun ManualLockedOverview(
     val context = LocalContext.current
     val settingsState by FocusSettingsRepository.observe(context).collectAsState()
     val statusBarTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val cutoutTopDp = WindowInsets.displayCutout.asPaddingValues().calculateTopPadding()
+    // Always clear the camera cutout even if the overlay window suppresses statusBars insets.
+    val cutoutClearanceDp = (cutoutTopDp - statusBarTopDp + 12.dp).coerceAtLeast(0.dp)
+    val safeCutoutFloorDp = if (statusBarTopDp <= 0.dp && cutoutTopDp <= 0.dp) 40.dp else cutoutClearanceDp
     val islandClearanceDp = if (BuildConfig.ENABLE_DYNAMIC_ISLAND && settingsState.dynamicIslandEnabled) {
         val islandBottom = (settingsState.dynamicIslandTopOffsetDp + settingsState.dynamicIslandHeightDp + 10).dp
-        (islandBottom - statusBarTopDp).coerceAtLeast(10.dp)
+        maxOf(safeCutoutFloorDp, (islandBottom - statusBarTopDp).coerceAtLeast(10.dp))
     } else {
-        0.dp
+        safeCutoutFloorDp
     }
 
     BoxWithConstraints(
