@@ -1,8 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -47,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -57,7 +60,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -65,21 +67,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntRect
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import com.example.data.AllowedApp
 import com.example.data.FocusSettingsRepository
 import com.example.data.LockAppLayout
 import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.LocalFocusTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Shared exact lock-screen tray width metrics used by ManualLockScreen,
@@ -212,6 +213,129 @@ private const val MORE_MENU_ROW_HEIGHT_DP = 44f
 private const val MORE_MENU_VERTICAL_PAD_DP = 6f
 private const val MORE_MENU_MAX_HEIGHT_DP = 224f
 
+/**
+ * Same-window controller for the in-place expanding `+N more` capsule menu.
+ * Eliminates Compose `Popup` windows completely so opening/closing causes zero
+ * system-bar inset flicker and zero whole-screen bounce.
+ */
+@Stable
+class MoreAppsMorphController internal constructor(
+    private val scope: CoroutineScope
+) {
+    var rootOriginInRoot by mutableStateOf(Offset.Zero)
+    var rootSizePx by mutableStateOf(Offset.Zero) // x=width, y=height
+    var anchorRectInRoot by mutableStateOf<Rect?>(null)
+    var remainingApps by mutableStateOf<List<AllowedApp>>(emptyList())
+    var isOpen by mutableStateOf(false)
+        private set
+    var isClosing by mutableStateOf(false)
+        private set
+
+    internal val morphProgress = Animatable(0f)
+    internal val scrimProgress = Animatable(0f)
+    internal val rowsProgress = Animatable(0f)
+
+    fun open(apps: List<AllowedApp>) {
+        if (isOpen || apps.isEmpty() || anchorRectInRoot == null) return
+        remainingApps = apps
+        isClosing = false
+        isOpen = true
+        scope.launch {
+            morphProgress.snapTo(0f)
+            scrimProgress.snapTo(0f)
+            rowsProgress.snapTo(0f)
+            coroutineScope {
+                // Smooth, velvety symmetric expansion upward & downward (no harsh snap or wobble)
+                launch {
+                    morphProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = spring(
+                            dampingRatio = 0.84f,
+                            stiffness = 225f
+                        )
+                    )
+                }
+                launch {
+                    scrimProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(
+                            durationMillis = 360,
+                            easing = CubicBezierEasing(0.18f, 1.0f, 0.30f, 1.0f)
+                        )
+                    )
+                }
+                launch {
+                    rowsProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(
+                            durationMillis = 420,
+                            easing = CubicBezierEasing(0.18f, 0.96f, 0.28f, 1.0f)
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun close(afterClose: (() -> Unit)? = null) {
+        if (!isOpen || isClosing) return
+        isClosing = true
+        scope.launch {
+            coroutineScope {
+                // App rows tuck back toward the center line first
+                launch {
+                    rowsProgress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(
+                            durationMillis = 190,
+                            easing = FastOutSlowInEasing
+                        )
+                    )
+                }
+                // Capsule top & bottom edges glide smoothly back onto the exact +N more button
+                launch {
+                    morphProgress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(
+                            durationMillis = 320,
+                            easing = CubicBezierEasing(0.38f, 0.0f, 0.16f, 1.0f)
+                        )
+                    )
+                }
+                launch {
+                    scrimProgress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(
+                            durationMillis = 300,
+                            easing = FastOutSlowInEasing
+                        )
+                    )
+                }
+            }
+            isClosing = false
+            isOpen = false
+            afterClose?.invoke()
+        }
+    }
+
+    fun forceReset() {
+        if (!isOpen) return
+        scope.launch {
+            morphProgress.snapTo(0f)
+            scrimProgress.snapTo(0f)
+            rowsProgress.snapTo(0f)
+        }
+        isClosing = false
+        isOpen = false
+    }
+}
+
+@Composable
+fun rememberMoreAppsMorphController(): MoreAppsMorphController {
+    val scope = rememberCoroutineScope()
+    return remember(scope) { MoreAppsMorphController(scope) }
+}
+
 @Composable
 fun LockAllowedAppsSection(
     apps: List<AllowedApp>,
@@ -224,14 +348,13 @@ fun LockAllowedAppsSection(
     iconCache: Map<String, ImageBitmap> = emptyMap(),
     readFromCacheOnly: Boolean = true,
     onRowCountMeasured: ((Int) -> Unit)? = null,
+    morphController: MoreAppsMorphController? = null,
     onMoreClick: () -> Unit = {}
 ) {
     if (apps.isEmpty()) return
     val themePalette = LocalFocusTheme.current
     val activeTheme = themePalette.theme
     val haptics = rememberFocusHaptics()
-    val density = LocalDensity.current
-    val scope = rememberCoroutineScope()
 
     val hasOverflow = apps.size > 4
     val remainingApps = remember(apps) { if (apps.size > 4) apps.drop(3) else emptyList() }
@@ -247,47 +370,9 @@ fun LockAllowedAppsSection(
     val containerSize = if (isPreview) 22.dp else 28.dp
     val labelSize = if (isPreview) 11.sp else 13.sp
 
-    // In-place iOS morphing state for the +N more chip
-    var showMorePopup by remember { mutableStateOf(false) }
-    var moreAnchorBounds by remember { mutableStateOf<IntRect?>(null) }
-    val morphProgress = remember { Animatable(0f) }
-
-    fun openMoreMenu() {
-        if (remainingApps.isEmpty() || isPreview) return
-        haptics.tap()
-        onMoreClick()
-        showMorePopup = true
-        scope.launch {
-            morphProgress.snapTo(0f)
-            morphProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = spring(
-                    dampingRatio = 0.78f,
-                    stiffness = 380f
-                )
-            )
-        }
-    }
-
-    fun closeMoreMenu(afterClose: (() -> Unit)? = null) {
-        if (!showMorePopup) {
-            afterClose?.invoke()
-            return
-        }
-        scope.launch {
-            morphProgress.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
-            )
-            showMorePopup = false
-            afterClose?.invoke()
-        }
-    }
-
     LaunchedEffect(hasOverflow) {
-        if (!hasOverflow && showMorePopup) {
-            morphProgress.snapTo(0f)
-            showMorePopup = false
+        if (!hasOverflow) {
+            morphController?.forceReset()
         }
     }
 
@@ -346,11 +431,7 @@ fun LockAllowedAppsSection(
                         }
 
                         is SplitChipSlot.MoreSlot -> {
-                            val sourceAlpha = if (showMorePopup) {
-                                (1f - morphProgress.value.coerceIn(0f, 1f) * 3.5f).coerceIn(0f, 1f)
-                            } else {
-                                1f
-                            }
+                            val isReplacedByOverlay = morphController?.isOpen == true
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -358,18 +439,17 @@ fun LockAllowedAppsSection(
                                     .weight(1f)
                                     .height(chipHeight)
                                     .onGloballyPositioned { coords ->
-                                        val b = coords.boundsInRoot()
-                                        moreAnchorBounds = IntRect(
-                                            left = b.left.roundToInt(),
-                                            top = b.top.roundToInt(),
-                                            right = b.right.roundToInt(),
-                                            bottom = b.bottom.roundToInt()
-                                        )
+                                        if (morphController != null && !isPreview && !isReplacedByOverlay) {
+                                            morphController.anchorRectInRoot = coords.boundsInRoot()
+                                        }
                                     }
-                                    .graphicsLayer { alpha = sourceAlpha }
+                                    // Instant seamless handoff to the identical expanding capsule in the same window
+                                    .graphicsLayer { alpha = if (isReplacedByOverlay) 0f else 1f }
                                     .focusGlassPanel(shape = chipShape, palette = themePalette, elevated = true)
-                                    .clickable(enabled = !isPreview && !showMorePopup) {
-                                        openMoreMenu()
+                                    .clickable(enabled = !isPreview && !isReplacedByOverlay) {
+                                        haptics.tap()
+                                        onMoreClick()
+                                        morphController?.open(slot.remainingApps)
                                     }
                                     .padding(horizontal = 10.dp)
                                     .testTag("allowed_apps_more_button")
@@ -407,244 +487,284 @@ fun LockAllowedAppsSection(
             }
         }
     }
+}
 
-    // In-place iOS morphing menu expanding strictly to the +N more button width, slightly above & below it.
-    val anchorRect = moreAnchorBounds
-    if (showMorePopup && !isPreview && anchorRect != null && remainingApps.isNotEmpty()) {
-        val rawMenuHeightDp = (remainingApps.size * MORE_MENU_ROW_HEIGHT_DP) + (MORE_MENU_VERTICAL_PAD_DP * 2f)
-        val menuTargetHeightDp = rawMenuHeightDp.coerceAtMost(MORE_MENU_MAX_HEIGHT_DP).dp
-        val menuWidthDp = with(density) { anchorRect.width.toDp() }.coerceAtLeast(120.dp)
-        val menuHeightPx = with(density) { menuTargetHeightDp.toPx() }.roundToInt()
-        val fullScreenH = with(density) { LocalConfiguration.current.screenHeightDp.dp.toPx() }.roundToInt()
-        val fullScreenW = with(density) { LocalConfiguration.current.screenWidthDp.dp.toPx() }.roundToInt()
-        val marginTopPx = with(density) { 48.dp.toPx() }.roundToInt()
-        val marginBottomPx = with(density) { 24.dp.toPx() }.roundToInt()
+/**
+ * Same-window liquid morph overlay rendered directly inside the lock screen root `Box`.
+ * ZERO `Popup` window -> zero inset flicker, zero whole-screen bounce, 100% pixel-locked handoff
+ * where the exact `+N more` pill stretches symmetrically up & down into the remaining-apps list.
+ */
+@Composable
+fun MoreAppsMorphOverlay(
+    controller: MoreAppsMorphController,
+    palette: FocusThemePalette,
+    lockPalette: LockPalette,
+    iconCache: Map<String, ImageBitmap>,
+    onAppClick: (AllowedApp) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (!controller.isOpen) return
+    val anchor = controller.anchorRectInRoot ?: return
+    val remaining = controller.remainingApps
+    if (remaining.isEmpty()) return
 
-        // Full-screen overlay popup lets us draw a subtle dismissible scrim + position the morphed
-        // menu at the exact X/W bounds of the +N more button (expanding ~68% above & ~32% below).
-        val fullscreenPositionProvider = remember {
-            object : PopupPositionProvider {
-                override fun calculatePosition(
-                    anchorBounds: IntRect,
-                    windowSize: IntSize,
-                    layoutDirection: LayoutDirection,
-                    popupContentSize: IntSize
-                ): IntOffset = IntOffset.Zero
-            }
-        }
+    val density = LocalDensity.current
+    val haptics = rememberFocusHaptics()
+    val activeTheme = palette.theme
 
-        val anchorCenterY = anchorRect.top + anchorRect.height / 2
-        val targetTopPx = (anchorCenterY - (menuHeightPx * 0.68f).roundToInt())
-            .coerceIn(marginTopPx, (fullScreenH - menuHeightPx - marginBottomPx).coerceAtLeast(marginTopPx))
-        val targetLeftPx = anchorRect.left.coerceIn(0, (fullScreenW - anchorRect.width).coerceAtLeast(0))
+    val mp = controller.morphProgress.value.coerceIn(0f, 1.08f)
+    val mpc = mp.coerceIn(0f, 1f)
+    val sc = controller.scrimProgress.value.coerceIn(0f, 1f)
+    val rc = controller.rowsProgress.value.coerceIn(0f, 1f)
 
-        Popup(
-            popupPositionProvider = fullscreenPositionProvider,
-            onDismissRequest = { closeMoreMenu() },
-            properties = PopupProperties(
-                focusable = true,
-                dismissOnBackPress = true,
-                dismissOnClickOutside = true,
-                clippingEnabled = false
-            )
-        ) {
-            val rawP = morphProgress.value
-            val p = rawP.coerceIn(0f, 1.12f)
-            val pc = rawP.coerceIn(0f, 1f)
-            val curHeightPx = (anchorRect.height + (menuHeightPx - anchorRect.height) * p)
-                .coerceAtLeast(anchorRect.height.toFloat())
-            val curHeightDp = with(density) { curHeightPx.toDp() }
-            val curTopPx = (anchorRect.top + (targetTopPx - anchorRect.top) * p).roundToInt()
-            val curCornerDp = (22f - 2f * pc).coerceIn(18f, 24f).dp
-            val morphedShape = RoundedCornerShape(curCornerDp)
-            val menuScrollState = rememberScrollState()
-            val canScroll = rawMenuHeightDp > MORE_MENU_MAX_HEIGHT_DP
+    // Convert chip bounds into the root Box's exact local coordinate space (0.0px drift!)
+    val chipLeftPx = anchor.left - controller.rootOriginInRoot.x
+    val chipTopPx = anchor.top - controller.rootOriginInRoot.y
+    val chipWidthPx = anchor.width.coerceAtLeast(1f)
+    val chipHeightPx = anchor.height.coerceAtLeast(1f)
+    val chipCenterYPx = chipTopPx + chipHeightPx * 0.5f
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.40f * pc))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        closeMoreMenu()
-                    }
+    val rootHeightPx = controller.rootSizePx.y.takeIf { it > 1f }
+        ?: with(density) { 800.dp.toPx() }
+
+    val rawMenuHeightDp = (remaining.size * MORE_MENU_ROW_HEIGHT_DP) + (MORE_MENU_VERTICAL_PAD_DP * 2f)
+    val targetMenuHeightDp = rawMenuHeightDp.coerceAtMost(MORE_MENU_MAX_HEIGHT_DP).dp
+    val targetMenuHeightPx = with(density) { targetMenuHeightDp.toPx() }
+    val safeTopPx = with(density) { 52.dp.toPx() }
+    val safeBottomPx = with(density) { 28.dp.toPx() }
+
+    // Symmetrical expansion up & down around the exact +N more button center
+    val idealTopPx = chipCenterYPx - targetMenuHeightPx * 0.5f
+    val targetTopPx = idealTopPx.coerceIn(safeTopPx, (rootHeightPx - targetMenuHeightPx - safeBottomPx).coerceAtLeast(safeTopPx))
+    val targetBottomPx = targetTopPx + targetMenuHeightPx
+
+    val curTopPx = chipTopPx + (targetTopPx - chipTopPx) * mp
+    val curBottomPx = (chipTopPx + chipHeightPx) + (targetBottomPx - (chipTopPx + chipHeightPx)) * mp
+    val curHeightPx = (curBottomPx - curTopPx).coerceAtLeast(chipHeightPx)
+
+    val chipWidthDp = with(density) { chipWidthPx.toDp() }
+    val curHeightDp = with(density) { curHeightPx.toDp() }
+    val cornerRadiusDp = 22.dp
+    val morphedShape = RoundedCornerShape(cornerRadiusDp)
+
+    val canScroll = rawMenuHeightDp > MORE_MENU_MAX_HEIGHT_DP
+    val menuScrollState = rememberScrollState()
+    val glassBase = if (palette.isLiquidGlass) Color(0xFF161C29) else palette.surfaceElevated
+    val rowHeightPx = with(density) { MORE_MENU_ROW_HEIGHT_DP.dp.toPx() }
+    val menuCenterLocalY = curHeightPx * 0.5f
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.54f * sc))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
             ) {
+                controller.close()
+            }
+    ) {
+        // The ONE continuous liquid capsule expanding straight out of the +N more button bounds
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(x = chipLeftPx.roundToInt(), y = curTopPx.roundToInt()) }
+                .width(chipWidthDp)
+                .height(curHeightDp)
+                .shadow(
+                    elevation = (18f * sc).dp,
+                    shape = morphedShape,
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.56f * sc),
+                    spotColor = Color.Black.copy(alpha = 0.72f * sc)
+                )
+                .clip(morphedShape)
+                // Solid frosted base prevents underlying chip text from bleeding through
+                .background(
+                    color = glassBase.copy(alpha = 0.96f),
+                    shape = morphedShape
+                )
+                // Subtle Liquid Glass pearl overhead highlight & lower accent bounce on top
+                .background(
+                    brush = Brush.verticalGradient(
+                        0.0f to Color.White.copy(alpha = (if (palette.isLiquidGlass) 0.11f else 0.07f) * sc),
+                        0.28f to Color.Transparent,
+                        0.78f to Color.Transparent,
+                        1.0f to palette.primary.copy(alpha = 0.07f * sc)
+                    ),
+                    shape = morphedShape
+                )
+                .border(
+                    width = (0.85f + 0.25f * sc).dp,
+                    brush = Brush.verticalGradient(
+                        0.0f to Color.White.copy(alpha = 0.14f + 0.30f * sc),
+                        0.40f to palette.borderHighlight.copy(alpha = 0.52f + 0.16f * sc),
+                        0.80f to palette.border.copy(alpha = 0.45f),
+                        1.0f to palette.primary.copy(alpha = 0.08f + 0.18f * sc)
+                    ),
+                    shape = morphedShape
+                )
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { /* Consume taps inside the menu */ }
+                .testTag("allowed_apps_more_menu")
+        ) {
+            // Subtle sweeping optical sheen gliding cleanly across the glass during expansion
+            val sheenAlpha = sin(sc * PI.toFloat()).coerceAtLeast(0f) * 0.16f
+            if (sheenAlpha > 0.005f) {
+                val sheenOffset = (-0.35f + sc * 1.40f) * curHeightPx
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset(x = targetLeftPx, y = curTopPx) }
-                        .width(menuWidthDp)
-                        .height(curHeightDp)
-                        .shadow(
-                            elevation = (18f * pc).dp,
-                            shape = morphedShape,
-                            clip = false,
-                            ambientColor = Color.Black.copy(alpha = 0.55f),
-                            spotColor = Color.Black.copy(alpha = 0.72f)
-                        )
-                        .clip(morphedShape)
+                        .fillMaxSize()
+                        .graphicsLayer { translationY = sheenOffset }
                         .background(
-                            color = if (themePalette.isLiquidGlass) {
-                                Color(0xEC161B26)
-                            } else {
-                                themePalette.surfaceElevated.copy(alpha = 0.96f)
-                            },
-                            shape = morphedShape
+                            Brush.verticalGradient(
+                                0.0f to Color.Transparent,
+                                0.45f to Color.White.copy(alpha = sheenAlpha),
+                                0.62f to Color(0xFFDDEEFF).copy(alpha = sheenAlpha * 0.55f),
+                                1.0f to Color.Transparent
+                            )
                         )
-                        .border(
-                            width = 0.9.dp,
-                            brush = Brush.verticalGradient(
-                                0.0f to Color.White.copy(alpha = 0.22f * pc + 0.08f),
-                                0.45f to themePalette.borderHighlight.copy(alpha = 0.55f),
-                                1.0f to themePalette.border.copy(alpha = 0.45f)
-                            ),
-                            shape = morphedShape
-                        )
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { /* Consume taps inside the menu so scrim dismiss doesn't fire */ }
-                        .testTag("allowed_apps_more_menu")
+                )
+            }
+
+            // Original +N more content stays centered & dissolves smoothly as rows unfold outward
+            val labelAlpha = (1f - rc / 0.34f).coerceIn(0f, 1f)
+            if (labelAlpha > 0.01f) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxWidth()
+                        .height(44.dp)
+                        .padding(horizontal = 10.dp)
+                        .graphicsLayer {
+                            alpha = labelAlpha
+                            val s = 0.90f + 0.10f * labelAlpha
+                            scaleX = s
+                            scaleY = s
+                        }
                 ) {
-                    // Ghost +N more chip label cross-fades cleanly out at start of morph
-                    val chipLabelAlpha = (1f - pc / 0.28f).coerceIn(0f, 1f)
-                    if (chipLabelAlpha > 0.01f) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(lockPalette.accent.copy(alpha = 0.16f), CircleShape)
+                            .border(0.6.dp, lockPalette.accent.copy(alpha = 0.32f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Apps,
+                            contentDescription = null,
+                            tint = lockPalette.accent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    Text(
+                        text = "+${remaining.size} more",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = lockPalette.primaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // Remaining apps unfold symmetrically OUTWARD from the capsule center line!
+            val listAlpha = ((rc - 0.06f) / 0.58f).coerceIn(0f, 1f)
+            if (listAlpha > 0.01f) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(menuScrollState)
+                        .padding(vertical = MORE_MENU_VERTICAL_PAD_DP.dp)
+                ) {
+                    val midIdx = (remaining.lastIndex) * 0.5f
+                    remaining.forEachIndexed { idx, app ->
+                        val distFromMid = abs(idx - midIdx).coerceAtMost(3f)
+                        val stagger = 0.06f + distFromMid * 0.055f
+                        val rowP = ((rc - stagger) / 0.52f).coerceIn(0f, 1f)
+                        val rowCenterTarget = (idx + 0.5f) * rowHeightPx
+                        val pullFromCenterY = (menuCenterLocalY - rowCenterTarget) * 0.34f * (1f - rowP)
+
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(chipHeight)
-                                .padding(horizontal = 10.dp)
+                                .height(MORE_MENU_ROW_HEIGHT_DP.dp)
                                 .graphicsLayer {
-                                    alpha = chipLabelAlpha
-                                    scaleX = 1f - (1f - chipLabelAlpha) * 0.06f
-                                    scaleY = 1f - (1f - chipLabelAlpha) * 0.06f
+                                    alpha = rowP
+                                    translationY = pullFromCenterY
+                                    val s = 0.92f + 0.08f * rowP
+                                    scaleX = s
+                                    scaleY = s
                                 }
+                                .clickable(enabled = !controller.isClosing) {
+                                    haptics.tap()
+                                    controller.close { onAppClick(app) }
+                                }
+                                .padding(horizontal = 10.dp)
+                                .testTag("more_menu_app_${app.packageName}")
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(containerSize)
-                                    .clip(CircleShape)
-                                    .background(palette.accent.copy(alpha = 0.16f), CircleShape)
-                                    .border(0.6.dp, palette.accent.copy(alpha = 0.32f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Apps,
-                                    contentDescription = null,
-                                    tint = palette.accent,
-                                    modifier = Modifier.size(iconSize)
-                                )
-                            }
+                            AllowedAppIconBadge(
+                                app = app,
+                                tint = lockPalette.accent,
+                                badgeBackground = lockPalette.surface,
+                                iconSize = 16.dp,
+                                containerSize = 28.dp,
+                                shape = CircleShape,
+                                preloadedIcon = iconCache[FocusSettingsRepository.iconCacheKey(app.packageName, activeTheme)],
+                                loadIfMissing = true
+                            )
                             Text(
-                                text = "+${remainingApps.size} more",
-                                fontSize = labelSize,
+                                text = app.label,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = palette.primaryText,
+                                color = lockPalette.primaryText,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (idx < remaining.lastIndex) {
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = Color.White.copy(alpha = 0.09f * rowP),
+                                modifier = Modifier.padding(start = 46.dp, end = 12.dp)
                             )
                         }
                     }
+                }
 
-                    // Remaining apps ONLY (never duplicates the 3 pinned chips!)
-                    val listRevealAlpha = ((pc - 0.14f) / 0.55f).coerceIn(0f, 1f)
-                    if (listRevealAlpha > 0.01f) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(menuScrollState)
-                                .padding(vertical = MORE_MENU_VERTICAL_PAD_DP.dp)
-                        ) {
-                            remainingApps.forEachIndexed { idx, app ->
-                                val staggerStart = (0.14f + (idx.coerceAtMost(5) * 0.045f))
-                                val rowProgress = ((pc - staggerStart) / 0.42f).coerceIn(0f, 1f)
-                                val rowSlidePx = with(density) { (8f * (1f - rowProgress)).dp.toPx() }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(MORE_MENU_ROW_HEIGHT_DP.dp)
-                                        .graphicsLayer {
-                                            alpha = rowProgress
-                                            translationY = rowSlidePx
-                                            scaleX = 0.94f + 0.06f * rowProgress
-                                            scaleY = 0.94f + 0.06f * rowProgress
-                                        }
-                                        .clickable {
-                                            haptics.tap()
-                                            closeMoreMenu { onAppClick(app) }
-                                        }
-                                        .padding(horizontal = 10.dp)
-                                        .testTag("more_menu_app_${app.packageName}")
-                                ) {
-                                    AllowedAppIconBadge(
-                                        app = app,
-                                        tint = palette.accent,
-                                        badgeBackground = palette.surface,
-                                        iconSize = iconSize,
-                                        containerSize = containerSize,
-                                        shape = CircleShape,
-                                        preloadedIcon = iconCache[FocusSettingsRepository.iconCacheKey(app.packageName, activeTheme)],
-                                        loadIfMissing = !readFromCacheOnly
-                                    )
-                                    Text(
-                                        text = app.label,
-                                        fontSize = labelSize,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = palette.primaryText,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                if (idx < remainingApps.lastIndex) {
-                                    HorizontalDivider(
-                                        thickness = 0.5.dp,
-                                        color = themePalette.border.copy(alpha = 0.40f * rowProgress),
-                                        modifier = Modifier.padding(start = 46.dp, end = 12.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        // Subtle edge fade cues when scrollable
-                        if (canScroll && menuScrollState.canScrollBackward) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .fillMaxWidth()
-                                    .height(18.dp)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                (if (themePalette.isLiquidGlass) Color(0xEC161B26) else themePalette.surfaceElevated).copy(alpha = 0.92f * pc),
-                                                Color.Transparent
-                                            )
-                                        )
-                                    )
+                // Subtle scrollable edge fade cues
+                if (canScroll && menuScrollState.canScrollBackward) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(18.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(glassBase.copy(alpha = 0.92f * sc), Color.Transparent)
+                                )
                             )
-                        }
-                        if (canScroll && menuScrollState.canScrollForward) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .height(22.dp)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color.Transparent,
-                                                (if (themePalette.isLiquidGlass) Color(0xEC161B26) else themePalette.surfaceElevated).copy(alpha = 0.94f * pc)
-                                            )
-                                        )
-                                    )
+                    )
+                }
+                if (canScroll && menuScrollState.canScrollForward) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(22.dp)
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, glassBase.copy(alpha = 0.94f * sc))
+                                )
                             )
-                        }
-                    }
+                    )
                 }
             }
         }

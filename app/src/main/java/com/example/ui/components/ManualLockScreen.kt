@@ -73,9 +73,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -153,6 +156,7 @@ fun ManualLockScreen(
 
     var stage by remember { mutableStateOf(ManualLockStage.LOCKED) }
     var showSubjectSwitcher by remember { mutableStateOf(false) }
+    val moreAppsMorphController = rememberMoreAppsMorphController()
     var quizQuestions by remember { mutableStateOf<List<FocusQuizQuestion>>(emptyList()) }
     var currentIndex by remember { mutableIntStateOf(0) }
     var userInput by remember { mutableStateOf("") }
@@ -234,6 +238,13 @@ fun ManualLockScreen(
         modifier = modifier
             .fillMaxSize()
             .background(palette.background)
+            .onGloballyPositioned { coords ->
+                moreAppsMorphController.rootOriginInRoot = coords.positionInRoot()
+                moreAppsMorphController.rootSizePx = Offset(
+                    coords.size.width.toFloat(),
+                    coords.size.height.toFloat()
+                )
+            }
             .testTag("manual_lock_screen_root")
     ) {
         ThemeBackdropLayer(
@@ -278,6 +289,7 @@ fun ManualLockScreen(
                         minimalPillButtonSizeDp = minimalPillButtonSizeDp,
                         iconCache = iconCache,
                         activeSubject = activeSubject,
+                        moreAppsMorphController = moreAppsMorphController,
                         onOpenSubjectSwitcher = {
                             if (hapticKeypad) haptics.tap()
                             showSubjectSwitcher = true
@@ -384,6 +396,16 @@ fun ManualLockScreen(
             },
             onDismiss = { showSubjectSwitcher = false }
         )
+
+        if (stage == ManualLockStage.LOCKED) {
+            MoreAppsMorphOverlay(
+                controller = moreAppsMorphController,
+                palette = palette,
+                lockPalette = lockPalette,
+                iconCache = iconCache,
+                onAppClick = onLaunchApp
+            )
+        }
     }
 }
 
@@ -404,6 +426,7 @@ private fun ManualLockedOverview(
     minimalPillButtonSizeDp: Int,
     iconCache: Map<String, ImageBitmap>,
     activeSubject: FocusSubject,
+    moreAppsMorphController: MoreAppsMorphController,
     onOpenSubjectSwitcher: () -> Unit,
     onLaunchApp: (AllowedApp) -> Unit,
     onMoreAppsClick: () -> Unit,
@@ -681,6 +704,7 @@ private fun ManualLockedOverview(
                             layout = LockAppLayout.SPLIT_CHIPS,
                             palette = lockPalette,
                             onAppClick = onLaunchApp,
+                            morphController = moreAppsMorphController,
                             onMoreClick = onMoreAppsClick,
                             isPreview = false,
                             pillButtonSizeDp = minimalPillButtonSizeDp.coerceIn(

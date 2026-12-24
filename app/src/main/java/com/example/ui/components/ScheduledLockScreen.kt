@@ -75,6 +75,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -155,6 +157,7 @@ fun ScheduledLockScreen(
 
     var showEmergencyQuiz by remember(startTimeMs, endTimeMs) { mutableStateOf(false) }
     var showSubjectSwitcher by remember(startTimeMs, endTimeMs) { mutableStateOf(false) }
+    val moreAppsMorphController = rememberMoreAppsMorphController()
     var quizQuestions by remember(startTimeMs, endTimeMs) { mutableStateOf<List<FocusQuizQuestion>>(emptyList()) }
     var currentQuestionIndex by remember(startTimeMs, endTimeMs) { mutableIntStateOf(0) }
     var userInput by remember(startTimeMs, endTimeMs) { mutableStateOf("") }
@@ -240,6 +243,13 @@ fun ScheduledLockScreen(
         modifier = modifier
             .fillMaxSize()
             .background(palette.background)
+            .onGloballyPositioned { coords ->
+                moreAppsMorphController.rootOriginInRoot = coords.positionInRoot()
+                moreAppsMorphController.rootSizePx = Offset(
+                    coords.size.width.toFloat(),
+                    coords.size.height.toFloat()
+                )
+            }
             .testTag(if (isPreview) "scheduled_lock_preview_canvas" else "scheduled_lock_screen_root")
     ) {
         ThemeBackdropLayer(
@@ -580,6 +590,7 @@ fun ScheduledLockScreen(
                             layout = LockAppLayout.SPLIT_CHIPS,
                             palette = lockPalette,
                             onAppClick = { app -> onLaunchApp?.invoke(app) },
+                            morphController = if (isPreview) null else moreAppsMorphController,
                             onMoreClick = onMoreAppsClick,
                             isPreview = isPreview,
                             pillButtonSizeDp = pillButtonSizeDp.coerceIn(
@@ -701,6 +712,16 @@ fun ScheduledLockScreen(
                 },
                 onDismiss = { showSubjectSwitcher = false }
             )
+
+            if (!showEmergencyQuiz) {
+                MoreAppsMorphOverlay(
+                    controller = moreAppsMorphController,
+                    palette = palette,
+                    lockPalette = lockPalette,
+                    iconCache = iconCache,
+                    onAppClick = { app -> onLaunchApp?.invoke(app) }
+                )
+            }
         }
     }
 }

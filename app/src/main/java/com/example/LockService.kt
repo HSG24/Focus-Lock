@@ -866,7 +866,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
             }
         }
 
-        val hideMinimizedOverlay = minimized && (useDynamicIsland || !BuildConfig.ENABLE_DYNAMIC_ISLAND)
+        val hideMinimizedOverlay = minimized
         val layoutParams = if (hideMinimizedOverlay) {
             currentMinimizedParams = null
             WindowManager.LayoutParams(
@@ -917,7 +917,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
             }
         }
 
-        val hideSelfView = minimized && useDynamicIsland
+        val hideSelfView = minimized
         cView.visibility = if (hideSelfView) android.view.View.GONE else android.view.View.VISIBLE
         container.alpha = if (hideSelfView) 0f else 1f
         cView.layoutParams = FrameLayout.LayoutParams(
@@ -1012,52 +1012,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                             onDismiss = { stopLock() }
                         )
                     } else if (minimized) {
-                        if (BuildConfig.ENABLE_DYNAMIC_ISLAND &&
-                            !(settingsState.dynamicIslandEnabled && settingsState.dynamicIslandEssentialAppEnabled)
-                        ) {
-                            val palette = LocalFocusTheme.current
-                            Surface(
-                                onClick = {
-                                    setMinimized(false)
-                                    updateOverlayState(false)
-                                },
-                                shape = RoundedCornerShape(999.dp),
-                                color = palette.surfaceElevated.copy(alpha = 0.96f),
-                                border = BorderStroke(1.dp, palette.primary.copy(alpha = 0.7f)),
-                                shadowElevation = 10.dp,
-                                modifier = Modifier
-                                    .wrapContentSize()
-                                    .heightIn(min = 48.dp)
-                                    .testTag("fallback_return_lock_pill")
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.DragIndicator,
-                                        contentDescription = "Drag return button",
-                                        tint = palette.textSecondary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Default.Lock,
-                                        contentDescription = "Return to Focus Lock",
-                                        tint = palette.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = "Return to Lock",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = palette.textPrimary,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                            }
-                        } else {
-                            Spacer(modifier = Modifier.size(0.dp))
-                        }
+                        Spacer(modifier = Modifier.size(0.dp))
                     } else if (scheduledMode) {
                         val goalMs = settingsState.dailyGoalMinutes.coerceAtLeast(1L) * 60_000L
                         val dailyPct = ((xpState.todayFocusMs.toFloat() / goalMs.toFloat()) * 100f).toInt().coerceIn(0, 999)
