@@ -76,7 +76,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import com.example.R
@@ -444,6 +446,11 @@ private fun ManualLockedOverview(
         safeCutoutFloorDp
     }
 
+    val density = LocalDensity.current
+    var headerHeightPx by remember { mutableIntStateOf(0) }
+    var appsTrayHeightPx by remember { mutableIntStateOf(0) }
+    var footerHeightPx by remember { mutableIntStateOf(0) }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -465,30 +472,45 @@ private fun ManualLockedOverview(
                 else -> 248f
             }
         }
-        val baseNeededDp = (if (showSessionTimer) 595f else 485f) + estAppsHeightDp + islandClearanceDp.value
-        val pressure = ((baseNeededDp - availableHeightDp) / 170f).coerceIn(0f, 1f)
+        val measuredHeaderDp = if (headerHeightPx > 0) with(density) { headerHeightPx.toDp().value } else 76f
+        val measuredAppsDp = if (allowedApps.isEmpty()) 0f
+            else if (appsTrayHeightPx > 0) with(density) { appsTrayHeightPx.toDp().value }
+            else estAppsHeightDp
+        val measuredFooterDp = if (footerHeightPx > 0) with(density) { footerHeightPx.toDp().value } else 78f
+        val numGaps = if (allowedApps.isNotEmpty()) 3 else 2
 
-        val outerVPad = (20f - pressure * 10f).dp
+        val outerVPad = 14.dp
         val topPad = maxOf(outerVPad, islandClearanceDp)
+        val usableHeightDp = (availableHeightDp - topPad.value - outerVPad.value).coerceAtLeast(320f)
+        val naturalMonolithDp = if (showSessionTimer) 356f else 252f
+        val maxTrayAllowedDp = (usableHeightDp - measuredHeaderDp - measuredFooterDp - numGaps * 10f - naturalMonolithDp * 0.68f)
+            .coerceAtLeast(92f)
+        val effectiveAppsDp = measuredAppsDp.coerceAtMost(maxTrayAllowedDp)
+
+        val remainingForMonolithDp = (usableHeightDp - measuredHeaderDp - effectiveAppsDp - measuredFooterDp - numGaps * 12f)
+            .coerceAtLeast(160f)
+        val monolithScale = (remainingForMonolithDp / naturalMonolithDp).coerceIn(0.68f, 1f)
+        val pressure = ((1f - monolithScale) / 0.32f).coerceIn(0f, 1f)
+
         val sectionGap = (16f - pressure * 6f).dp
         val headerGap = (6f - pressure * 3f).dp
         val clockFontSp = (11f - pressure * 1.0f).sp
         val titleFontSp = (26f - pressure * 4.5f).sp
         val subjectTopPad = (4f - pressure * 3f).dp
-        val monolithPadV = (24f - pressure * 9f).dp
-        val monolithGap = (18f - pressure * 6f).dp
-        val orbitSize = (236f - pressure * 42f).dp
-        val ringSize = (208f - pressure * 38f).dp
-        val elapsedSp = if (elapsedSec >= 3600L) (29f - pressure * 4f).sp else (36f - pressure * 6f).sp
+        val monolithPadV = (24f * monolithScale).coerceAtLeast(12f).dp
+        val monolithPadH = (20f * monolithScale).coerceAtLeast(12f).dp
+        val monolithGap = (18f * monolithScale).coerceAtLeast(8f).dp
+        val orbitSize = (236f * monolithScale).coerceAtLeast(156f).dp
+        val ringSize = (208f * monolithScale).coerceAtLeast(138f).dp
+        val elapsedSp = if (elapsedSec >= 3600L) (29f * monolithScale).coerceAtLeast(20f).sp else (36f * monolithScale).coerceAtLeast(24f).sp
         val trayPadV = (14f - pressure * 4f).dp
+        val maxAppsInnerScrollDp = (maxTrayAllowedDp - trayPadV.value * 2f - 28f).coerceAtLeast(56f).dp
 
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(scrollState)
                 .padding(start = 22.dp, end = 22.dp, top = topPad, bottom = outerVPad),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (pressure > 0.6f) Arrangement.Top else Arrangement.Center
+            contentAlignment = Alignment.Center
         ) {
             Column(
                 modifier = Modifier
@@ -504,6 +526,7 @@ private fun ManualLockedOverview(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp)
+                        .onSizeChanged { headerHeightPx = it.height }
                         .testTag("manual_lock_header")
                 ) {
                     Text(
@@ -535,11 +558,11 @@ private fun ManualLockedOverview(
                     )
                 }
 
-                // 2. Unified Sanctuary Monolith Card
+                // 2. Unified Sanctuary Monolith Card (scales cleanly with its contents!)
                 SanctuaryMonolithCard(
                     palette = palette,
-                    cornerRadius = 32.dp,
-                    contentPaddingHorizontal = 20.dp,
+                    cornerRadius = (32f * monolithScale).coerceAtLeast(22f).dp,
+                    contentPaddingHorizontal = monolithPadH,
                     contentPaddingVertical = monolithPadV,
                     verticalSpacing = monolithGap,
                     modifier = Modifier
@@ -558,10 +581,10 @@ private fun ManualLockedOverview(
                             ) {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    verticalArrangement = Arrangement.spacedBy((4f * monolithScale).coerceAtLeast(2f).dp)
                                 ) {
                                     FocusLockEmblem(
-                                        size = (34f - pressure * 6f).dp,
+                                        size = (34f * monolithScale).coerceAtLeast(22f).dp,
                                         showAmbientGlow = false
                                     )
                                     Text(
@@ -577,7 +600,7 @@ private fun ManualLockedOverview(
                                     Text(
                                         text = "ELAPSED",
                                         fontFamily = JetBrainsMono,
-                                        fontSize = 9.5.sp,
+                                        fontSize = (9.5f * monolithScale).coerceAtLeast(7f).sp,
                                         fontWeight = FontWeight.Medium,
                                         letterSpacing = 1.9.sp,
                                         color = palette.primary
@@ -588,11 +611,11 @@ private fun ManualLockedOverview(
                     } else {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(vertical = (12f - pressure * 5f).dp)
+                            verticalArrangement = Arrangement.spacedBy((10f * monolithScale).coerceAtLeast(5f).dp),
+                            modifier = Modifier.padding(vertical = (12f * monolithScale).coerceAtLeast(4f).dp)
                         ) {
                             FocusLockEmblem(
-                                size = (112f - pressure * 18f).dp,
+                                size = (112f * monolithScale).coerceAtLeast(72f).dp,
                                 showAmbientGlow = true,
                                 modifier = Modifier.graphicsLayer {
                                     scaleX = breathScale
@@ -602,7 +625,7 @@ private fun ManualLockedOverview(
                             Text(
                                 text = "STAY PRESENT",
                                 fontFamily = JetBrainsMono,
-                                fontSize = 10.5.sp,
+                                fontSize = (10.5f * monolithScale).coerceAtLeast(8f).sp,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 2.2.sp,
                                 color = palette.primary
@@ -617,7 +640,7 @@ private fun ManualLockedOverview(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("manual_lock_telemetry_row"),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy((10f * monolithScale).coerceAtLeast(6f).dp)
                     ) {
                         val goalAchieved = dailyGoalPercent >= 100
                         SanctuaryBentoTile(
@@ -626,7 +649,7 @@ private fun ManualLockedOverview(
                             value = "$dailyGoalPercent%",
                             valueColor = if (goalAchieved) palette.success else palette.textPrimary,
                             label = "GOAL",
-                            scale = 1f,
+                            scale = monolithScale,
                             palette = palette,
                             modifier = Modifier.weight(1f)
                         )
@@ -636,7 +659,7 @@ private fun ManualLockedOverview(
                             value = "${currentStreak}d",
                             valueColor = palette.textPrimary,
                             label = "STREAK",
-                            scale = 1f,
+                            scale = monolithScale,
                             palette = palette,
                             modifier = Modifier.weight(1f)
                         )
@@ -647,7 +670,7 @@ private fun ManualLockedOverview(
                                 value = "$silencedCount",
                                 valueColor = palette.textPrimary,
                                 label = "SILENCED",
-                                scale = 1f,
+                                scale = monolithScale,
                                 palette = palette,
                                 modifier = Modifier.weight(1f)
                             )
@@ -655,7 +678,7 @@ private fun ManualLockedOverview(
                     }
                 }
 
-                // 3. Matching Companion Essential Apps Tray
+                // 3. Matching Companion Essential Apps Tray (self-bounded so outer screen NEVER scrolls!)
                 if (allowedApps.isNotEmpty()) {
                     SanctuaryMonolithCard(
                         palette = palette,
@@ -665,6 +688,7 @@ private fun ManualLockedOverview(
                         verticalSpacing = (10f - pressure * 2f).dp,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .onSizeChanged { appsTrayHeightPx = it.height }
                             .testTag("manual_lock_apps_tray")
                     ) {
                         Text(
@@ -675,19 +699,26 @@ private fun ManualLockedOverview(
                             letterSpacing = 1.8.sp,
                             color = palette.textSecondary.copy(alpha = 0.72f)
                         )
-                        LockAllowedAppsSection(
-                            apps = allowedApps,
-                            layout = appLayout,
-                            palette = lockPalette,
-                            onAppClick = onLaunchApp,
-                            isPreview = false,
-                            pillButtonSizeDp = minimalPillButtonSizeDp.coerceIn(
-                                FocusSettingsRepository.MIN_PILL_BUTTON_SIZE_DP,
-                                FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP
-                            ),
-                            iconCache = iconCache,
-                            readFromCacheOnly = false
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = maxAppsInnerScrollDp)
+                                .verticalScroll(scrollState)
+                        ) {
+                            LockAllowedAppsSection(
+                                apps = allowedApps,
+                                layout = appLayout,
+                                palette = lockPalette,
+                                onAppClick = onLaunchApp,
+                                isPreview = false,
+                                pillButtonSizeDp = minimalPillButtonSizeDp.coerceIn(
+                                    FocusSettingsRepository.MIN_PILL_BUTTON_SIZE_DP,
+                                    FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP
+                                ),
+                                iconCache = iconCache,
+                                readFromCacheOnly = false
+                            )
+                        }
                     }
                 }
 
@@ -698,6 +729,7 @@ private fun ManualLockedOverview(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = (4f - pressure * 2f).dp)
+                        .onSizeChanged { footerHeightPx = it.height }
                 ) {
                     val unlockInteraction = remember { MutableInteractionSource() }
                     val unlockScale = rememberSpringPressScale(unlockInteraction)

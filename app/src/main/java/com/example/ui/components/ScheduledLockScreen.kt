@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -75,7 +76,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -332,6 +335,11 @@ fun ScheduledLockScreen(
             safeCutoutFloorDp
         }
 
+        val density = LocalDensity.current
+        var headerHeightPx by remember { mutableIntStateOf(0) }
+        var appsTrayHeightPx by remember { mutableIntStateOf(0) }
+        var footerHeightPx by remember { mutableIntStateOf(0) }
+
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -356,40 +364,55 @@ fun ScheduledLockScreen(
                     else -> 248f
                 }
             }
-            val pressure = if (isPreview) {
-                0f
-            } else {
-                val baseNeededDp = 610f + estAppsHeightDp + islandClearanceDp.value
-                ((baseNeededDp - maxHeight.value) / 170f).coerceIn(0f, 1f)
-            }
+            val measuredHeaderDp = if (headerHeightPx > 0) with(density) { headerHeightPx.toDp().value } else 76f
+            val measuredAppsDp = if (isPreview || allowedApps.isEmpty()) 0f
+                else if (appsTrayHeightPx > 0) with(density) { appsTrayHeightPx.toDp().value }
+                else estAppsHeightDp
+            val measuredFooterDp = if (footerHeightPx > 0) with(density) { footerHeightPx.toDp().value } else 88f
+            val numGaps = if (allowedApps.isNotEmpty()) 3 else 2
 
-            val outerVPad = (20f - pressure * 10f).dp
+            val outerVPad = 14.dp
             val topPad = maxOf(outerVPad, islandClearanceDp)
+            val usableHeightDp = (maxHeight.value - topPad.value - outerVPad.value).coerceAtLeast(320f)
+            val naturalMonolithDp = 382f
+            val maxTrayAllowedDp = (usableHeightDp - measuredHeaderDp - measuredFooterDp - numGaps * 10f - naturalMonolithDp * 0.68f)
+                .coerceAtLeast(92f)
+            val effectiveAppsDp = measuredAppsDp.coerceAtMost(maxTrayAllowedDp)
+
+            val monolithScale = if (isPreview) {
+                1f
+            } else {
+                val remainingForMonolithDp = (usableHeightDp - measuredHeaderDp - effectiveAppsDp - measuredFooterDp - numGaps * 12f)
+                    .coerceAtLeast(160f)
+                (remainingForMonolithDp / naturalMonolithDp).coerceIn(0.68f, 1f)
+            }
+            val contentScale = scale * monolithScale
+            val pressure = if (isPreview) 0f else ((1f - monolithScale) / 0.32f).coerceIn(0f, 1f)
+
             val sectionGap = ((16f - pressure * 6f) * scale).dp
             val headerGap = ((6f - pressure * 3f) * scale).dp
             val clockFontSp = ((11f - pressure * 1.0f) * scale).coerceAtLeast(8f).sp
             val titleFontSp = ((26f - pressure * 4.5f) * scale).coerceAtLeast(16f).sp
             val subjectTopPad = (4f - pressure * 3f).dp
-            val monolithPadV = ((22f - pressure * 8f) * scale).coerceAtLeast(12f).dp
-            val monolithGap = ((18f - pressure * 6f) * scale).coerceAtLeast(10f).dp
-            val ringSize = ((208f - pressure * 38f) * scale).coerceIn(116f, 220f).dp
-            val remainingSp = (((if (hours > 0L) 30f else 38f) - pressure * 6f) * scale).coerceAtLeast(18f).sp
+            val monolithPadV = (22f * contentScale).coerceAtLeast(11f).dp
+            val monolithPadH = (20f * contentScale).coerceAtLeast(11f).dp
+            val monolithGap = (18f * contentScale).coerceAtLeast(8f).dp
+            val ringSize = (208f * contentScale).coerceIn(116f, 220f).dp
+            val remainingSp = ((if (hours > 0L) 30f else 38f) * contentScale).coerceAtLeast(18f).sp
             val trayPadV = ((14f - pressure * 4f) * scale).coerceAtLeast(8f).dp
+            val maxAppsInnerScrollDp = (maxTrayAllowedDp - trayPadV.value * 2f - 28f).coerceAtLeast(56f).dp
 
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
                     if (isPreview) {
                         Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                     } else {
-                        Modifier
-                            .verticalScroll(scrollState)
-                            .padding(start = 22.dp, end = 22.dp, top = topPad, bottom = outerVPad)
+                        Modifier.padding(start = 22.dp, end = 22.dp, top = topPad, bottom = outerVPad)
                     }
                 ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (!isPreview && pressure > 0.6f) Arrangement.Top else Arrangement.Center
+            contentAlignment = Alignment.Center
         ) {
             Column(
                 modifier = Modifier
@@ -405,6 +428,7 @@ fun ScheduledLockScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp)
+                        .onSizeChanged { if (!isPreview) headerHeightPx = it.height }
                         .testTag("scheduled_lock_header")
                 ) {
                     Text(
@@ -442,11 +466,11 @@ fun ScheduledLockScreen(
                     }
                 }
 
-                // 2. Unified Sanctuary Monolith Card (Timer Ring + Window Rail + Integrated Bento Metrics)
+                // 2. Unified Sanctuary Monolith Card (scales cleanly with its contents!)
                 SanctuaryMonolithCard(
                     palette = palette,
-                    cornerRadius = (32f * scale).coerceAtLeast(20f).dp,
-                    contentPaddingHorizontal = (20f * scale).coerceAtLeast(12f).dp,
+                    cornerRadius = (32f * contentScale).coerceAtLeast(20f).dp,
+                    contentPaddingHorizontal = monolithPadH,
                     contentPaddingVertical = monolithPadV,
                     verticalSpacing = monolithGap,
                     modifier = Modifier
@@ -461,12 +485,12 @@ fun ScheduledLockScreen(
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy((4f * scale).coerceAtLeast(2f).dp)
+                            verticalArrangement = Arrangement.spacedBy((4f * contentScale).coerceAtLeast(2f).dp)
                         ) {
                             Text(
                                 text = "REMAINING",
                                 fontFamily = JetBrainsMono,
-                                fontSize = (9.5f * scale).coerceAtLeast(6.5f).sp,
+                                fontSize = (9.5f * contentScale).coerceAtLeast(6.5f).sp,
                                 fontWeight = FontWeight.Medium,
                                 letterSpacing = 1.9.sp,
                                 color = palette.textSecondary.copy(alpha = 0.78f)
@@ -484,7 +508,7 @@ fun ScheduledLockScreen(
                             Text(
                                 text = "$percentDone%",
                                 fontFamily = JetBrainsMono,
-                                fontSize = (11f * scale).coerceAtLeast(7.5f).sp,
+                                fontSize = (11f * contentScale).coerceAtLeast(7.5f).sp,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.8.sp,
                                 color = palette.primary
@@ -497,7 +521,7 @@ fun ScheduledLockScreen(
                         startClockText = startClockText,
                         endClockText = endClockText,
                         elapsedMins = elapsedMins,
-                        scale = scale,
+                        scale = contentScale,
                         palette = palette,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -509,7 +533,7 @@ fun ScheduledLockScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("scheduled_lock_telemetry_row"),
-                        horizontalArrangement = Arrangement.spacedBy((10f * scale).coerceAtLeast(6f).dp)
+                        horizontalArrangement = Arrangement.spacedBy((10f * contentScale).coerceAtLeast(6f).dp)
                     ) {
                         val goalAchieved = dailyGoalPercent >= 100
                         SanctuaryBentoTile(
@@ -518,7 +542,7 @@ fun ScheduledLockScreen(
                             value = "$dailyGoalPercent%",
                             valueColor = if (goalAchieved) palette.success else palette.textPrimary,
                             label = "GOAL",
-                            scale = scale,
+                            scale = contentScale,
                             palette = palette,
                             modifier = Modifier
                                 .weight(1f)
@@ -530,7 +554,7 @@ fun ScheduledLockScreen(
                             value = "${currentStreak}d",
                             valueColor = palette.textPrimary,
                             label = "STREAK",
-                            scale = scale,
+                            scale = contentScale,
                             palette = palette,
                             modifier = Modifier
                                 .weight(1f)
@@ -543,7 +567,7 @@ fun ScheduledLockScreen(
                                 value = "$silencedCount",
                                 valueColor = palette.textPrimary,
                                 label = "SILENCED",
-                                scale = scale,
+                                scale = contentScale,
                                 palette = palette,
                                 modifier = Modifier
                                     .weight(1f)
@@ -553,7 +577,7 @@ fun ScheduledLockScreen(
                     }
                 }
 
-                // 3. Matching Companion Essential Apps Tray (Only shown when allowed apps exist)
+                // 3. Matching Companion Essential Apps Tray (self-bounded so outer screen NEVER scrolls!)
                 if (allowedApps.isNotEmpty()) {
                     SanctuaryMonolithCard(
                         palette = palette,
@@ -563,6 +587,7 @@ fun ScheduledLockScreen(
                         verticalSpacing = (10f * scale).coerceAtLeast(6f).dp,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .onSizeChanged { if (!isPreview) appsTrayHeightPx = it.height }
                             .testTag("scheduled_lock_apps_tray")
                     ) {
                         Text(
@@ -573,19 +598,30 @@ fun ScheduledLockScreen(
                             letterSpacing = 1.8.sp,
                             color = palette.textSecondary.copy(alpha = 0.72f)
                         )
-                        LockAllowedAppsSection(
-                            apps = if (isPreview) allowedApps.take(3) else allowedApps,
-                            layout = appLayout,
-                            palette = lockPalette,
-                            onAppClick = { app -> onLaunchApp?.invoke(app) },
-                            isPreview = isPreview,
-                            pillButtonSizeDp = pillButtonSizeDp.coerceIn(
-                                FocusSettingsRepository.MIN_PILL_BUTTON_SIZE_DP,
-                                FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP
-                            ),
-                            iconCache = iconCache,
-                            readFromCacheOnly = isPreview
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(
+                                    if (isPreview) Modifier
+                                    else Modifier
+                                        .heightIn(max = maxAppsInnerScrollDp)
+                                        .verticalScroll(scrollState)
+                                )
+                        ) {
+                            LockAllowedAppsSection(
+                                apps = if (isPreview) allowedApps.take(3) else allowedApps,
+                                layout = appLayout,
+                                palette = lockPalette,
+                                onAppClick = { app -> onLaunchApp?.invoke(app) },
+                                isPreview = isPreview,
+                                pillButtonSizeDp = pillButtonSizeDp.coerceIn(
+                                    FocusSettingsRepository.MIN_PILL_BUTTON_SIZE_DP,
+                                    FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP
+                                ),
+                                iconCache = iconCache,
+                                readFromCacheOnly = isPreview
+                            )
+                        }
                     }
                 }
 
@@ -593,7 +629,9 @@ fun ScheduledLockScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy((10f * scale).coerceAtLeast(6f).dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onSizeChanged { if (!isPreview) footerHeightPx = it.height }
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
