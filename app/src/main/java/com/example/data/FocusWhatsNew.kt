@@ -36,42 +36,27 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 38
+    const val CURRENT_RELEASE_ID = 39
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 38,
+            releaseId = 39,
             versionLabel = "Latest Update",
-            headline = "60 XP/hr, Cat Coat Faces, Smarter Swat & Lock Layout",
+            headline = "In-Place Morphing +more Apps Menu & Whole-Hour XP",
             summary = "",
             items = listOf(
                 WhatsNewItem(
-                    title = "Updated XP to 60 XP/hr, +150 XP daily goal bonus & -100 XP missed goal penalty",
+                    title = "In-place iOS-style morphing +more menu expanding from the button to show remaining apps",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Static cat face preview in companion fur skin selector cards",
+                    title = "Split Chips only on lock screen capped at 4 blocks (no tray selector settings)",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Real-time rear-view computer typing animation with walking cat",
-                    description = "",
-                    category = WhatsNewCategory.NEW
-                ),
-                WhatsNewItem(
-                    title = "Held notification swat until study, computer, tea, or manual cat actions finish",
-                    description = "",
-                    category = WhatsNewCategory.FIX
-                ),
-                WhatsNewItem(
-                    title = "Adaptive lock screen spacing keeps time & date below the Dynamic Island",
-                    description = "",
-                    category = WhatsNewCategory.FIX
-                ),
-                WhatsNewItem(
-                    title = "Removed bottom dots from lock screen in Dot theme",
+                    title = "Fixed XP to award 60 XP only after each full completed hour across sessions",
                     description = "",
                     category = WhatsNewCategory.FIX
                 )

@@ -61,9 +61,10 @@ class FocusUpgradeTest {
     }
 
     @Test
-    fun xpRepository_awardsHourlyRateAndDailyBonusOncePerDay() {
+    fun xpRepository_awardsWholeHourRateAndDailyBonusOncePerDay() {
         val now = System.currentTimeMillis()
-        // 30 mins -> 30 XP (60 XP/hr), goal 60 mins (not met yet)
+        val xpPrefs = context.getSharedPreferences("focus_xp_prefs", Context.MODE_PRIVATE)
+        // 30 mins -> 0 XP (30m banked), goal 60 mins (not met yet)
         FocusXpRepository.recordCompletedSession(
             context = context,
             sessionStartTimeMs = now,
@@ -71,10 +72,11 @@ class FocusUpgradeTest {
             dailyGoalMinutes = 60L
         )
         var state = FocusXpRepository.getCurrent(context)
-        assertEquals(30, state.totalXp)
+        assertEquals(0, state.totalXp)
+        assertEquals(30 * 60_000L, xpPrefs.getLong("unrewarded_focus_ms", -1L))
         assertEquals(FocusRank.INITIATE, state.rank)
 
-        // Another 36 mins -> +36 XP + 150 daily goal bonus = 216 XP
+        // Another 36 mins -> 66m total banked -> 1h completed (+60 XP, 6m banked) + 150 daily goal bonus = 210 XP
         FocusXpRepository.recordCompletedSession(
             context = context,
             sessionStartTimeMs = now,
@@ -82,9 +84,11 @@ class FocusUpgradeTest {
             dailyGoalMinutes = 60L
         )
         state = FocusXpRepository.getCurrent(context)
-        assertEquals(216, state.totalXp)
+        assertEquals(210, state.totalXp)
+        assertEquals(6 * 60_000L, xpPrefs.getLong("unrewarded_focus_ms", -1L))
+        assertTrue(state.history.any { it.reason == "Completed 1h focus (+60 XP)" && it.deltaXp == 60 })
 
-        // Another 60 mins same day -> +60 XP, no duplicate daily bonus = 276 XP
+        // Another 60 mins same day -> 66m total banked -> +60 XP (6m banked), no duplicate daily bonus = 270 XP
         FocusXpRepository.recordCompletedSession(
             context = context,
             sessionStartTimeMs = now,
@@ -92,7 +96,54 @@ class FocusUpgradeTest {
             dailyGoalMinutes = 60L
         )
         state = FocusXpRepository.getCurrent(context)
-        assertEquals(276, state.totalXp)
+        assertEquals(270, state.totalXp)
+        assertEquals(6 * 60_000L, xpPrefs.getLong("unrewarded_focus_ms", -1L))
+    }
+
+    @Test
+    fun xpRepository_banksPartialMinutesAndAwardsWholeHoursCumulatively() {
+        val xpPrefs = context.getSharedPreferences("focus_xp_prefs", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+
+        // Example 1: 4m -> 0 XP (4m banked)
+        FocusXpRepository.recordCompletedSession(
+            context = context,
+            sessionStartTimeMs = now,
+            durationMs = 4 * 60_000L,
+            dailyGoalMinutes = 600L
+        )
+        var state = FocusXpRepository.getCurrent(context)
+        assertEquals(0, state.totalXp)
+        assertEquals(4 * 60_000L, xpPrefs.getLong("unrewarded_focus_ms", -1L))
+        assertTrue(state.history.isEmpty())
+
+        // Reset for examples 2 & 3
+        xpPrefs.edit().clear().commit()
+
+        // Example 2: 4h 50m -> 240 XP (50m banked)
+        FocusXpRepository.recordCompletedSession(
+            context = context,
+            sessionStartTimeMs = now,
+            durationMs = (4 * 60 + 50) * 60_000L,
+            dailyGoalMinutes = 600L
+        )
+        state = FocusXpRepository.getCurrent(context)
+        assertEquals(240, state.totalXp)
+        assertEquals(50 * 60_000L, xpPrefs.getLong("unrewarded_focus_ms", -1L))
+        assertEquals("Completed 4h focus (+240 XP)", state.history.first().reason)
+
+        // Example 3: next 15m -> +60 XP (total 300 XP, 5m banked), carries over across days
+        FocusXpRepository.recordCompletedSession(
+            context = context,
+            sessionStartTimeMs = now + 86_400_000L,
+            durationMs = 15 * 60_000L,
+            dailyGoalMinutes = 600L
+        )
+        state = FocusXpRepository.getCurrent(context)
+        assertEquals(300, state.totalXp)
+        assertEquals(5 * 60_000L, xpPrefs.getLong("unrewarded_focus_ms", -1L))
+        assertEquals("Completed 1h focus (+60 XP)", state.history.first().reason)
+        assertEquals(60, state.history.first().deltaXp)
     }
 
     @Test

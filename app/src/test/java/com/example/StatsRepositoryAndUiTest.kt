@@ -21,6 +21,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusStatsRepository
+import com.example.data.FocusWhatsNewCatalog
 import com.example.data.FocusWhatsNewRepository
 import com.example.data.FocusXpRepository
 import com.example.data.GitHubReleaseInfo
@@ -342,14 +343,17 @@ class StatsRepositoryAndUiTest {
     }
 
     @Test
-    fun lockScreenLayoutSettings_removesBentoGrid_andAdjustsMinimalPillButtonSize() {
-        // Legacy "GLASS_GRID" stored preference falls back cleanly to PILL_ROW
-        context.getSharedPreferences("focus_settings", Context.MODE_PRIVATE)
-            .edit()
-            .putString("lock_app_layout", "GLASS_GRID")
-            .commit()
-        val migrated = FocusSettingsRepository.getCurrent(context)
-        assertEquals(LockAppLayout.PILL_ROW, migrated.lockAppLayout)
+    fun lockScreenLayoutSettings_normalizesToSplitChips_andHidesTraySection() {
+        // Legacy stored preferences normalize cleanly to SPLIT_CHIPS
+        for (legacy in listOf("GLASS_GRID", "PILL_ROW", "ICON_DOCK", "COMPACT_LIST")) {
+            context.getSharedPreferences("focus_settings", Context.MODE_PRIVATE)
+                .edit()
+                .putString("lock_app_layout", legacy)
+                .commit()
+            assertEquals(LockAppLayout.SPLIT_CHIPS, FocusSettingsRepository.getCurrent(context).lockAppLayout)
+        }
+        FocusSettingsRepository.setLockAppLayout(context, LockAppLayout.ICON_DOCK)
+        assertEquals(LockAppLayout.SPLIT_CHIPS, FocusSettingsRepository.getCurrent(context).lockAppLayout)
         assertFalse(LockAppLayout.entries.any { it.title == "Bento Grid" })
 
         composeRule.setContent {
@@ -365,24 +369,17 @@ class StatsRepositoryAndUiTest {
             }
         }
 
-        // Open Apps & Layout sub-page from redesigned Settings hub
+        // Hub row shows "Allowed Apps" (not "Allowed Apps & Layout")
+        composeRule.onNodeWithText("Allowed Apps & Layout").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_nav_apps_layout").performScrollTo().performClick()
         composeRule.waitForIdle()
 
-        // Bento Grid option is absent; Minimal Pills + Pill Button Size slider are displayed
-        composeRule.onNodeWithText("Bento Grid").assertDoesNotExist()
-        composeRule.onNodeWithTag("pill_size_control_card").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("pill_size_slider").assertIsDisplayed()
-
-        // Persisting 28dp updates live size readout
-        FocusSettingsRepository.setMinimalPillButtonSizeDp(context, 28)
-        composeRule.waitForIdle()
-        composeRule.onNodeWithText("28dp").assertIsDisplayed()
-
-        // Switching to Floating Dock hides Minimal Pill size control
-        composeRule.onNodeWithTag("layout_option_icon_dock").performScrollTo().performClick()
-        composeRule.waitForIdle()
+        // Sub-page shows Allowed Apps picker only; tray style/size controls are removed
+        composeRule.onNodeWithText("Choose apps available during focus lock").assertIsDisplayed()
+        composeRule.onNodeWithText("LOCK SCREEN TRAY").assertDoesNotExist()
         composeRule.onNodeWithTag("pill_size_control_card").assertDoesNotExist()
+        composeRule.onNodeWithTag("pill_size_slider").assertDoesNotExist()
+        composeRule.onNodeWithTag("layout_option_icon_dock").assertDoesNotExist()
     }
 
     @Test
@@ -487,7 +484,9 @@ class StatsRepositoryAndUiTest {
         ).assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_section_new").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("NEW").assertIsDisplayed()
-        composeRule.onNodeWithText("Classic hairy-fur Focus Cat SVG with all 4 unlocked fur skins")
+        composeRule.onNodeWithText(
+            FocusWhatsNewCatalog.releases.first().items.first().title
+        )
             .performScrollTo()
             .assertIsDisplayed()
         composeRule.onNodeWithTag("whats_new_previous_toggle").assertDoesNotExist()

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -76,9 +75,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -145,6 +142,7 @@ fun ScheduledLockScreen(
     subjects: List<FocusSubject> = FocusSubjectRepository.DEFAULT_SUBJECTS,
     onSelectSubject: (FocusSubject) -> Unit = {},
     onLaunchApp: ((AllowedApp) -> Unit)? = null,
+    onMoreAppsClick: () -> Unit = {},
     onTimerFinished: (() -> Unit)? = null,
     onEmergencyUnlock: ((elapsedMs: Long) -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -229,18 +227,12 @@ fun ScheduledLockScreen(
     }
     val percentDone = (progressFraction * 100f).roundToInt().coerceIn(0, 100)
 
-    val scrollState = rememberScrollState()
     val quizScrollState = rememberScrollState()
-    LaunchedEffect(scrollState.value, isPreview) {
-        if (BuildConfig.ENABLE_DYNAMIC_ISLAND && !isPreview && scrollState.value > 0) {
-            FocusCatEngine.onSuddenScreenActivity()
-        }
-    }
-    val scrollOffsetProvider = remember(scrollState, quizScrollState) {
+    val scrollOffsetProvider = remember(quizScrollState) {
         {
             if (isPreview) 0f
             else if (showEmergencyQuiz) quizScrollState.value.toFloat()
-            else scrollState.value.toFloat()
+            else 0f
         }
     }
 
@@ -335,11 +327,6 @@ fun ScheduledLockScreen(
             safeCutoutFloorDp
         }
 
-        val density = LocalDensity.current
-        var headerHeightPx by remember { mutableIntStateOf(0) }
-        var appsTrayHeightPx by remember { mutableIntStateOf(0) }
-        var footerHeightPx by remember { mutableIntStateOf(0) }
-
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -350,44 +337,37 @@ fun ScheduledLockScreen(
                         .navigationBarsPadding()
                 )
         ) {
-            val estAppsHeightDp = when {
-                isPreview || allowedApps.isEmpty() -> 0f
-                appLayout == LockAppLayout.PILL_ROW -> when {
-                    allowedApps.size <= 3 -> 96f
-                    allowedApps.size <= 6 -> 144f
-                    allowedApps.size <= 9 -> 192f
-                    else -> 240f
-                }
-                else -> when {
-                    allowedApps.size <= 4 -> 108f
-                    allowedApps.size <= 8 -> 178f
-                    else -> 248f
-                }
+            // Deterministic single-pass layout math for SPLIT_CHIPS (strictly 1..2 rows, max 4 blocks).
+            // Zero onSizeChanged feedback loops and zero nested scrolling.
+            val chipRowCount = when {
+                isPreview || allowedApps.isEmpty() -> 0
+                allowedApps.size <= 2 -> 1
+                else -> 2
             }
-            val measuredHeaderDp = if (headerHeightPx > 0) with(density) { headerHeightPx.toDp().value } else 76f
-            val measuredAppsDp = if (isPreview || allowedApps.isEmpty()) 0f
-                else if (appsTrayHeightPx > 0) with(density) { appsTrayHeightPx.toDp().value }
-                else estAppsHeightDp
-            val measuredFooterDp = if (footerHeightPx > 0) with(density) { footerHeightPx.toDp().value } else 88f
-            val numGaps = if (allowedApps.isNotEmpty()) 3 else 2
+            val appsContentHeightDp = when (chipRowCount) {
+                0 -> 0f
+                1 -> 44f
+                else -> 96f
+            }
+            val estimatedHeaderDp = 96f
+            val estimatedAppsTrayDp = if (chipRowCount == 0) 0f else appsContentHeightDp + 14f + 10f + 28f
+            val estimatedFooterDp = if (onEmergencyUnlock != null) 86f else 28f
+            val numGaps = if (chipRowCount > 0) 3 else 2
 
             val outerVPad = 14.dp
             val topPad = maxOf(outerVPad, islandClearanceDp)
             val usableHeightDp = (maxHeight.value - topPad.value - outerVPad.value).coerceAtLeast(320f)
             val naturalMonolithDp = 382f
-            val maxTrayAllowedDp = (usableHeightDp - measuredHeaderDp - measuredFooterDp - numGaps * 10f - naturalMonolithDp * 0.68f)
-                .coerceAtLeast(92f)
-            val effectiveAppsDp = measuredAppsDp.coerceAtMost(maxTrayAllowedDp)
 
             val monolithScale = if (isPreview) {
                 1f
             } else {
-                val remainingForMonolithDp = (usableHeightDp - measuredHeaderDp - effectiveAppsDp - measuredFooterDp - numGaps * 12f)
+                val remainingForMonolithDp = (usableHeightDp - estimatedHeaderDp - estimatedAppsTrayDp - estimatedFooterDp - numGaps * 12f)
                     .coerceAtLeast(160f)
-                (remainingForMonolithDp / naturalMonolithDp).coerceIn(0.68f, 1f)
+                (remainingForMonolithDp / naturalMonolithDp).coerceIn(0.66f, 1f)
             }
             val contentScale = scale * monolithScale
-            val pressure = if (isPreview) 0f else ((1f - monolithScale) / 0.32f).coerceIn(0f, 1f)
+            val pressure = if (isPreview) 0f else ((1f - monolithScale) / 0.34f).coerceIn(0f, 1f)
 
             val sectionGap = ((16f - pressure * 6f) * scale).dp
             val headerGap = ((6f - pressure * 3f) * scale).dp
@@ -400,7 +380,6 @@ fun ScheduledLockScreen(
             val ringSize = (208f * contentScale).coerceIn(116f, 220f).dp
             val remainingSp = ((if (hours > 0L) 30f else 38f) * contentScale).coerceAtLeast(18f).sp
             val trayPadV = ((14f - pressure * 4f) * scale).coerceAtLeast(8f).dp
-            val maxAppsInnerScrollDp = (maxTrayAllowedDp - trayPadV.value * 2f - 28f).coerceAtLeast(56f).dp
 
         Box(
             modifier = Modifier
@@ -428,7 +407,6 @@ fun ScheduledLockScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp)
-                        .onSizeChanged { if (!isPreview) headerHeightPx = it.height }
                         .testTag("scheduled_lock_header")
                 ) {
                     Text(
@@ -577,7 +555,7 @@ fun ScheduledLockScreen(
                     }
                 }
 
-                // 3. Matching Companion Essential Apps Tray (self-bounded so outer screen NEVER scrolls!)
+                // 3. Matching Companion Essential Apps Tray (strictly 1..2 rows, max 4 blocks)
                 if (allowedApps.isNotEmpty()) {
                     SanctuaryMonolithCard(
                         palette = palette,
@@ -587,7 +565,6 @@ fun ScheduledLockScreen(
                         verticalSpacing = (10f * scale).coerceAtLeast(6f).dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .onSizeChanged { if (!isPreview) appsTrayHeightPx = it.height }
                             .testTag("scheduled_lock_apps_tray")
                     ) {
                         Text(
@@ -598,30 +575,20 @@ fun ScheduledLockScreen(
                             letterSpacing = 1.8.sp,
                             color = palette.textSecondary.copy(alpha = 0.72f)
                         )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .then(
-                                    if (isPreview) Modifier
-                                    else Modifier
-                                        .heightIn(max = maxAppsInnerScrollDp)
-                                        .verticalScroll(scrollState)
-                                )
-                        ) {
-                            LockAllowedAppsSection(
-                                apps = if (isPreview) allowedApps.take(3) else allowedApps,
-                                layout = appLayout,
-                                palette = lockPalette,
-                                onAppClick = { app -> onLaunchApp?.invoke(app) },
-                                isPreview = isPreview,
-                                pillButtonSizeDp = pillButtonSizeDp.coerceIn(
-                                    FocusSettingsRepository.MIN_PILL_BUTTON_SIZE_DP,
-                                    FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP
-                                ),
-                                iconCache = iconCache,
-                                readFromCacheOnly = isPreview
-                            )
-                        }
+                        LockAllowedAppsSection(
+                            apps = allowedApps,
+                            layout = LockAppLayout.SPLIT_CHIPS,
+                            palette = lockPalette,
+                            onAppClick = { app -> onLaunchApp?.invoke(app) },
+                            onMoreClick = onMoreAppsClick,
+                            isPreview = isPreview,
+                            pillButtonSizeDp = pillButtonSizeDp.coerceIn(
+                                FocusSettingsRepository.MIN_PILL_BUTTON_SIZE_DP,
+                                FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP
+                            ),
+                            iconCache = iconCache,
+                            readFromCacheOnly = isPreview
+                        )
                     }
                 }
 
@@ -629,9 +596,7 @@ fun ScheduledLockScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy((10f * scale).coerceAtLeast(6f).dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onSizeChanged { if (!isPreview) footerHeightPx = it.height }
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

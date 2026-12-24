@@ -77,6 +77,7 @@ object FocusXpRepository {
     private const val KEY_BONUS_AWARDED_DAYS = "bonus_awarded_days_json"
     private const val KEY_DAILY_FOCUS_MS_MAP = "daily_focus_ms_map_json"
     private const val KEY_CACHED_STREAK = "cached_streak"
+    private const val KEY_UNREWARDED_FOCUS_MS = "unrewarded_focus_ms"
 
     const val XP_PER_HOUR = 60
     const val DAILY_GOAL_BONUS_XP = 150
@@ -159,17 +160,12 @@ object FocusXpRepository {
         val history = readHistory(prefs.getString(KEY_HISTORY_JSON, "[]")).toMutableList()
         val now = System.currentTimeMillis()
 
-        val completedMinutes = (durationMs / 60_000L).toInt().coerceAtLeast(0)
-        val earnedXp = ((durationMs * XP_PER_HOUR) / 3_600_000L).toInt().coerceAtLeast(0)
-        if (earnedXp > 0) {
+        val totalBankedMs = prefs.getLong(KEY_UNREWARDED_FOCUS_MS, 0L).coerceAtLeast(0L) + durationMs
+        val completedHours = (totalBankedMs / 3_600_000L).toInt().coerceAtLeast(0)
+        val remainingBankedMs = totalBankedMs % 3_600_000L
+        val earnedXp = completedHours * XP_PER_HOUR
+        if (completedHours > 0) {
             totalXp += earnedXp
-            val hrs = completedMinutes / 60
-            val remMins = completedMinutes % 60
-            val durationLabel = when {
-                hrs > 0 && remMins > 0 -> "${hrs}h ${remMins}m"
-                hrs > 0 -> "${hrs}h"
-                else -> "${completedMinutes}m"
-            }
             history.add(
                 0,
                 XpHistoryEntry(
@@ -177,7 +173,7 @@ object FocusXpRepository {
                     timestampMs = now,
                     dateKey = dateKey,
                     deltaXp = earnedXp,
-                    reason = "Focused $durationLabel (+${XP_PER_HOUR} XP/hr)",
+                    reason = "Completed ${completedHours}h focus (+$earnedXp XP)",
                     resultingTotalXp = totalXp
                 )
             )
@@ -210,6 +206,7 @@ object FocusXpRepository {
             .putString(KEY_BONUS_AWARDED_DAYS, serializeStringSet(bonusDays))
             .putString(KEY_DAILY_FOCUS_MS_MAP, serializeLongMap(dailyMap))
             .putInt(KEY_CACHED_STREAK, currentStreak)
+            .putLong(KEY_UNREWARDED_FOCUS_MS, remainingBankedMs)
             .apply()
 
         val nextState = readState(prefs)

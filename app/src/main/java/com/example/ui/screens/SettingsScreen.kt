@@ -6,7 +6,6 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -20,7 +19,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +28,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -66,11 +63,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -81,7 +73,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -110,7 +101,6 @@ import com.example.data.FocusSubjectRepository
 import com.example.data.FocusStatsRepository
 import com.example.data.FocusXpRepository
 import com.example.data.InstalledAppInfo
-import com.example.data.LockAppLayout
 import com.example.data.NotificationBlockerRepository
 import com.example.data.QuizDifficulty
 import com.example.data.UpdateUiState
@@ -128,9 +118,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.components.ElasticMorphingSegmentedPill
 import com.example.ui.components.ElasticPillSegment
-import com.example.ui.components.LockAllowedAppsSection
-import com.example.ui.components.LockAppsTrayMetrics
-import com.example.ui.components.LockPalette
 import com.example.ui.components.ScenicPageVariant
 import com.example.ui.components.SettingsActionButton
 import com.example.ui.components.SettingsButtonStyle
@@ -154,7 +141,6 @@ import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 private enum class SettingsSubPage {
     HUB,
@@ -319,20 +305,6 @@ fun SettingsScreen(
         {
             view.performKeyTapHaptic()
             showAddAppDialog = true
-        }
-    }
-    val onSelectLayout = remember(context, view) {
-        { layout: LockAppLayout ->
-            view.performClockTickHaptic()
-            FocusSettingsRepository.setLockAppLayout(context, layout)
-        }
-    }
-    val onSelectPillSize = remember(context, haptics) {
-        { sizeDp: Int ->
-            if (sizeDp != FocusSettingsRepository.getCurrent(context).minimalPillButtonSizeDp) {
-                haptics.tick()
-                FocusSettingsRepository.setMinimalPillButtonSizeDp(context, sizeDp)
-            }
         }
     }
     val onOpenGoalDialog = remember(settingsState.dailyGoalMinutes) {
@@ -720,8 +692,8 @@ fun SettingsScreen(
                                 )
                                 SettingsNavRow(
                                     icon = Icons.Outlined.Apps,
-                                    title = "Allowed Apps & Layout",
-                                    subtitle = "${settingsState.allowedApps.size} apps · ${settingsState.lockAppLayout.title}",
+                                    title = "Allowed Apps",
+                                    subtitle = "${settingsState.allowedApps.size} apps",
                                     onClick = { activeSubPage = SettingsSubPage.APPS_AND_LAYOUT },
                                     testTag = "settings_nav_apps_layout"
                                 )
@@ -965,8 +937,8 @@ fun SettingsScreen(
                             .padding(bottom = 118.dp)
                     ) {
                         SettingsSubPageHeader(
-                            title = "Apps & Layout",
-                            subtitle = "Lock screen essentials & tray style",
+                            title = "Allowed Apps",
+                            subtitle = "Choose apps available during focus lock",
                             onBack = { activeSubPage = SettingsSubPage.HUB }
                         )
                         Column(
@@ -981,14 +953,6 @@ fun SettingsScreen(
                                 onResetDefaults = onResetDefaults,
                                 onRemoveApp = onRemoveApp,
                                 onOpenAddApp = onOpenAddApp
-                            )
-                            LockScreenLayoutSection(
-                                allowedApps = settingsState.allowedApps,
-                                selectedLayout = settingsState.lockAppLayout,
-                                pillButtonSizeDp = settingsState.minimalPillButtonSizeDp,
-                                iconCache = iconCache,
-                                onSelectLayout = onSelectLayout,
-                                onSelectPillSize = onSelectPillSize
                             )
                         }
                     }
@@ -1447,258 +1411,6 @@ private fun AllowedAppsSection(
                     onClick = onResetDefaults,
                     testTag = "reset_apps_button"
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LockScreenLayoutSection(
-    allowedApps: List<AllowedApp>,
-    selectedLayout: LockAppLayout,
-    pillButtonSizeDp: Int,
-    iconCache: Map<String, ImageBitmap>,
-    onSelectLayout: (LockAppLayout) -> Unit,
-    onSelectPillSize: (Int) -> Unit
-) {
-    val context = LocalContext.current
-    val palette = LocalFocusTheme.current
-    val previewShape = remember { RoundedCornerShape(22.dp) }
-    val optionShape = remember { RoundedCornerShape(20.dp) }
-    val noopPreviewClick = remember<((AllowedApp) -> Unit)> { {} }
-    val previewPalette = remember(palette) { LockPalette.fromFocusTheme(palette) }
-    val previewApps = remember(allowedApps) {
-        allowedApps.ifEmpty { FocusSettingsRepository.DEFAULT_ALLOWED_APPS }
-    }
-    var measuredPillRows by remember(previewApps.size, pillButtonSizeDp) { mutableIntStateOf(1) }
-
-    val realLockTrayWidthDp = remember(context) {
-        val dm = context.resources.displayMetrics
-        val screenWidthDp = dm.widthPixels / dm.density.coerceAtLeast(1f)
-        LockAppsTrayMetrics.computeLockTrayContentWidthDp(screenWidthDp)
-    }
-
-    ThemedSettingsSectionCard(title = "LOCK SCREEN TRAY") {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(previewShape)
-                    .background(previewPalette.background, previewShape)
-                    .border(0.8.dp, palette.borderHighlight.copy(alpha = 0.4f), previewShape)
-                    .padding(14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "LIVE PREVIEW",
-                        fontFamily = JetBrainsMono,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.textSecondary
-                    )
-                    if (selectedLayout == LockAppLayout.PILL_ROW) {
-                        val isSingleRow = measuredPillRows <= 1
-                        val badgeAccent = if (isSingleRow) palette.success else palette.warning
-                        Text(
-                            text = if (isSingleRow) {
-                                "1 ROW · ${pillButtonSizeDp}dp"
-                            } else {
-                                "$measuredPillRows ROWS · ${pillButtonSizeDp}dp"
-                            },
-                            fontFamily = JetBrainsMono,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = badgeAccent,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(badgeAccent.copy(alpha = 0.14f), RoundedCornerShape(50))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
-                                .testTag("pill_preview_row_status_badge")
-                        )
-                    } else {
-                        Text(
-                            text = selectedLayout.title,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = palette.primary
-                        )
-                    }
-                }
-
-                if (selectedLayout == LockAppLayout.PILL_ROW) {
-                    BoxWithConstraints(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val availableDp = maxWidth.value.coerceAtLeast(160f)
-                        val fitScale = (availableDp / realLockTrayWidthDp).coerceIn(0.60f, 1f)
-                        Box(
-                            modifier = Modifier
-                                .requiredWidth(realLockTrayWidthDp.dp)
-                                .graphicsLayer {
-                                    scaleX = fitScale
-                                    scaleY = fitScale
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            LockAllowedAppsSection(
-                                apps = previewApps,
-                                layout = selectedLayout,
-                                palette = previewPalette,
-                                onAppClick = noopPreviewClick,
-                                isPreview = true,
-                                pillButtonSizeDp = pillButtonSizeDp,
-                                iconCache = iconCache,
-                                readFromCacheOnly = true,
-                                onRowCountMeasured = { rows -> measuredPillRows = rows }
-                            )
-                        }
-                    }
-                } else {
-                    LockAllowedAppsSection(
-                        apps = previewApps,
-                        layout = selectedLayout,
-                        palette = previewPalette,
-                        onAppClick = noopPreviewClick,
-                        isPreview = true,
-                        pillButtonSizeDp = pillButtonSizeDp,
-                        iconCache = iconCache,
-                        readFromCacheOnly = true
-                    )
-                }
-            }
-
-            AnimatedVisibility(visible = selectedLayout == LockAppLayout.PILL_ROW) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(optionShape)
-                        .background(palette.surfaceElevated.copy(alpha = 0.72f), optionShape)
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                        .testTag("pill_size_control_card"),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "PILL BUTTON SIZE",
-                            fontFamily = JetBrainsMono,
-                            fontSize = 10.5.sp,
-                            letterSpacing = 0.8.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = palette.textSecondary
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = palette.primaryContainer
-                        ) {
-                            Text(
-                                text = "${pillButtonSizeDp}dp",
-                                fontFamily = JetBrainsMono,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = palette.primary,
-                                modifier = Modifier
-                                    .padding(horizontal = 10.dp, vertical = 3.dp)
-                                    .testTag("pill_size_value_label")
-                            )
-                        }
-                    }
-
-                    Slider(
-                        value = pillButtonSizeDp.toFloat(),
-                        onValueChange = { raw -> onSelectPillSize(raw.roundToInt()) },
-                        valueRange = FocusSettingsRepository.MIN_PILL_BUTTON_SIZE_DP.toFloat()..
-                            FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP.toFloat(),
-                        steps = 11,
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.primary,
-                            activeTrackColor = palette.primary,
-                            inactiveTrackColor = palette.borderHighlight,
-                            activeTickColor = palette.onPrimary.copy(alpha = 0.55f),
-                            inactiveTickColor = palette.textSecondary.copy(alpha = 0.35f)
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("pill_size_slider")
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "${FocusSettingsRepository.MIN_PILL_BUTTON_SIZE_DP}dp Compact",
-                            fontFamily = JetBrainsMono,
-                            fontSize = 9.5.sp,
-                            color = palette.textSecondary
-                        )
-                        Text(
-                            text = "${FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP}dp Large",
-                            fontFamily = JetBrainsMono,
-                            fontSize = 9.5.sp,
-                            color = palette.textSecondary
-                        )
-                    }
-                }
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                LockAppLayout.entries.forEach { layout ->
-                    val selected = selectedLayout == layout
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(optionShape)
-                            .background(
-                                color = if (selected) {
-                                    if (palette.isLiquidGlass) Color(0xFF1F2634) else palette.primaryContainer
-                                } else {
-                                    palette.surfaceElevated.copy(alpha = 0.6f)
-                                },
-                                shape = optionShape
-                            )
-                            .clickable { onSelectLayout(layout) }
-                            .padding(horizontal = 14.dp, vertical = 10.dp)
-                            .testTag("layout_option_${layout.name.lowercase()}"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = layout.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontSize = 14.sp,
-                                color = palette.textPrimary
-                            )
-                            Text(
-                                text = layout.subtitle,
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontSize = 12.sp,
-                                color = palette.textSecondary
-                            )
-                        }
-                        RadioButton(
-                            selected = selected,
-                            onClick = { onSelectLayout(layout) },
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = palette.primary,
-                                unselectedColor = palette.textSecondary
-                            )
-                        )
-                    }
-                }
             }
         }
     }

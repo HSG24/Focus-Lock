@@ -76,9 +76,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import com.example.R
@@ -142,6 +140,7 @@ fun ManualLockScreen(
     subjects: List<FocusSubject> = FocusSubjectRepository.DEFAULT_SUBJECTS,
     onSelectSubject: (FocusSubject) -> Unit = {},
     onLaunchApp: (AllowedApp) -> Unit = {},
+    onMoreAppsClick: () -> Unit = {},
     onUnlock: () -> Unit = {},
     onUnlockWithDuration: ((Long) -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -220,17 +219,11 @@ fun ManualLockScreen(
         label = "manual_lock_halo_accent"
     )
 
-    val lockedScrollState = rememberScrollState()
     val quizScrollState = rememberScrollState()
-    LaunchedEffect(lockedScrollState.value) {
-        if (BuildConfig.ENABLE_DYNAMIC_ISLAND && lockedScrollState.value > 0) {
-            FocusCatEngine.onSuddenScreenActivity()
-        }
-    }
-    val scrollOffsetProvider = remember(lockedScrollState, quizScrollState) {
+    val scrollOffsetProvider = remember(quizScrollState) {
         {
             when (stage) {
-                ManualLockStage.LOCKED -> lockedScrollState.value.toFloat()
+                ManualLockStage.LOCKED -> 0f
                 ManualLockStage.QUIZ -> quizScrollState.value.toFloat()
                 ManualLockStage.UNLOCKING -> 0f
             }
@@ -289,8 +282,8 @@ fun ManualLockScreen(
                             if (hapticKeypad) haptics.tap()
                             showSubjectSwitcher = true
                         },
-                        scrollState = lockedScrollState,
                         onLaunchApp = onLaunchApp,
+                        onMoreAppsClick = onMoreAppsClick,
                         onStartUnlockQuiz = {
                             if (hapticKeypad) haptics.confirm()
                             showSubjectSwitcher = false
@@ -412,8 +405,8 @@ private fun ManualLockedOverview(
     iconCache: Map<String, ImageBitmap>,
     activeSubject: FocusSubject,
     onOpenSubjectSwitcher: () -> Unit,
-    scrollState: androidx.compose.foundation.ScrollState,
     onLaunchApp: (AllowedApp) -> Unit,
+    onMoreAppsClick: () -> Unit,
     onStartUnlockQuiz: () -> Unit
 ) {
     val breathTransition = rememberInfiniteTransition(label = "iris_breath")
@@ -446,11 +439,6 @@ private fun ManualLockedOverview(
         safeCutoutFloorDp
     }
 
-    val density = LocalDensity.current
-    var headerHeightPx by remember { mutableIntStateOf(0) }
-    var appsTrayHeightPx by remember { mutableIntStateOf(0) }
-    var footerHeightPx by remember { mutableIntStateOf(0) }
-
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -458,39 +446,31 @@ private fun ManualLockedOverview(
             .navigationBarsPadding()
     ) {
         val availableHeightDp = maxHeight.value
-        val estAppsHeightDp = when {
-            allowedApps.isEmpty() -> 0f
-            appLayout == LockAppLayout.PILL_ROW -> when {
-                allowedApps.size <= 3 -> 96f
-                allowedApps.size <= 6 -> 144f
-                allowedApps.size <= 9 -> 192f
-                else -> 240f
-            }
-            else -> when {
-                allowedApps.size <= 4 -> 108f
-                allowedApps.size <= 8 -> 178f
-                else -> 248f
-            }
+        // Deterministic single-pass layout math for SPLIT_CHIPS (strictly 1..2 rows, max 4 blocks).
+        // Zero onSizeChanged feedback loops and zero nested scrolling.
+        val chipRowCount = when {
+            allowedApps.isEmpty() -> 0
+            allowedApps.size <= 2 -> 1
+            else -> 2
         }
-        val measuredHeaderDp = if (headerHeightPx > 0) with(density) { headerHeightPx.toDp().value } else 76f
-        val measuredAppsDp = if (allowedApps.isEmpty()) 0f
-            else if (appsTrayHeightPx > 0) with(density) { appsTrayHeightPx.toDp().value }
-            else estAppsHeightDp
-        val measuredFooterDp = if (footerHeightPx > 0) with(density) { footerHeightPx.toDp().value } else 78f
-        val numGaps = if (allowedApps.isNotEmpty()) 3 else 2
+        val appsContentHeightDp = when (chipRowCount) {
+            0 -> 0f
+            1 -> 44f
+            else -> 96f
+        }
+        val estimatedHeaderDp = 96f
+        val estimatedAppsTrayDp = if (chipRowCount == 0) 0f else appsContentHeightDp + 14f + 10f + 28f
+        val estimatedFooterDp = 84f
+        val numGaps = if (chipRowCount > 0) 3 else 2
 
         val outerVPad = 14.dp
         val topPad = maxOf(outerVPad, islandClearanceDp)
         val usableHeightDp = (availableHeightDp - topPad.value - outerVPad.value).coerceAtLeast(320f)
         val naturalMonolithDp = if (showSessionTimer) 356f else 252f
-        val maxTrayAllowedDp = (usableHeightDp - measuredHeaderDp - measuredFooterDp - numGaps * 10f - naturalMonolithDp * 0.68f)
-            .coerceAtLeast(92f)
-        val effectiveAppsDp = measuredAppsDp.coerceAtMost(maxTrayAllowedDp)
-
-        val remainingForMonolithDp = (usableHeightDp - measuredHeaderDp - effectiveAppsDp - measuredFooterDp - numGaps * 12f)
+        val remainingForMonolithDp = (usableHeightDp - estimatedHeaderDp - estimatedAppsTrayDp - estimatedFooterDp - numGaps * 12f)
             .coerceAtLeast(160f)
-        val monolithScale = (remainingForMonolithDp / naturalMonolithDp).coerceIn(0.68f, 1f)
-        val pressure = ((1f - monolithScale) / 0.32f).coerceIn(0f, 1f)
+        val monolithScale = (remainingForMonolithDp / naturalMonolithDp).coerceIn(0.66f, 1f)
+        val pressure = ((1f - monolithScale) / 0.34f).coerceIn(0f, 1f)
 
         val sectionGap = (16f - pressure * 6f).dp
         val headerGap = (6f - pressure * 3f).dp
@@ -504,7 +484,6 @@ private fun ManualLockedOverview(
         val ringSize = (208f * monolithScale).coerceAtLeast(138f).dp
         val elapsedSp = if (elapsedSec >= 3600L) (29f * monolithScale).coerceAtLeast(20f).sp else (36f * monolithScale).coerceAtLeast(24f).sp
         val trayPadV = (14f - pressure * 4f).dp
-        val maxAppsInnerScrollDp = (maxTrayAllowedDp - trayPadV.value * 2f - 28f).coerceAtLeast(56f).dp
 
         Box(
             modifier = Modifier
@@ -526,7 +505,6 @@ private fun ManualLockedOverview(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp)
-                        .onSizeChanged { headerHeightPx = it.height }
                         .testTag("manual_lock_header")
                 ) {
                     Text(
@@ -678,7 +656,7 @@ private fun ManualLockedOverview(
                     }
                 }
 
-                // 3. Matching Companion Essential Apps Tray (self-bounded so outer screen NEVER scrolls!)
+                // 3. Matching Companion Essential Apps Tray (strictly 1..2 rows, max 4 blocks)
                 if (allowedApps.isNotEmpty()) {
                     SanctuaryMonolithCard(
                         palette = palette,
@@ -688,7 +666,6 @@ private fun ManualLockedOverview(
                         verticalSpacing = (10f - pressure * 2f).dp,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .onSizeChanged { appsTrayHeightPx = it.height }
                             .testTag("manual_lock_apps_tray")
                     ) {
                         Text(
@@ -699,26 +676,20 @@ private fun ManualLockedOverview(
                             letterSpacing = 1.8.sp,
                             color = palette.textSecondary.copy(alpha = 0.72f)
                         )
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = maxAppsInnerScrollDp)
-                                .verticalScroll(scrollState)
-                        ) {
-                            LockAllowedAppsSection(
-                                apps = allowedApps,
-                                layout = appLayout,
-                                palette = lockPalette,
-                                onAppClick = onLaunchApp,
-                                isPreview = false,
-                                pillButtonSizeDp = minimalPillButtonSizeDp.coerceIn(
-                                    FocusSettingsRepository.MIN_PILL_BUTTON_SIZE_DP,
-                                    FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP
-                                ),
-                                iconCache = iconCache,
-                                readFromCacheOnly = false
-                            )
-                        }
+                        LockAllowedAppsSection(
+                            apps = allowedApps,
+                            layout = LockAppLayout.SPLIT_CHIPS,
+                            palette = lockPalette,
+                            onAppClick = onLaunchApp,
+                            onMoreClick = onMoreAppsClick,
+                            isPreview = false,
+                            pillButtonSizeDp = minimalPillButtonSizeDp.coerceIn(
+                                FocusSettingsRepository.MIN_PILL_BUTTON_SIZE_DP,
+                                FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP
+                            ),
+                            iconCache = iconCache,
+                            readFromCacheOnly = false
+                        )
                     }
                 }
 
@@ -729,7 +700,6 @@ private fun ManualLockedOverview(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = (4f - pressure * 2f).dp)
-                        .onSizeChanged { footerHeightPx = it.height }
                 ) {
                     val unlockInteraction = remember { MutableInteractionSource() }
                     val unlockScale = rememberSpringPressScale(unlockInteraction)

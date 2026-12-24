@@ -81,7 +81,7 @@ data class InstalledAppInfo(
 @Immutable
 data class FocusSettingsState(
     val appTheme: AppVisualTheme = AppVisualTheme.NOTHING_DOT,
-    val lockAppLayout: LockAppLayout = LockAppLayout.PILL_ROW,
+    val lockAppLayout: LockAppLayout = LockAppLayout.SPLIT_CHIPS,
     val minimalPillButtonSizeDp: Int = FocusSettingsRepository.DEFAULT_PILL_BUTTON_SIZE_DP,
     val allowedApps: List<AllowedApp> = FocusSettingsRepository.DEFAULT_ALLOWED_APPS,
     val dailyGoalMinutes: Long = 240L,
@@ -267,9 +267,8 @@ object FocusSettingsRepository {
         val themeRaw = prefs.getString(KEY_APP_THEME, AppVisualTheme.NOTHING_DOT.name)
         val appTheme = AppVisualTheme.fromIdOrName(themeRaw)
 
-        val layoutName = prefs.getString(KEY_LOCK_LAYOUT, LockAppLayout.PILL_ROW.name)
-        val lockLayout = runCatching { LockAppLayout.valueOf(layoutName ?: LockAppLayout.PILL_ROW.name) }
-            .getOrDefault(LockAppLayout.PILL_ROW)
+        // Always normalize to SPLIT_CHIPS; enum entries are kept for backup/prefs backwards compatibility.
+        val lockLayout = LockAppLayout.SPLIT_CHIPS
 
         val pillSizeDp = prefs.getInt(KEY_MINIMAL_PILL_SIZE_DP, DEFAULT_PILL_BUTTON_SIZE_DP)
             .coerceIn(MIN_PILL_BUTTON_SIZE_DP, MAX_PILL_BUTTON_SIZE_DP)
@@ -371,8 +370,8 @@ object FocusSettingsRepository {
         NothingFocusWidgetUpdater.scheduleUpdateAll(context)
     }
 
-    fun setLockAppLayout(context: Context, layout: LockAppLayout) {
-        update(context) { putString(KEY_LOCK_LAYOUT, layout.name) }
+    fun setLockAppLayout(context: Context, @Suppress("UNUSED_PARAMETER") layout: LockAppLayout) {
+        update(context) { putString(KEY_LOCK_LAYOUT, LockAppLayout.SPLIT_CHIPS.name) }
     }
 
     fun setMinimalPillButtonSizeDp(context: Context, sizeDp: Int) {

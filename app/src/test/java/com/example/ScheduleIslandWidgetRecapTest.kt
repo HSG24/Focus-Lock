@@ -317,7 +317,7 @@ class ScheduleIslandWidgetRecapTest {
                     allowedApps = listOf(
                         AllowedApp("preset_phone", "Phone", "com.android.dialer", true)
                     ),
-                    appLayout = LockAppLayout.PILL_ROW,
+                    appLayout = LockAppLayout.SPLIT_CHIPS,
                     isPreview = true
                 )
             }
