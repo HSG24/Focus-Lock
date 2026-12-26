@@ -38,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -109,16 +110,7 @@ data class LockPalette(
     val accentContent: Color
 ) {
     companion object {
-        val StealthDark = LockPalette(
-            background = Color(0xFF000000),
-            surface = Color(0xFF141416),
-            surfaceElevated = Color(0xFF1B1B1D),
-            border = Color(0xFF28282C),
-            primaryText = Color(0xFFFFFFFF),
-            secondaryText = Color(0xFF9A9AA3),
-            accent = Color(0xFFFF1E27),
-            accentContent = Color(0xFFFFFFFF)
-        )
+        val StealthDark = fromFocusTheme(FocusThemePalette.NothingDot)
 
         fun fromFocusTheme(theme: FocusThemePalette): LockPalette = LockPalette(
             background = theme.background,
@@ -145,30 +137,100 @@ fun AllowedAppIconBadge(
     containerSize: Dp = 32.dp,
     shape: RoundedCornerShape = CircleShape,
     preloadedIcon: ImageBitmap? = null,
-    loadIfMissing: Boolean = false
+    loadIfMissing: Boolean = false,
+    useDefaultAppIcons: Boolean = FocusSettingsRepository.observe(LocalContext.current).collectAsState().value.useDefaultAppIcons
 ) {
-    val resolvedIcon: ImageBitmap? = if (loadIfMissing) {
-        val context = LocalContext.current
-        val initial = preloadedIcon ?: FocusSettingsRepository.getCachedAppIconBitmap(app.packageName)
+    val context = LocalContext.current
+    val activeTheme = LocalFocusTheme.current.theme
+    val isPreset = app.packageName.startsWith("__builtin_")
+    val effectiveDefaultIcon = useDefaultAppIcons && !isPreset
+    val fullColorCache by FocusSettingsRepository.fullColorAppIconsState.collectAsState()
+    val monoCache by FocusSettingsRepository.appIconsState.collectAsState()
+
+    val resolvedIcon: ImageBitmap? = if (isPreset) {
+        null
+    } else if (effectiveDefaultIcon) {
+        val key = FocusSettingsRepository.iconCacheKey(app.packageName, activeTheme, useDefaultIcons = true)
+        val initial = fullColorCache[key]
+            ?: FocusSettingsRepository.getCachedAppIconBitmap(app.packageName, activeTheme, useDefaultIcons = true)
         val asyncLoaded by produceState<ImageBitmap?>(
             initialValue = initial,
             key1 = app.packageName,
-            key2 = preloadedIcon
+            key2 = activeTheme,
+            key3 = effectiveDefaultIcon
         ) {
-            if (value == null && !app.packageName.startsWith("__builtin_")) {
-                value = FocusSettingsRepository.loadAppIconBitmapAsync(context, app.packageName)
+            value = fullColorCache[key]
+                ?: FocusSettingsRepository.getCachedAppIconBitmap(app.packageName, activeTheme, useDefaultIcons = true)
+                ?: if (loadIfMissing) {
+                    FocusSettingsRepository.loadAppIconBitmapAsync(
+                        context = context,
+                        packageName = app.packageName,
+                        theme = activeTheme,
+                        useDefaultIcons = true
+                    )
+                } else {
+                    null
+                }
+        }
+        asyncLoaded ?: initial
+    } else if (loadIfMissing) {
+        val key = FocusSettingsRepository.iconCacheKey(app.packageName, activeTheme, useDefaultIcons = false)
+        val initial = preloadedIcon
+            ?: monoCache[key]
+            ?: FocusSettingsRepository.getCachedAppIconBitmap(app.packageName, activeTheme, useDefaultIcons = false)
+        val asyncLoaded by produceState<ImageBitmap?>(
+            initialValue = initial,
+            key1 = app.packageName,
+            key2 = preloadedIcon,
+            key3 = activeTheme
+        ) {
+            if (value == null) {
+                value = FocusSettingsRepository.loadAppIconBitmapAsync(
+                    context = context,
+                    packageName = app.packageName,
+                    theme = activeTheme,
+                    useDefaultIcons = false
+                )
             }
         }
         asyncLoaded
     } else {
-        preloadedIcon ?: FocusSettingsRepository.getCachedAppIconBitmap(app.packageName)
+        preloadedIcon
+            ?: monoCache[FocusSettingsRepository.iconCacheKey(app.packageName, activeTheme, useDefaultIcons = false)]
+            ?: FocusSettingsRepository.getCachedAppIconBitmap(app.packageName, activeTheme, useDefaultIcons = false)
     }
 
+    val isLiquidGlass = LocalFocusTheme.current.isLiquidGlass
     Box(
         modifier = Modifier
             .size(containerSize)
             .clip(shape)
-            .background(badgeBackground, shape),
+            .background(
+                if (isLiquidGlass) {
+                    Brush.verticalGradient(
+                        listOf(Color(0xD910141C), Color(0xEB040508))
+                    )
+                } else {
+                    Brush.verticalGradient(listOf(badgeBackground, badgeBackground))
+                },
+                shape
+            )
+            .then(
+                if (isLiquidGlass) {
+                    Modifier.border(
+                        width = 0.9.dp,
+                        brush = Brush.linearGradient(
+                            0.0f to Color.White.copy(alpha = 0.72f),
+                            0.38f to Color.White.copy(alpha = 0.14f),
+                            0.62f to Color.White.copy(alpha = 0.08f),
+                            1.0f to Color.White.copy(alpha = 0.44f)
+                        ),
+                        shape = shape
+                    )
+                } else {
+                    Modifier
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (resolvedIcon != null) {
@@ -176,8 +238,12 @@ fun AllowedAppIconBadge(
                 bitmap = resolvedIcon,
                 contentDescription = app.label,
                 contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.tint(tint, BlendMode.SrcIn),
-                modifier = Modifier.size(iconSize * 1.12f)
+                colorFilter = if (effectiveDefaultIcon) null else ColorFilter.tint(tint, BlendMode.SrcIn),
+                modifier = if (effectiveDefaultIcon) {
+                    Modifier.size(iconSize * 1.18f).clip(shape)
+                } else {
+                    Modifier.size(iconSize * 1.12f)
+                }
             )
         } else {
             Icon(
@@ -349,7 +415,8 @@ fun LockAllowedAppsSection(
     readFromCacheOnly: Boolean = true,
     onRowCountMeasured: ((Int) -> Unit)? = null,
     morphController: MoreAppsMorphController? = null,
-    onMoreClick: () -> Unit = {}
+    onMoreClick: () -> Unit = {},
+    useDefaultAppIcons: Boolean = FocusSettingsRepository.observe(LocalContext.current).collectAsState().value.useDefaultAppIcons
 ) {
     if (apps.isEmpty()) return
     val themePalette = LocalFocusTheme.current
@@ -416,8 +483,9 @@ fun LockAllowedAppsSection(
                                     iconSize = iconSize,
                                     containerSize = containerSize,
                                     shape = CircleShape,
-                                    preloadedIcon = iconCache[FocusSettingsRepository.iconCacheKey(app.packageName, activeTheme)],
-                                    loadIfMissing = !readFromCacheOnly
+                                    preloadedIcon = iconCache[FocusSettingsRepository.iconCacheKey(app.packageName, activeTheme, useDefaultAppIcons)],
+                                    loadIfMissing = !readFromCacheOnly,
+                                    useDefaultAppIcons = useDefaultAppIcons
                                 )
                                 Text(
                                     text = app.label,
@@ -501,7 +569,8 @@ fun MoreAppsMorphOverlay(
     lockPalette: LockPalette,
     iconCache: Map<String, ImageBitmap>,
     onAppClick: (AllowedApp) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    useDefaultAppIcons: Boolean = FocusSettingsRepository.observe(LocalContext.current).collectAsState().value.useDefaultAppIcons
 ) {
     if (!controller.isOpen) return
     val anchor = controller.anchorRectInRoot ?: return
@@ -549,14 +618,14 @@ fun MoreAppsMorphOverlay(
 
     val canScroll = rawMenuHeightDp > MORE_MENU_MAX_HEIGHT_DP
     val menuScrollState = rememberScrollState()
-    val glassBase = if (palette.isLiquidGlass) Color(0xFF161C29) else palette.surfaceElevated
+    val glassBase = palette.modalSurface
     val rowHeightPx = with(density) { MORE_MENU_ROW_HEIGHT_DP.dp.toPx() }
     val menuCenterLocalY = curHeightPx * 0.5f
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.54f * sc))
+            .background(palette.modalScrim.copy(alpha = palette.modalScrim.alpha * sc))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null
@@ -577,31 +646,11 @@ fun MoreAppsMorphOverlay(
                     ambientColor = Color.Black.copy(alpha = 0.56f * sc),
                     spotColor = Color.Black.copy(alpha = 0.72f * sc)
                 )
-                .clip(morphedShape)
-                // Solid frosted base prevents underlying chip text from bleeding through
-                .background(
-                    color = glassBase.copy(alpha = 0.96f),
-                    shape = morphedShape
-                )
-                // Subtle Liquid Glass pearl overhead highlight & lower accent bounce on top
-                .background(
-                    brush = Brush.verticalGradient(
-                        0.0f to Color.White.copy(alpha = (if (palette.isLiquidGlass) 0.11f else 0.07f) * sc),
-                        0.28f to Color.Transparent,
-                        0.78f to Color.Transparent,
-                        1.0f to palette.primary.copy(alpha = 0.07f * sc)
-                    ),
-                    shape = morphedShape
-                )
-                .border(
-                    width = (0.85f + 0.25f * sc).dp,
-                    brush = Brush.verticalGradient(
-                        0.0f to Color.White.copy(alpha = 0.14f + 0.30f * sc),
-                        0.40f to palette.borderHighlight.copy(alpha = 0.52f + 0.16f * sc),
-                        0.80f to palette.border.copy(alpha = 0.45f),
-                        1.0f to palette.primary.copy(alpha = 0.08f + 0.18f * sc)
-                    ),
-                    shape = morphedShape
+                .focusFrostedModalPanel(
+                    shape = morphedShape,
+                    palette = palette,
+                    elevated = false,
+                    showOrnaments = false
                 )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
@@ -716,8 +765,9 @@ fun MoreAppsMorphOverlay(
                                 iconSize = 16.dp,
                                 containerSize = 28.dp,
                                 shape = CircleShape,
-                                preloadedIcon = iconCache[FocusSettingsRepository.iconCacheKey(app.packageName, activeTheme)],
-                                loadIfMissing = true
+                                preloadedIcon = iconCache[FocusSettingsRepository.iconCacheKey(app.packageName, activeTheme, useDefaultAppIcons)],
+                                loadIfMissing = true,
+                                useDefaultAppIcons = useDefaultAppIcons
                             )
                             Text(
                                 text = app.label,

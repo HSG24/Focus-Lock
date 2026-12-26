@@ -141,13 +141,13 @@ fun ElasticMorphingSegmentedPill(
         }
     }
 
-    val indicatorFillColor = when {
-        palette.isLiquidGlass -> Color(0xFF283142)
+        val indicatorFillColor = when {
+        palette.isLiquidGlass -> Color(0xFF141820)
         accentFill -> palette.primary
         else -> palette.primary
     }
     val indicatorFillBottom = when {
-        palette.isLiquidGlass -> Color(0xFF191F2C)
+        palette.isLiquidGlass -> Color(0xFF07090D)
         else -> palette.primary
     }
     val selectedTextColor = if (palette.isLiquidGlass) palette.textPrimary else palette.onPrimary
@@ -194,6 +194,20 @@ fun ElasticMorphingSegmentedPill(
                                 topLeft = Offset(pillX, vInset),
                                 size = Size(pillW, pillH),
                                 cornerRadius = corner
+                            )
+                            drawRoundRect(
+                                brush = Brush.linearGradient(
+                                    0.0f to Color.White.copy(alpha = 0.72f),
+                                    0.42f to Color.White.copy(alpha = 0.14f),
+                                    0.65f to Color.White.copy(alpha = 0.08f),
+                                    1.0f to Color.White.copy(alpha = 0.42f),
+                                    start = Offset(pillX, vInset),
+                                    end = Offset(pillX + pillW, vInset + pillH)
+                                ),
+                                topLeft = Offset(pillX, vInset),
+                                size = Size(pillW, pillH),
+                                cornerRadius = corner,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 0.9.dp.toPx())
                             )
                         } else {
                             drawRoundRect(

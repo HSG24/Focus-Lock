@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,9 +67,10 @@ fun WhatsNewBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (palette.isLiquidGlass) Color(0xFA090B10) else palette.surface,
+        containerColor = palette.modalSurface,
         contentColor = palette.textPrimary,
-        scrimColor = Color.Black.copy(alpha = 0.76f),
+        scrimColor = palette.modalScrim,
+        modifier = Modifier.obsidianGlassRim(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), palette, elevated = true),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -146,11 +148,19 @@ fun WhatsNewBottomSheet(
                             )
                         }
                     }
-                    if (latestRelease != null) {
+                    if (latestRelease != null && latestRelease.headline.isNotBlank()) {
                         Text(
                             text = latestRelease.headline,
                             style = MaterialTheme.typography.bodyMedium,
                             fontSize = 12.5.sp,
+                            color = palette.textSecondary
+                        )
+                    }
+                    if (latestRelease != null && latestRelease.summary.isNotBlank()) {
+                        Text(
+                            text = latestRelease.summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 11.5.sp,
                             color = palette.textSecondary
                         )
                     }
@@ -245,14 +255,20 @@ private fun WhatsNewCategoryCard(
     headerTestTag: String
 ) {
     val palette = LocalFocusTheme.current
-    val cardShape = remember { RoundedCornerShape(28.dp) }
+    val cardShape = remember { RoundedCornerShape(24.dp) }
+    val allHeadingOnly = remember(items) { items.all { it.description.isBlank() } }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .focusGlassPanel(shape = cardShape, palette = palette, elevated = true)
+            .focusFrostedModalPanel(
+                shape = cardShape,
+                palette = palette,
+                elevated = true,
+                showOrnaments = false
+            )
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(if (allHeadingOnly) 10.dp else 12.dp)
     ) {
         Row(
             modifier = Modifier
@@ -318,18 +334,18 @@ private fun WhatsNewCategoryCard(
                     )
                 }
 
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = item.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.textPrimary
-                    )
-                    if (hasDescription) {
+                if (hasDescription) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.textPrimary
+                        )
                         Text(
                             text = item.description,
                             style = MaterialTheme.typography.bodyMedium,
@@ -338,6 +354,16 @@ private fun WhatsNewCategoryCard(
                             color = palette.textSecondary
                         )
                     }
+                } else {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontSize = 13.2.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.textPrimary,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 

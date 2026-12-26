@@ -71,6 +71,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -130,7 +132,7 @@ fun ActiveSubjectSelectorPill(
                 shape = shape,
                 palette = palette,
                 elevated = true,
-                highlightAccent = subColor.copy(alpha = 0.55f),
+                highlightAccent = if (palette.isLiquidGlass) subColor.copy(alpha = 0.32f) else subColor.copy(alpha = 0.55f),
                 showOrnaments = false
             )
             .clickable(
@@ -152,8 +154,20 @@ fun ActiveSubjectSelectorPill(
             modifier = Modifier
                 .size(if (compact) 20.dp else 22.dp)
                 .clip(CircleShape)
-                .background(subColor.copy(alpha = 0.18f))
-                .border(0.75.dp, subColor.copy(alpha = 0.55f), CircleShape),
+                .background(if (palette.isLiquidGlass) Color(0xCC06080C) else subColor.copy(alpha = 0.18f))
+                .border(
+                    width = if (palette.isLiquidGlass) 0.85.dp else 0.75.dp,
+                    brush = if (palette.isLiquidGlass) {
+                        Brush.linearGradient(
+                            0.0f to subColor.copy(alpha = 0.85f),
+                            0.5f to Color.White.copy(alpha = 0.18f),
+                            1.0f to subColor.copy(alpha = 0.45f)
+                        )
+                    } else {
+                        SolidColor(subColor.copy(alpha = 0.55f))
+                    },
+                    shape = CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -204,8 +218,10 @@ fun SubjectQuickPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = palette.surface,
+        containerColor = palette.modalSurface,
         contentColor = palette.textPrimary,
+        scrimColor = palette.modalScrim,
+        modifier = Modifier.obsidianGlassRim(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), palette, elevated = true),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -321,12 +337,19 @@ fun SubjectQuickPickerSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .focusGlassPanel(
-                                    shape = rowShape,
-                                    palette = palette,
-                                    elevated = isSelected,
-                                    highlightAccent = if (isSelected) subColor else null,
-                                    showOrnaments = false
+                                .clip(rowShape)
+                                .background(palette.modalSurfaceElevated, rowShape)
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.background(subColor.copy(alpha = 0.11f), rowShape)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .border(
+                                    width = if (isSelected) 1.dp else 0.85.dp,
+                                    color = if (isSelected) subColor else palette.border,
+                                    shape = rowShape
                                 )
                                 .clickable {
                                     haptics.segment()
@@ -448,8 +471,8 @@ private fun SubjectEditorInlineForm(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(palette.surfaceElevated)
-                .border(0.85.dp, Color(colorHex).copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                .background(palette.modalSurfaceElevated)
+                .border(1.dp, Color(colorHex).copy(alpha = 0.6f), RoundedCornerShape(16.dp))
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -554,7 +577,7 @@ private fun SubjectEditorInlineForm(
                             .clip(RoundedCornerShape(12.dp))
                             .background(
                                 if (selected) Color(colorHex).copy(alpha = 0.22f)
-                                else palette.surfaceElevated
+                                else palette.modalSurfaceElevated
                             )
                             .border(
                                 0.85.dp,
@@ -601,7 +624,12 @@ private fun SubjectEditorInlineForm(
                             .clip(RoundedCornerShape(50))
                             .background(
                                 if (selected) Color(colorHex)
-                                else palette.surfaceElevated
+                                else palette.modalSurfaceElevated
+                            )
+                            .border(
+                                width = if (selected) 0.dp else 1.dp,
+                                color = if (selected) Color.Transparent else palette.border,
+                                shape = RoundedCornerShape(50)
                             )
                             .clickable {
                                 haptics.tick()
@@ -715,7 +743,7 @@ fun InLockSubjectSwitcherOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.72f))
+                .background(palette.modalScrim)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -725,15 +753,24 @@ fun InLockSubjectSwitcherOverlay(
             contentAlignment = Alignment.Center
         ) {
             val cardShape = remember { RoundedCornerShape(26.dp) }
+            val activeAccent = Color(activeSubject.colorHex)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 400.dp)
-                    .focusGlassPanel(
+                    .shadow(
+                        elevation = 20.dp,
+                        shape = cardShape,
+                        clip = false,
+                        ambientColor = Color.Black.copy(alpha = 0.6f),
+                        spotColor = Color.Black.copy(alpha = 0.78f)
+                    )
+                    .focusFrostedModalPanel(
                         shape = cardShape,
                         palette = palette,
                         elevated = true,
-                        highlightAccent = Color(activeSubject.colorHex).copy(alpha = 0.45f)
+                        highlightAccent = activeAccent,
+                        showOrnaments = false
                     )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -782,18 +819,25 @@ fun InLockSubjectSwitcherOverlay(
                     subjects.forEach { sub ->
                         val isCurrent = sub.id == activeSubject.id
                         val subColor = remember(sub.colorHex) { Color(sub.colorHex) }
-                        val itemBg by animateColorAsState(
-                            targetValue = if (isCurrent) subColor.copy(alpha = 0.16f) else palette.surfaceElevated.copy(alpha = 0.72f),
-                            label = "lock_sub_bg"
+                        val highlightAlpha by androidx.compose.animation.core.animateFloatAsState(
+                            targetValue = if (isCurrent) 0.16f else 0f,
+                            label = "lock_sub_alpha"
                         )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(itemBg)
+                                .background(palette.modalSurfaceElevated)
+                                .then(
+                                    if (highlightAlpha > 0f) {
+                                        Modifier.background(subColor.copy(alpha = highlightAlpha))
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                                 .border(
-                                    0.85.dp,
-                                    if (isCurrent) subColor else palette.border.copy(alpha = 0.6f),
+                                    1.dp,
+                                    if (isCurrent) subColor else palette.border,
                                     RoundedCornerShape(16.dp)
                                 )
                                 .clickable {

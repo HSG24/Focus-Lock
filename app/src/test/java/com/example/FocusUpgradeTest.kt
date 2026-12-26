@@ -428,10 +428,22 @@ class FocusUpgradeTest {
         assertEquals("Dot", AppVisualTheme.NOTHING_DOT.displayName)
         assertEquals("Glass", AppVisualTheme.LIQUID_GLASS.displayName)
         assertEquals("Solar Amber", AppVisualTheme.SOLAR_AMBER.displayName)
-        // Verify Dark Liquid Glass uses deep obsidian background and opaque surface for crisp dialogs
+        // Verify Dark Liquid Glass uses deep obsidian background and opaque modal surface while keeping surface contract
         val darkGlass = FocusThemePalette.from(AppVisualTheme.LIQUID_GLASS)
         assertTrue(darkGlass.background.red < 0.05f && darkGlass.background.green < 0.05f && darkGlass.background.blue < 0.06f)
         assertTrue(darkGlass.surface.alpha in 0.55f..1f && darkGlass.surface.red < 0.12f)
+        assertTrue("Expected opaque LiquidGlass.modalSurface >= 0.94f", darkGlass.modalSurface.alpha >= 0.94f)
+        assertTrue("Expected opaque LiquidGlass.modalSurfaceElevated >= 0.96f", darkGlass.modalSurfaceElevated.alpha >= 0.96f)
+
+        // Verify restored original NothingDot tokens
+        val dot = FocusThemePalette.from(AppVisualTheme.NOTHING_DOT)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF000000), dot.background)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF101015), dot.surface)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF181820), dot.surfaceElevated)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF101015), dot.modalSurface)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFFD71921), dot.primary)
+        assertEquals(androidx.compose.ui.graphics.Color(0xFF230A0D), dot.primaryContainer)
+
         // Verify crisp textPrimary contrast against background across all themes
         AppVisualTheme.entries.forEach { theme ->
             val p = FocusThemePalette.from(theme)
@@ -447,12 +459,23 @@ class FocusUpgradeTest {
         assertEquals(AppVisualTheme.LIQUID_GLASS, AppVisualTheme.fromIdOrName("EMERALD_TERMINAL"))
         assertEquals(AppVisualTheme.LIQUID_GLASS, AppVisualTheme.fromIdOrName("cyber_ice"))
         assertEquals(AppVisualTheme.LIQUID_GLASS, AppVisualTheme.fromIdOrName("ultraviolet_pulse"))
+        assertEquals(AppVisualTheme.LIQUID_GLASS, AppVisualTheme.fromIdOrName(null))
 
+        // Unset preferences default to LIQUID_GLASS on new installs
         val settings = FocusSettingsRepository.getCurrent(context)
         assertEquals(240L, settings.dailyGoalMinutes)
-        assertEquals(AppVisualTheme.NOTHING_DOT, settings.appTheme)
+        assertEquals(AppVisualTheme.LIQUID_GLASS, settings.appTheme)
         assertTrue(settings.widgetShowDottedRing)
         assertEquals(BuildConfig.ENABLE_POWER_GUARD, settings.blockPowerMenuDuringLock)
+
+        // Explicitly persisted NOTHING_DOT and SOLAR_AMBER preferences are preserved on reload
+        FocusSettingsRepository.setAppTheme(context, AppVisualTheme.NOTHING_DOT)
+        FocusSettingsRepository.reloadFromPrefs(context)
+        assertEquals(AppVisualTheme.NOTHING_DOT, FocusSettingsRepository.getCurrent(context).appTheme)
+
+        FocusSettingsRepository.setAppTheme(context, AppVisualTheme.SOLAR_AMBER)
+        FocusSettingsRepository.reloadFromPrefs(context)
+        assertEquals(AppVisualTheme.SOLAR_AMBER, FocusSettingsRepository.getCurrent(context).appTheme)
     }
 
     @Test

@@ -8,7 +8,8 @@ import androidx.compose.runtime.remember
 
 @Composable
 fun MyApplicationTheme(
-    appTheme: AppVisualTheme = AppVisualTheme.NOTHING_DOT,
+    appTheme: AppVisualTheme = AppVisualTheme.LIQUID_GLASS,
+    animationsEnabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val palette = remember(appTheme) { FocusThemePalette.from(appTheme) }
@@ -39,7 +40,7 @@ fun MyApplicationTheme(
             surfaceContainerHighest = palette.border,
             outline = palette.borderHighlight,
             outlineVariant = palette.border,
-            error = ColorErrorCrimson,
+            error = palette.error,
             onError = PureWhite,
             errorContainer = ColorErrorContainer,
             onErrorContainer = PureWhite
@@ -52,7 +53,10 @@ fun MyApplicationTheme(
         )
     }
 
-    CompositionLocalProvider(LocalFocusTheme provides palette) {
+    CompositionLocalProvider(
+        LocalFocusTheme provides palette,
+        LocalAnimationsEnabled provides animationsEnabled
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = themeTypography,
@@ -61,5 +65,4 @@ fun MyApplicationTheme(
     }
 }
 
-private val ColorErrorCrimson = androidx.compose.ui.graphics.Color(0xFFFF4D57)
 private val ColorErrorContainer = androidx.compose.ui.graphics.Color(0xFF3B090E)

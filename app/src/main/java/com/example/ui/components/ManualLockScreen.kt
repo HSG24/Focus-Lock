@@ -102,6 +102,7 @@ import com.example.service.DynamicIslandManager
 import com.example.service.FocusCatEngine
 import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalAnimationsEnabled
 import com.example.ui.theme.LocalFocusTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -146,10 +147,14 @@ fun ManualLockScreen(
     onMoreAppsClick: () -> Unit = {},
     onUnlock: () -> Unit = {},
     onUnlockWithDuration: ((Long) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    baseTodayFocusMs: Long = 0L,
+    dailyGoalMinutes: Long = 0L,
+    useDefaultAppIcons: Boolean = FocusSettingsRepository.observe(LocalContext.current).collectAsState().value.useDefaultAppIcons
 ) {
     val context = LocalContext.current
     val palette = LocalFocusTheme.current
+    val animationsEnabled = LocalAnimationsEnabled.current
     val lockPalette = remember(palette) { LockPalette.fromFocusTheme(palette) }
     val blockerState by NotificationBlockerRepository.observe(context).collectAsState()
     val haptics = rememberFocusHaptics()
@@ -166,6 +171,14 @@ fun ManualLockScreen(
     var accumulatedPausedMs by remember(sessionStartTimeMs) { mutableLongStateOf(0L) }
     var pauseStartedAtMs by remember(sessionStartTimeMs) { mutableStateOf<Long?>(null) }
     var finalFocusedMs by remember(sessionStartTimeMs) { mutableStateOf<Long?>(null) }
+
+    fun computeLiveGoalPercent(elapsedSessionMs: Long): Int {
+        if (dailyGoalMinutes <= 0L) return dailyGoalPercent
+        val goalMs = dailyGoalMinutes.coerceAtLeast(1L) * 60_000L
+        return (((baseTodayFocusMs + elapsedSessionMs).toFloat() / goalMs.toFloat()) * 100f)
+            .toInt()
+            .coerceIn(0, 999)
+    }
 
     LaunchedEffect(stage) {
         if (!BuildConfig.ENABLE_DYNAMIC_ISLAND) return@LaunchedEffect
@@ -184,22 +197,30 @@ fun ManualLockScreen(
         }
     }
 
-    LaunchedEffect(sessionStartTimeMs, stage) {
+    LaunchedEffect(sessionStartTimeMs, stage, animationsEnabled, baseTodayFocusMs, dailyGoalMinutes) {
         if (stage == ManualLockStage.LOCKED) {
+            val curNow = System.currentTimeMillis()
+            nowMs = curNow
+            if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                val liveElapsed = (curNow - sessionStartTimeMs - accumulatedPausedMs).coerceAtLeast(0L)
+                FocusCatEngine.onFocusProgressTick(liveElapsed, computeLiveGoalPercent(liveElapsed))
+            }
+            if (!animationsEnabled) return@LaunchedEffect
             while (true) {
+                delay(1000L)
                 val cur = System.currentTimeMillis()
                 nowMs = cur
                 if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
                     val liveElapsed = (cur - sessionStartTimeMs - accumulatedPausedMs).coerceAtLeast(0L)
-                    FocusCatEngine.onFocusProgressTick(liveElapsed, dailyGoalPercent)
+                    FocusCatEngine.onFocusProgressTick(liveElapsed, computeLiveGoalPercent(liveElapsed))
                 }
-                delay(1000L)
             }
         }
     }
 
     val activeReferenceMs = pauseStartedAtMs ?: nowMs
     val elapsedMs = finalFocusedMs ?: (activeReferenceMs - sessionStartTimeMs - accumulatedPausedMs).coerceAtLeast(0L)
+    val liveDailyGoalPercent = computeLiveGoalPercent(elapsedMs)
     val elapsedSec = elapsedMs / 1000L
     val hours = elapsedSec / 3600L
     val mins = (elapsedSec % 3600L) / 60L
@@ -281,13 +302,14 @@ fun ManualLockScreen(
                         formattedElapsed = formattedElapsed,
                         elapsedSec = elapsedSec,
                         showSessionTimer = showSessionTimer,
-                        dailyGoalPercent = dailyGoalPercent,
+                        dailyGoalPercent = liveDailyGoalPercent,
                         currentStreak = currentStreak,
                         silencedCount = silencedCount,
                         allowedApps = allowedApps,
                         appLayout = appLayout,
                         minimalPillButtonSizeDp = minimalPillButtonSizeDp,
                         iconCache = iconCache,
+                        useDefaultAppIcons = useDefaultAppIcons,
                         activeSubject = activeSubject,
                         moreAppsMorphController = moreAppsMorphController,
                         onOpenSubjectSwitcher = {
@@ -403,6 +425,7 @@ fun ManualLockScreen(
                 palette = palette,
                 lockPalette = lockPalette,
                 iconCache = iconCache,
+                useDefaultAppIcons = useDefaultAppIcons,
                 onAppClick = onLaunchApp
             )
         }
@@ -425,6 +448,7 @@ private fun ManualLockedOverview(
     appLayout: LockAppLayout,
     minimalPillButtonSizeDp: Int,
     iconCache: Map<String, ImageBitmap>,
+    useDefaultAppIcons: Boolean,
     activeSubject: FocusSubject,
     moreAppsMorphController: MoreAppsMorphController,
     onOpenSubjectSwitcher: () -> Unit,
@@ -432,16 +456,22 @@ private fun ManualLockedOverview(
     onMoreAppsClick: () -> Unit,
     onStartUnlockQuiz: () -> Unit
 ) {
-    val breathTransition = rememberInfiniteTransition(label = "iris_breath")
-    val breathScale by breathTransition.animateFloat(
-        initialValue = 0.97f,
-        targetValue = 1.03f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "iris_breath_scale"
-    )
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val breathScale = if (animationsEnabled) {
+        val breathTransition = rememberInfiniteTransition(label = "iris_breath")
+        val anim by breathTransition.animateFloat(
+            initialValue = 0.97f,
+            targetValue = 1.03f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "iris_breath_scale"
+        )
+        anim
+    } else {
+        1f
+    }
     // Gentle 60-second minute sweep on the theme ring for a calm sense of live progress
     val minuteProgress = remember(elapsedSec) {
         val secInMin = (elapsedSec % 60L).toFloat() / 60f
@@ -712,7 +742,8 @@ private fun ManualLockedOverview(
                                 FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP
                             ),
                             iconCache = iconCache,
-                            readFromCacheOnly = false
+                            readFromCacheOnly = false,
+                            useDefaultAppIcons = useDefaultAppIcons
                         )
                     }
                 }
@@ -731,7 +762,10 @@ private fun ManualLockedOverview(
                         onClick = onStartUnlockQuiz,
                         interactionSource = unlockInteraction,
                         shape = RoundedCornerShape(50),
-                        border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.24f)),
+                        border = BorderStroke(
+                            0.9.dp,
+                            if (palette.isNothingDot) palette.primarySecondary.copy(alpha = 0.32f) else Color.White.copy(alpha = 0.24f)
+                        ),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = palette.primary,
                             contentColor = palette.onPrimary
@@ -875,19 +909,11 @@ internal fun ManualUnlockQuizStage(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             val pillShape = RoundedCornerShape(50)
-            val pillBg = if (palette.isLiquidGlass) {
-                Color(0x99161B28)
-            } else {
-                Color(0xFF171820)
-            }
-            val pillBorder = Color.White.copy(alpha = 0.16f)
 
             Row(
                 modifier = Modifier
                     .heightIn(min = 42.dp)
-                    .clip(pillShape)
-                    .background(pillBg, pillShape)
-                    .border(width = 0.9.dp, color = pillBorder, shape = pillShape)
+                    .focusGlassPanel(shape = pillShape, palette = palette, elevated = true, showOrnaments = false)
                     .clickable(onClick = onBackToLock)
                     .padding(horizontal = 12.dp, vertical = 8.dp)
                     .testTag("quiz_back_to_lock_button"),
@@ -912,9 +938,13 @@ internal fun ManualUnlockQuizStage(
             Row(
                 modifier = Modifier
                     .heightIn(min = 42.dp)
-                    .clip(pillShape)
-                    .background(pillBg, pillShape)
-                    .border(width = 0.9.dp, color = palette.primary.copy(alpha = 0.42f), shape = pillShape)
+                    .focusGlassPanel(
+                        shape = pillShape,
+                        palette = palette,
+                        elevated = true,
+                        highlightAccent = if (palette.isLiquidGlass) null else palette.primary,
+                        showOrnaments = false
+                    )
                     .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1051,12 +1081,13 @@ internal fun ManualUnlockQuizStage(
                     val answerBorder = when {
                         errorMessage != null -> palette.error.copy(alpha = 0.92f)
                         userInput.isNotEmpty() -> palette.primary.copy(alpha = 0.88f)
-                        else -> Color.White.copy(alpha = 0.22f)
+                        palette.isLiquidGlass -> Color.White.copy(alpha = 0.22f)
+                        else -> palette.borderHighlight
                     }
                     val answerBg = if (palette.isLiquidGlass) {
-                        Color(0x880B0F1A)
+                        Color(0xC204060A)
                     } else {
-                        Color(0xFF13141C)
+                        palette.surface
                     }
 
                     Box(

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalAnimationsEnabled
 import com.example.ui.theme.LocalFocusTheme
 import kotlin.math.PI
 import kotlin.math.cos
@@ -55,19 +56,25 @@ fun ThemeBackdropLayer(
     showBottomDecorations: Boolean = true,
     scrollOffsetProvider: () -> Float = { 0f }
 ) {
-    val transition = rememberInfiniteTransition(label = "theme_backdrop_ambient")
+    val animationsEnabled = LocalAnimationsEnabled.current
 
     when (palette.theme) {
         AppVisualTheme.LIQUID_GLASS -> {
-            val driftPhase by transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 10500, easing = EaseInOutSine),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "glass_caustic_drift"
-            )
+            val driftPhase = if (animationsEnabled) {
+                val transition = rememberInfiniteTransition(label = "theme_backdrop_ambient")
+                val anim by transition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 10500, easing = EaseInOutSine),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "glass_caustic_drift"
+                )
+                anim
+            } else {
+                0.5f
+            }
 
             Canvas(modifier = modifier.fillMaxSize()) {
                 val w = size.width
@@ -75,18 +82,18 @@ fun ThemeBackdropLayer(
                 drawRect(color = palette.background)
 
                 val scrollOffsetPx = scrollOffsetProvider().coerceAtLeast(0f)
-                val shiftX = (driftPhase - 0.5f) * w * 0.07f
-                val shiftY = (driftPhase - 0.5f) * h * 0.035f
+                val shiftX = (driftPhase - 0.5f) * w * 0.06f
+                val shiftY = (driftPhase - 0.5f) * h * 0.03f
 
-                // Expressive upper pearl-slate optical light bloom (scrolls with page)
-                val upperCenter = Offset(w * 0.34f + shiftX, h * 0.13f + shiftY - scrollOffsetPx)
-                val upperRadius = (maxOf(w, h) * 0.62f).coerceAtLeast(1f)
+                // Restrained cool silver studio overhead key light (scrolls with page)
+                val upperCenter = Offset(w * 0.38f + shiftX, h * 0.10f + shiftY - scrollOffsetPx)
+                val upperRadius = (maxOf(w, h) * 0.58f).coerceAtLeast(1f)
                 if (upperCenter.y + upperRadius > 0f) {
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0x2493A9CA),
-                                Color(0x0E4A5A75),
+                                Color(0x1EE8EEF8),
+                                Color(0x09606875),
                                 Color.Transparent
                             ),
                             center = upperCenter,
@@ -97,32 +104,15 @@ fun ThemeBackdropLayer(
                     )
                 }
 
-                // Soft counter-balanced mid-right smoked-silver sheen
-                val midCenter = Offset(w * 0.84f - shiftX * 0.7f, h * 0.48f - shiftY)
-                val midRadius = (maxOf(w, h) * 0.46f).coerceAtLeast(1f)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            Color(0x166A7D9B),
-                            Color(0x062D3748),
-                            Color.Transparent
-                        ),
-                        center = midCenter,
-                        radius = midRadius
-                    ),
-                    radius = midRadius,
-                    center = midCenter
-                )
-
-                // Quiet lower mist horizon underglow
+                // Quiet lower obsidian reflection bounce
                 if (showBottomDecorations) {
-                    val lowerCenter = Offset(w * 0.5f + shiftX * 0.4f, h * 0.95f)
-                    val lowerRadius = (maxOf(w, h) * 0.44f).coerceAtLeast(1f)
+                    val lowerCenter = Offset(w * 0.5f - shiftX * 0.5f, h * 0.96f)
+                    val lowerRadius = (maxOf(w, h) * 0.46f).coerceAtLeast(1f)
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0x1B7B8FAD),
-                                Color(0x08384457),
+                                Color(0x18DCE4F2),
+                                Color(0x06303642),
                                 Color.Transparent
                             ),
                             center = lowerCenter,
@@ -136,15 +126,21 @@ fun ThemeBackdropLayer(
         }
 
         AppVisualTheme.NOTHING_DOT -> {
-            val dotBreath by transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 8200, easing = EaseInOutSine),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "dot_ambient_breath"
-            )
+            val dotBreath = if (animationsEnabled) {
+                val transition = rememberInfiniteTransition(label = "dot_ambient_transition")
+                val anim by transition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 8200, easing = EaseInOutSine),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "dot_ambient_breath"
+                )
+                anim
+            } else {
+                0.5f
+            }
 
             Canvas(modifier = modifier.fillMaxSize()) {
                 val w = size.width
@@ -188,15 +184,21 @@ fun ThemeBackdropLayer(
         }
 
         AppVisualTheme.SOLAR_AMBER -> {
-            val solarBreath by transition.animateFloat(
-                initialValue = 0f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 7200, easing = EaseInOutSine),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "solar_horizon_breath"
-            )
+            val solarBreath = if (animationsEnabled) {
+                val transition = rememberInfiniteTransition(label = "solar_ambient_transition")
+                val anim by transition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 7200, easing = EaseInOutSine),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "solar_horizon_breath"
+                )
+                anim
+            } else {
+                0.5f
+            }
 
             Canvas(modifier = modifier.fillMaxSize()) {
                 val w = size.width
@@ -472,16 +474,22 @@ fun ThemedHeroOrbitFrame(
     palette: FocusThemePalette = LocalFocusTheme.current,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val transition = rememberInfiniteTransition(label = "hero_orbit_ambient")
-    val slowPhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6800, easing = EaseInOutSine),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "hero_orbit_phase"
-    )
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val slowPhase = if (animationsEnabled) {
+        val transition = rememberInfiniteTransition(label = "hero_orbit_ambient")
+        val anim by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 6800, easing = EaseInOutSine),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "hero_orbit_phase"
+        )
+        anim
+    } else {
+        0.5f
+    }
 
     Box(
         modifier = modifier,
@@ -494,31 +502,33 @@ fun ThemedHeroOrbitFrame(
 
             when (palette.theme) {
                 AppVisualTheme.LIQUID_GLASS -> {
-                    // Single serene frosted pearl specular orbit ring + twin opposing light glints
+                    // Blown obsidian liquid-glass orbit ring with diagonal studio glints
                     drawCircle(
-                        brush = Brush.sweepGradient(
-                            0.0f to Color.White.copy(alpha = 0.03f),
-                            0.25f to Color.White.copy(alpha = 0.16f + slowPhase * 0.05f),
-                            0.55f to Color.White.copy(alpha = 0.03f),
-                            0.80f to Color(0xFFD5E2F5).copy(alpha = 0.14f),
-                            1.0f to Color.White.copy(alpha = 0.03f)
+                        brush = Brush.linearGradient(
+                            0.00f to Color.White.copy(alpha = 0.28f + slowPhase * 0.06f),
+                            0.28f to Color.White.copy(alpha = 0.05f),
+                            0.55f to Color.White.copy(alpha = 0.02f),
+                            0.82f to Color.White.copy(alpha = 0.06f),
+                            1.00f to Color.White.copy(alpha = 0.20f + slowPhase * 0.05f),
+                            start = Offset(cx - outerR, cy - outerR),
+                            end = Offset(cx + outerR, cy + outerR)
                         ),
                         radius = outerR,
                         center = Offset(cx, cy),
-                        style = Stroke(width = 0.75.dp.toPx())
+                        style = Stroke(width = 0.85.dp.toPx())
                     )
-                    val moteAngles = floatArrayOf(-44f, 136f)
+                    val moteAngles = floatArrayOf(-135f, 45f)
                     moteAngles.forEachIndexed { idx, deg ->
-                        val rad = Math.toRadians(deg + (if (idx == 0) slowPhase * 6f else -slowPhase * 6f).toDouble())
+                        val rad = Math.toRadians(deg + (if (idx == 0) slowPhase * 5f else -slowPhase * 5f).toDouble())
                         val mx = cx + (outerR * cos(rad)).toFloat()
                         val my = cy + (outerR * sin(rad)).toFloat()
                         drawCircle(
-                            color = Color.White.copy(alpha = 0.16f + slowPhase * 0.12f),
+                            color = Color.White.copy(alpha = 0.18f + slowPhase * 0.10f),
                             radius = 3.2.dp.toPx(),
                             center = Offset(mx, my)
                         )
                         drawCircle(
-                            color = Color(0xFFEAF1FC).copy(alpha = 0.76f),
+                            color = Color.White.copy(alpha = 0.88f),
                             radius = 1.2.dp.toPx(),
                             center = Offset(mx, my)
                         )
@@ -624,16 +634,22 @@ fun ThemedTimerRing(
     palette: FocusThemePalette = LocalFocusTheme.current,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val transition = rememberInfiniteTransition(label = "timer_ring_ambient")
-    val ambientPulse by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, easing = EaseInOutSine),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "timer_ring_pulse"
-    )
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val ambientPulse = if (animationsEnabled) {
+        val transition = rememberInfiniteTransition(label = "timer_ring_ambient")
+        val anim by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 3200, easing = EaseInOutSine),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "timer_ring_pulse"
+        )
+        anim
+    } else {
+        0.5f
+    }
 
     Box(
         modifier = modifier.size(size),
@@ -652,12 +668,12 @@ fun ThemedTimerRing(
                         .let { if (clamped > 0f && it == 0) 1 else it }
                     val innerDialR = radius - 10.dp.toPx()
 
-                    // Recessed anodized obsidian hardware dial interior with subtle top-lit sheen
+                    // Recessed machined graphite hardware dial interior with crisp stepped bevel
                     drawCircle(
                         brush = Brush.verticalGradient(
-                            0.0f to Color(0xFF16161C).copy(alpha = 0.84f),
-                            0.55f to Color(0xFF0A0A0D).copy(alpha = 0.90f),
-                            1.0f to Color(0xFF08080A).copy(alpha = 0.92f),
+                            0.0f to palette.surfaceElevated.copy(alpha = 0.92f),
+                            0.55f to palette.surface.copy(alpha = 0.94f),
+                            1.0f to palette.background.copy(alpha = 0.96f),
                             startY = cy - innerDialR,
                             endY = cy + innerDialR
                         ),
@@ -667,7 +683,7 @@ fun ThemedTimerRing(
                     // Subtle overhead soft sheen inside dial
                     drawCircle(
                         brush = Brush.radialGradient(
-                            0.0f to Color.White.copy(alpha = 0.04f),
+                            0.0f to palette.primarySecondary.copy(alpha = 0.055f),
                             0.62f to Color.Transparent,
                             center = Offset(cx, cy - innerDialR * 0.45f),
                             radius = innerDialR * 0.88f
@@ -675,18 +691,18 @@ fun ThemedTimerRing(
                         radius = innerDialR,
                         center = Offset(cx, cy)
                     )
-                    // Subtle neutral machined bevel rim
+                    // Crisp machined bevel rim
                     drawCircle(
                         brush = Brush.verticalGradient(
-                            0.0f to Color.White.copy(alpha = 0.18f),
-                            0.50f to palette.borderHighlight.copy(alpha = 0.62f),
-                            1.0f to palette.border.copy(alpha = 0.82f),
+                            0.0f to palette.primarySecondary.copy(alpha = 0.24f),
+                            0.50f to palette.borderHighlight.copy(alpha = 0.78f),
+                            1.0f to palette.border.copy(alpha = 0.92f),
                             startY = cy - innerDialR,
                             endY = cy + innerDialR
                         ),
                         radius = innerDialR,
                         center = Offset(cx, cy),
-                        style = Stroke(width = 0.85.dp.toPx())
+                        style = Stroke(width = 0.95.dp.toPx())
                     )
 
                     // 4 razor-crisp cardinal index hairlines inside the recessed dial
@@ -755,58 +771,90 @@ fun ThemedTimerRing(
                 }
 
                 AppVisualTheme.LIQUID_GLASS -> {
+                    // Optical Obsidian Liquid Glass Lens Orb
                     val innerLensRadius = radius - 6.dp.toPx()
-                    val sheenOffsetY = (ambientPulse - 0.5f) * innerLensRadius * 0.14f
+                    val sheenOffsetY = (ambientPulse - 0.5f) * innerLensRadius * 0.10f
+                    val tl = Offset(cx - innerLensRadius, cy - innerLensRadius)
+                    val br = Offset(cx + innerLensRadius, cy + innerLensRadius)
 
+                    // 1. Deep crystal-black obsidian body (near-zero milky frost)
                     drawCircle(
                         brush = Brush.verticalGradient(
-                            0.0f to Color(0xFFDCE8FC).copy(alpha = 0.11f + ambientPulse * 0.03f),
-                            0.36f to Color(0xFF0A0D14).copy(alpha = 0.78f),
-                            1.0f to Color(0xFF93A5C2).copy(alpha = 0.065f)
+                            0.00f to Color(0xE80C0F16),
+                            0.38f to Color(0xF005070B),
+                            1.00f to Color(0xF5020305),
+                            startY = tl.y,
+                            endY = br.y
                         ),
                         radius = innerLensRadius,
                         center = Offset(cx, cy)
                     )
 
+                    // 2. Tight top-left curved meniscus reflection highlight
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.07f),
+                                Color.White.copy(alpha = 0.11f + ambientPulse * 0.025f),
+                                Color.White.copy(alpha = 0.02f),
                                 Color.Transparent
                             ),
-                            center = Offset(cx - innerLensRadius * 0.25f, cy - innerLensRadius * 0.38f + sheenOffsetY),
-                            radius = innerLensRadius * 0.72f
+                            center = Offset(cx - innerLensRadius * 0.28f, cy - innerLensRadius * 0.44f + sheenOffsetY),
+                            radius = innerLensRadius * 0.62f
                         ),
                         radius = innerLensRadius,
                         center = Offset(cx, cy)
                     )
 
+                    // 3. Soft inner caustic bevel for true blown-glass depth
                     drawCircle(
-                        brush = Brush.verticalGradient(
-                            0.0f to Color.White.copy(alpha = 0.22f),
-                            0.5f to Color.White.copy(alpha = 0.05f),
-                            1.0f to Color.White.copy(alpha = 0.12f)
+                        brush = Brush.linearGradient(
+                            0.00f to Color.White.copy(alpha = 0.16f),
+                            0.24f to Color.White.copy(alpha = 0.03f),
+                            0.55f to Color.Transparent,
+                            0.80f to Color.White.copy(alpha = 0.03f),
+                            1.00f to Color.White.copy(alpha = 0.11f),
+                            start = tl,
+                            end = br
+                        ),
+                        radius = innerLensRadius - 1.5.dp.toPx(),
+                        center = Offset(cx, cy),
+                        style = Stroke(width = 3.dp.toPx())
+                    )
+
+                    // 4. Razor-sharp diagonal specular studio rim around lens
+                    drawCircle(
+                        brush = Brush.linearGradient(
+                            0.00f to Color.White.copy(alpha = 0.78f),
+                            0.20f to Color.White.copy(alpha = 0.24f),
+                            0.46f to Color.White.copy(alpha = 0.07f),
+                            0.64f to Color.White.copy(alpha = 0.07f),
+                            0.84f to Color.White.copy(alpha = 0.18f),
+                            1.00f to Color.White.copy(alpha = 0.46f),
+                            start = tl,
+                            end = br
                         ),
                         radius = innerLensRadius,
                         center = Offset(cx, cy),
-                        style = Stroke(width = 0.75.dp.toPx())
+                        style = Stroke(width = 1.dp.toPx())
                     )
 
+                    // 5. Recessed hairline progress track
                     val strokeW = 3.6.dp.toPx()
                     drawCircle(
-                        color = Color(0xFFC5D2E8).copy(alpha = 0.11f),
+                        color = Color.White.copy(alpha = 0.09f),
                         radius = radius,
                         center = Offset(cx, cy),
                         style = Stroke(width = strokeW)
                     )
 
+                    // 6. Crisp liquid platinum/silver progress arc
                     if (clamped > 0f) {
                         drawArc(
                             brush = Brush.sweepGradient(
-                                0.0f to Color(0xFF6B7890),
-                                0.45f to Color(0xFFE3ECF9),
-                                0.85f to Color(0xFF9FB0CA),
-                                1.0f to Color(0xFF6B7890)
+                                0.0f to Color(0xFF5D6472),
+                                0.45f to Color(0xFFFFFFFF),
+                                0.85f to Color(0xFFC8D0DE),
+                                1.0f to Color(0xFF5D6472)
                             ),
                             startAngle = -90f,
                             sweepAngle = 360f * clamped,
@@ -820,12 +868,12 @@ fun ThemedTimerRing(
                         val tipX = cx + (radius * cos(tipRad)).toFloat()
                         val tipY = cy + (radius * sin(tipRad)).toFloat()
                         drawCircle(
-                            color = Color(0xFFDDE8FA).copy(alpha = 0.22f + ambientPulse * 0.14f),
-                            radius = (5.8f + ambientPulse * 1.4f).dp.toPx(),
+                            color = Color.White.copy(alpha = 0.26f + ambientPulse * 0.14f),
+                            radius = (6.0f + ambientPulse * 1.4f).dp.toPx(),
                             center = Offset(tipX, tipY)
                         )
                         drawCircle(
-                            color = Color(0xFFF4F8FF),
+                            color = Color.White,
                             radius = 2.6.dp.toPx(),
                             center = Offset(tipX, tipY)
                         )
@@ -959,7 +1007,7 @@ fun ThemedProgressSegments(
                             color = when {
                                 isDone -> palette.primary
                                 isCurrent -> Color(0xFFFF5A62)
-                                else -> Color.White.copy(alpha = 0.26f)
+                                else -> palette.borderHighlight.copy(alpha = 0.72f)
                             },
                             radius = when {
                                 isDone -> 3.0.dp.toPx()
@@ -1068,56 +1116,72 @@ fun ThemeMiniArtPreview(
                     ),
                     style = Stroke(width = 0.8.dp.toPx(), cap = StrokeCap.Round)
                 )
-                // Mini frosted glass lens orb on left
+                // Mini obsidian optical liquid glass lens orb on left
                 val cx = w * 0.26f
                 val cy = h * 0.48f
                 val r = minOf(w, h) * 0.27f
                 drawCircle(
                     brush = Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.16f), Color(0xFF0A0D14))
+                        listOf(Color(0xFF141820), Color(0xFF050609))
                     ),
                     radius = r,
                     center = Offset(cx, cy)
                 )
+                drawCircle(
+                    brush = Brush.linearGradient(
+                        0.0f to Color.White.copy(alpha = 0.72f),
+                        0.45f to Color.White.copy(alpha = 0.10f),
+                        1.0f to Color.White.copy(alpha = 0.42f),
+                        start = Offset(cx - r, cy - r),
+                        end = Offset(cx + r, cy + r)
+                    ),
+                    radius = r,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = 0.9.dp.toPx())
+                )
                 drawArc(
-                    brush = Brush.sweepGradient(listOf(Color(0xFF7B8CA6), Color(0xFFEAF2FF), Color(0xFF7B8CA6))),
+                    brush = Brush.sweepGradient(listOf(Color(0xFF6B7482), Color(0xFFFFFFFF), Color(0xFF6B7482))),
                     startAngle = -90f,
                     sweepAngle = 240f,
                     useCenter = false,
-                    topLeft = Offset(cx - r, cy - r),
-                    size = Size(r * 2f, r * 2f),
-                    style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
+                    topLeft = Offset(cx - r + 1.dp.toPx(), cy - r + 1.dp.toPx()),
+                    size = Size((r - 1.dp.toPx()) * 2f, (r - 1.dp.toPx()) * 2f),
+                    style = Stroke(width = 1.8.dp.toPx(), cap = StrokeCap.Round)
                 )
-                // Mini frosted glass card on right
+                // Mini obsidian glass card on right with diagonal specular rim
                 val cardX = w * 0.48f
                 val cardW = w * 0.44f
                 val cardH = h * 0.50f
                 val cardY = (h - cardH) * 0.46f
                 drawRoundRect(
                     brush = Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.11f), Color(0xCC0D1119))
+                        listOf(Color(0xE010141B), Color(0xF005070B))
                     ),
                     topLeft = Offset(cardX, cardY),
                     size = Size(cardW, cardH),
                     cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx())
                 )
                 drawRoundRect(
-                    brush = Brush.verticalGradient(
-                        listOf(Color.White.copy(alpha = 0.26f), Color.Transparent)
+                    brush = Brush.linearGradient(
+                        0.0f to Color.White.copy(alpha = 0.72f),
+                        0.45f to Color.White.copy(alpha = 0.08f),
+                        1.0f to Color.White.copy(alpha = 0.40f),
+                        start = Offset(cardX, cardY),
+                        end = Offset(cardX + cardW, cardY + cardH)
                     ),
                     topLeft = Offset(cardX, cardY),
                     size = Size(cardW, cardH),
                     cornerRadius = CornerRadius(8.dp.toPx(), 8.dp.toPx()),
-                    style = Stroke(width = 0.8.dp.toPx())
+                    style = Stroke(width = 0.9.dp.toPx())
                 )
                 drawRoundRect(
-                    color = Color(0xFFD5DFEE).copy(alpha = 0.72f),
+                    color = Color(0xFFEAF0FA).copy(alpha = 0.85f),
                     topLeft = Offset(cardX + 8.dp.toPx(), cardY + cardH * 0.34f),
                     size = Size(cardW * 0.56f, 2.8.dp.toPx()),
                     cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
                 )
                 drawRoundRect(
-                    color = Color(0xFF8C9BB4).copy(alpha = 0.38f),
+                    color = Color(0xFF8A93A2).copy(alpha = 0.45f),
                     topLeft = Offset(cardX + 8.dp.toPx(), cardY + cardH * 0.62f),
                     size = Size(cardW * 0.36f, 2.2.dp.toPx()),
                     cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
@@ -1125,7 +1189,7 @@ fun ThemeMiniArtPreview(
             }
 
             AppVisualTheme.NOTHING_DOT -> {
-                // Symmetrical minimal dim red micro-dots along top and bottom edges on OLED black
+                // Symmetrical minimal dim LED micro-dot fade along top and bottom edges
                 val dotPitch = 7.5.dp.toPx()
                 val dotR = 0.68.dp.toPx()
                 val cols = ((w - dotPitch) / dotPitch).toInt().coerceAtLeast(1)

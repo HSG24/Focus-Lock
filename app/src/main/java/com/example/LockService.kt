@@ -1,10 +1,12 @@
 package com.example
 
 import android.animation.ValueAnimator
+import android.app.AlarmManager
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
@@ -112,6 +114,7 @@ import com.example.data.LockAppLayout
 import com.example.data.NotificationBlockerRepository
 import com.example.data.ShareRepository
 import com.example.service.DynamicIslandManager
+import com.example.service.FocusCatEngine
 import com.example.service.LivePillManager
 import com.example.service.ScheduleAlarmScheduler
 import com.example.ui.components.FocusLockEmblem
@@ -158,6 +161,8 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
 
         const val ACTION_MAXIMIZE = "MAXIMIZE"
         const val ACTION_MINIMIZE = "MINIMIZE"
+        private const val ACTION_SCHEDULE_END = "com.example.action.LOCK_SCHEDULE_END"
+        private const val REQ_SCHEDULE_END = 4109
         const val EXTRA_IS_SCHEDULED = "extra_is_scheduled"
         const val EXTRA_SCHEDULE_ID = "extra_schedule_id"
         const val EXTRA_SCHEDULE_NAME = "extra_schedule_name"
@@ -240,6 +245,12 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
     @Volatile
     private var isMinimizedVolatile: Boolean = false
 
+    @Volatile
+    private var isScreenInteractiveVolatile: Boolean = true
+
+    private var isScreenInteractiveState by mutableStateOf(true)
+    private var screenStateReceiver: BroadcastReceiver? = null
+
     private data class ScheduledSuccessPayload(
         val scheduleName: String,
         val durationMs: Long,
@@ -263,12 +274,157 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
     private val serviceJob = SupervisorJob()
     private val scope = CoroutineScope(serviceJob + Dispatchers.IO)
 
+    private fun isDeviceInteractive(): Boolean =
+        runCatching { (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive }.getOrNull() ?: true
+
+    private fun transitionLifecycleToResumed() {
+        when (lifecycleRegistry.currentState) {
+            Lifecycle.State.CREATED -> {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+            }
+            Lifecycle.State.STARTED -> {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun transitionLifecycleToStopped() {
+        when (lifecycleRegistry.currentState) {
+            Lifecycle.State.RESUMED -> {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+            }
+            Lifecycle.State.STARTED -> {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun registerScreenStateReceiver() {
+        if (screenStateReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    Intent.ACTION_SCREEN_OFF -> handleScreenOff()
+                    Intent.ACTION_SCREEN_ON -> handleScreenOn()
+                }
+            }
+        }
+        screenStateReceiver = receiver
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+    }
+
+    private fun unregisterScreenStateReceiver() {
+        screenStateReceiver?.let { receiver ->
+            runCatching { unregisterReceiver(receiver) }
+        }
+        screenStateReceiver = null
+    }
+
+    private fun handleScreenOff() {
+        isScreenInteractiveVolatile = false
+        isScreenInteractiveState = false
+        transitionLifecycleToStopped()
+        FocusCatEngine.setScreenInteractive(false)
+        stopMonitoringForegroundApp()
+        scheduleEndWatchJob?.cancel()
+        scheduleEndWatchJob = null
+        if (isRunning && isScheduledSession && activeScheduleEndTimeMs > 0L) {
+            scheduleEndAlarm(activeScheduleEndTimeMs)
+        }
+    }
+
+    private fun handleScreenOn() {
+        isScreenInteractiveVolatile = true
+        isScreenInteractiveState = true
+        FocusCatEngine.setScreenInteractive(true)
+        transitionLifecycleToResumed()
+        if (isRunning && isMinimizedVolatile) {
+            startMonitoringForegroundApp()
+        }
+        if (isRunning && isScheduledSession && activeScheduleEndTimeMs > 0L) {
+            cancelScheduleEndAlarm()
+            if (System.currentTimeMillis() >= activeScheduleEndTimeMs) {
+                handleScheduledTimerFinished()
+            } else {
+                startScheduledEndWatcher()
+            }
+        }
+    }
+
+    private fun buildScheduleEndPendingIntent(flags: Int): PendingIntent {
+        val intent = Intent(this, LockService::class.java).apply {
+            action = ACTION_SCHEDULE_END
+        }
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(this, REQ_SCHEDULE_END, intent, flags)
+        } else {
+            PendingIntent.getService(this, REQ_SCHEDULE_END, intent, flags)
+        }
+    }
+
+    private fun scheduleEndAlarm(endTimeMs: Long) {
+        if (endTimeMs <= System.currentTimeMillis()) return
+        val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val pi = buildScheduleEndPendingIntent(
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        runCatching {
+            val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                am.canScheduleExactAlarms()
+            } else {
+                true
+            }
+            if (canExact) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endTimeMs, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, endTimeMs, pi)
+            }
+        }
+    }
+
+    private fun cancelScheduleEndAlarm() {
+        val am = getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val intent = Intent(this, LockService::class.java).apply {
+            action = ACTION_SCHEDULE_END
+        }
+        val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            PendingIntent.getForegroundService(
+                this,
+                REQ_SCHEDULE_END,
+                intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+        } else {
+            PendingIntent.getService(
+                this,
+                REQ_SCHEDULE_END,
+                intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+        if (pi != null) {
+            runCatching { am.cancel(pi) }
+            runCatching { pi.cancel() }
+        }
+    }
+
     private fun setMinimized(minimized: Boolean) {
         isMinimizedVolatile = minimized
         isMinimizedNow = minimized
         isMinimizedState.value = minimized
         if (!minimized) {
             hasObservedEssentialAppResume = false
+            stopMonitoringForegroundApp()
+        } else if (isScreenInteractiveVolatile) {
+            startMonitoringForegroundApp()
         }
     }
 
@@ -397,7 +553,8 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
     }
 
     private fun startMonitoringForegroundApp() {
-        monitorJob?.cancel()
+        if (!isMinimizedVolatile || !isScreenInteractiveVolatile) return
+        if (monitorJob?.isActive == true) return
         monitorJob = scope.launch {
             val usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return@launch
             var trackedSessionMinimizeTs = 0L
@@ -410,7 +567,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
             var cachedHomePackages: Set<String> = emptySet()
             var cachedAllowedPackages: Set<String> = emptySet()
 
-            while (isActive) {
+            while (isActive && isMinimizedVolatile && isScreenInteractiveVolatile) {
                 var pollDelayMs = 400L
                 runCatching {
                     if (isMinimizedVolatile) {
@@ -550,11 +707,42 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         super.onCreate()
         savedStateRegistryController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
-        startMonitoringForegroundApp()
+        val interactive = isDeviceInteractive()
+        isScreenInteractiveVolatile = interactive
+        isScreenInteractiveState = interactive
+        FocusCatEngine.setScreenInteractive(interactive)
+        registerScreenStateReceiver()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
+        if (action == ACTION_SCHEDULE_END) {
+            if (isRunning && isScheduledSession && activeScheduleEndTimeMs > 0L && System.currentTimeMillis() >= activeScheduleEndTimeMs) {
+                handleScheduledTimerFinished()
+            } else if (!isRunning && !isShowingSuccessOverlay) {
+                createNotificationChannel()
+                val idleNotification = buildServiceNotification(
+                    title = "Focus Lock",
+                    text = "Finishing scheduled focus session."
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(
+                        1,
+                        idleNotification,
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                        } else {
+                            0
+                        }
+                    )
+                } else {
+                    startForeground(1, idleNotification)
+                }
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            return START_STICKY
+        }
         if (action == "MAXIMIZE" || action == "MINIMIZE") {
             if (waitingForUnlockToShowSuccess || scheduledSuccessUiState.value != null) {
                 return START_STICKY
@@ -588,7 +776,11 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         if (waitingForUnlockToShowSuccess || scheduledSuccessUiState.value != null) {
             cancelPendingSuccessFlow()
         }
-        if (monitorJob?.isActive != true) {
+        val interactive = isDeviceInteractive()
+        isScreenInteractiveVolatile = interactive
+        isScreenInteractiveState = interactive
+        FocusCatEngine.setScreenInteractive(interactive)
+        if (isMinimizedVolatile && interactive && monitorJob?.isActive != true) {
             startMonitoringForegroundApp()
         }
 
@@ -696,8 +888,15 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
         }
 
         if (isScheduledSession && activeScheduleEndTimeMs > 0L) {
-            startScheduledEndWatcher()
+            scheduleEndAlarm(activeScheduleEndTimeMs)
+            if (interactive) {
+                startScheduledEndWatcher()
+            } else {
+                scheduleEndWatchJob?.cancel()
+                scheduleEndWatchJob = null
+            }
         } else {
+            cancelScheduleEndAlarm()
             scheduleEndWatchJob?.cancel()
             scheduleEndWatchJob = null
         }
@@ -733,9 +932,10 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
             startForeground(1, notification)
         }
 
-        if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        if (interactive) {
+            transitionLifecycleToResumed()
+        } else {
+            transitionLifecycleToStopped()
         }
 
         showOverlay()
@@ -993,7 +1193,12 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                 val xpState by FocusXpRepository.observe(this@LockService).collectAsState()
                 val subjectState by FocusSubjectRepository.observe(this@LockService).collectAsState()
                 val iconCache by FocusSettingsRepository.appIconsState.collectAsState()
-                MyApplicationTheme(appTheme = settingsState.appTheme) {
+                val fullColorIconCache by FocusSettingsRepository.fullColorAppIconsState.collectAsState()
+                val activeIconCache = if (settingsState.useDefaultAppIcons) fullColorIconCache else iconCache
+                MyApplicationTheme(
+                    appTheme = settingsState.appTheme,
+                    animationsEnabled = isScreenInteractiveState
+                ) {
                     val minimized by isMinimizedState
                     val scheduledMode by isScheduledUiState
                     val successPayload by scheduledSuccessUiState
@@ -1016,8 +1221,13 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                     } else if (scheduledMode) {
                         val goalMs = settingsState.dailyGoalMinutes.coerceAtLeast(1L) * 60_000L
                         val dailyPct = ((xpState.todayFocusMs.toFloat() / goalMs.toFloat()) * 100f).toInt().coerceIn(0, 999)
-                        LaunchedEffect(settingsState.allowedApps) {
-                            FocusSettingsRepository.preloadAppIcons(this@LockService, settingsState.allowedApps)
+                        LaunchedEffect(settingsState.allowedApps, settingsState.appTheme, settingsState.useDefaultAppIcons) {
+                            FocusSettingsRepository.preloadAppIcons(
+                                context = this@LockService,
+                                apps = settingsState.allowedApps,
+                                theme = settingsState.appTheme,
+                                useDefaultIcons = settingsState.useDefaultAppIcons
+                            )
                         }
                         ScheduledLockScreen(
                             scheduleName = activeScheduleName,
@@ -1030,7 +1240,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                             allowedApps = settingsState.allowedApps,
                             appLayout = settingsState.lockAppLayout,
                             pillButtonSizeDp = settingsState.minimalPillButtonSizeDp,
-                            iconCache = iconCache,
+                            iconCache = activeIconCache,
                             isPreview = false,
                             quizDifficulty = settingsState.quizDifficulty,
                             hapticKeypad = settingsState.hapticKeypad,
@@ -1042,13 +1252,21 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                             },
                             onLaunchApp = { app -> launchAllowedApp(app) },
                             onTimerFinished = { handleScheduledTimerFinished() },
-                            onEmergencyUnlock = { focusedMs -> handleScheduledEmergencyUnlock(focusedMs) }
+                            onEmergencyUnlock = { focusedMs -> handleScheduledEmergencyUnlock(focusedMs) },
+                            baseTodayFocusMs = xpState.todayFocusMs,
+                            dailyGoalMinutes = settingsState.dailyGoalMinutes,
+                            useDefaultAppIcons = settingsState.useDefaultAppIcons
                         )
                     } else {
                         val goalMs = settingsState.dailyGoalMinutes.coerceAtLeast(1L) * 60_000L
                         val dailyPct = ((xpState.todayFocusMs.toFloat() / goalMs.toFloat()) * 100f).toInt().coerceIn(0, 999)
-                        LaunchedEffect(settingsState.allowedApps) {
-                            FocusSettingsRepository.preloadAppIcons(this@LockService, settingsState.allowedApps)
+                        LaunchedEffect(settingsState.allowedApps, settingsState.appTheme, settingsState.useDefaultAppIcons) {
+                            FocusSettingsRepository.preloadAppIcons(
+                                context = this@LockService,
+                                apps = settingsState.allowedApps,
+                                theme = settingsState.appTheme,
+                                useDefaultIcons = settingsState.useDefaultAppIcons
+                            )
                         }
                         ManualLockScreen(
                             dailyGoalPercent = dailyPct,
@@ -1061,7 +1279,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                             autoClearWrongAnswer = settingsState.autoClearWrongPin,
                             quizDifficulty = settingsState.quizDifficulty,
                             sessionStartTimeMs = startTime,
-                            iconCache = iconCache,
+                            iconCache = activeIconCache,
                             activeSubject = subjectState.activeSubject,
                             subjects = subjectState.visibleSubjects,
                             onSelectSubject = { sub ->
@@ -1069,7 +1287,10 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
                             },
                             onLaunchApp = { app -> launchAllowedApp(app) },
                             onUnlock = { stopLock() },
-                            onUnlockWithDuration = { focusedMs -> stopLock(overrideDurationMs = focusedMs) }
+                            onUnlockWithDuration = { focusedMs -> stopLock(overrideDurationMs = focusedMs) },
+                            baseTodayFocusMs = xpState.todayFocusMs,
+                            dailyGoalMinutes = settingsState.dailyGoalMinutes,
+                            useDefaultAppIcons = settingsState.useDefaultAppIcons
                         )
                     }
                 }
@@ -1297,9 +1518,9 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
     private fun startScheduledEndWatcher() {
         scheduleEndWatchJob?.cancel()
         val endMs = activeScheduleEndTimeMs
-        if (endMs <= 0L) return
+        if (endMs <= 0L || !isScreenInteractiveVolatile) return
         scheduleEndWatchJob = scope.launch {
-            while (isActive) {
+            while (isActive && isScreenInteractiveVolatile) {
                 val now = System.currentTimeMillis()
                 if (now >= endMs) {
                     launch(Dispatchers.Main) {
@@ -1315,6 +1536,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
     private fun handleScheduledTimerFinished() {
         if (!isHandlingScheduledCompletion.compareAndSet(false, true)) return
 
+        cancelScheduleEndAlarm()
         scheduleEndWatchJob?.cancel()
         scheduleEndWatchJob = null
         stopMonitoringForegroundApp()
@@ -1372,6 +1594,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
     private fun handleScheduledEmergencyUnlock(focusedDurationMs: Long) {
         if (!isHandlingScheduledCompletion.compareAndSet(false, true)) return
 
+        cancelScheduleEndAlarm()
         scheduleEndWatchJob?.cancel()
         scheduleEndWatchJob = null
         stopMonitoringForegroundApp()
@@ -1488,13 +1711,22 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
             )
         }
 
+        val interactive = isDeviceInteractive()
+        isScreenInteractiveVolatile = interactive
+        isScreenInteractiveState = interactive
+        FocusCatEngine.setScreenInteractive(interactive)
+
         if (overlayContainer == null) {
-            if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {
-                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+            if (interactive) {
+                transitionLifecycleToResumed()
+            } else {
+                transitionLifecycleToStopped()
             }
             showOverlay()
         } else {
+            if (!interactive) {
+                transitionLifecycleToStopped()
+            }
             updateOverlayState(false)
         }
 
@@ -1594,6 +1826,7 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
     private fun stopLock(overrideDurationMs: Long? = null) {
         if (!isStoppingLock.compareAndSet(false, true)) return
 
+        cancelScheduleEndAlarm()
         scheduleEndWatchJob?.cancel()
         scheduleEndWatchJob = null
         successDismissJob?.cancel()
@@ -1640,8 +1873,10 @@ class LockService : Service(), LifecycleOwner, SavedStateRegistryOwner, ViewMode
 
     override fun onDestroy() {
         super.onDestroy()
+        cancelScheduleEndAlarm()
         scheduleEndWatchJob?.cancel()
         successDismissJob?.cancel()
+        unregisterScreenStateReceiver()
         unregisterUnlockReceiver()
         waitingForUnlockToShowSuccess = false
         scheduledSuccessUiState.value = null

@@ -43,6 +43,7 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.CenterFocusWeak
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -63,6 +64,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -132,6 +134,7 @@ import com.example.ui.components.ThemedSettingsSwitchRow
 import com.example.ui.components.WhatsNewBottomSheet
 import com.example.ui.components.WidgetStudioSubPage
 import com.example.ui.components.focusGlassPanel
+import com.example.ui.components.obsidianGlassRim
 import com.example.ui.components.performClockTickHaptic
 import com.example.ui.components.performKeyTapHaptic
 import com.example.ui.components.rememberFocusHaptics
@@ -172,6 +175,7 @@ fun SettingsScreen(
     val coroutineScope = rememberCoroutineScope()
 
     val iconCache by FocusSettingsRepository.appIconsState.collectAsStateWithLifecycle()
+    val fullColorIconCache by FocusSettingsRepository.fullColorAppIconsState.collectAsStateWithLifecycle()
     val xpState by FocusXpRepository.observe(context).collectAsStateWithLifecycle()
     val subjectState by FocusSubjectRepository.observe(context).collectAsStateWithLifecycle()
     val statsState by FocusStatsRepository.observe(context).collectAsStateWithLifecycle()
@@ -249,8 +253,13 @@ fun SettingsScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(settingsState.allowedApps) {
-        FocusSettingsRepository.preloadAppIcons(context, settingsState.allowedApps)
+    LaunchedEffect(settingsState.allowedApps, settingsState.useDefaultAppIcons, palette.theme) {
+        FocusSettingsRepository.preloadAppIcons(
+            context = context,
+            apps = settingsState.allowedApps,
+            theme = palette.theme,
+            useDefaultIcons = settingsState.useDefaultAppIcons
+        )
     }
 
     val goalFormatted = remember(settingsState.dailyGoalMinutes) {
@@ -585,9 +594,16 @@ fun SettingsScreen(
                                     fontWeight = FontWeight.Medium,
                                     color = palette.textSecondary,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(palette.surfaceElevated.copy(alpha = 0.85f), RoundedCornerShape(50))
-                                        .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                        .then(
+                                            if (palette.isLiquidGlass) {
+                                                Modifier.focusGlassPanel(shape = RoundedCornerShape(50), palette = palette, elevated = true, showOrnaments = false)
+                                            } else {
+                                                Modifier
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(palette.surfaceElevated.copy(alpha = 0.85f), RoundedCornerShape(50))
+                                                    .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                            }
+                                        )
                                         .padding(horizontal = 10.dp, vertical = 5.dp)
                                 )
                             }
@@ -949,7 +965,11 @@ fun SettingsScreen(
                         ) {
                             AllowedAppsSection(
                                 allowedApps = settingsState.allowedApps,
-                                iconCache = iconCache,
+                                iconCache = if (settingsState.useDefaultAppIcons) fullColorIconCache else iconCache,
+                                useDefaultAppIcons = settingsState.useDefaultAppIcons,
+                                onToggleDefaultAppIcons = { enabled ->
+                                    FocusSettingsRepository.setUseDefaultAppIcons(context, enabled)
+                                },
                                 onResetDefaults = onResetDefaults,
                                 onRemoveApp = onRemoveApp,
                                 onOpenAddApp = onOpenAddApp
@@ -1035,9 +1055,10 @@ fun SettingsScreen(
     if (showAddAppDialog) {
         AddAllowedAppDialog(
             currentlyAllowed = settingsState.allowedApps,
-            onAddApp = { app ->
+            useDefaultAppIcons = settingsState.useDefaultAppIcons,
+            onAddApps = { apps ->
                 view.performKeyTapHaptic()
-                FocusSettingsRepository.addAllowedApp(context, app)
+                FocusSettingsRepository.addAllowedApps(context, apps)
                 showAddAppDialog = false
             },
             onDismiss = { showAddAppDialog = false }
@@ -1111,9 +1132,22 @@ private fun SettingsStudioTile(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(tileShape)
-            .background(palette.surfaceElevated.copy(alpha = if (palette.isLiquidGlass) 0.56f else 0.82f), tileShape)
-            .border(0.85.dp, palette.border, tileShape)
+            .then(
+                if (palette.isLiquidGlass) {
+                    Modifier.focusGlassPanel(shape = tileShape, palette = palette, elevated = false, showOrnaments = false)
+                } else {
+                    Modifier
+                        .clip(tileShape)
+                        .background(
+                            color = when {
+                                palette.isNothingDot -> palette.surfaceElevated
+                                else -> palette.surfaceElevated.copy(alpha = 0.82f)
+                            },
+                            shape = tileShape
+                        )
+                        .border(0.85.dp, palette.border, tileShape)
+                }
+            )
             .clickable(interactionSource = interaction, indication = null) {
                 haptics.tap()
                 onClick()
@@ -1253,6 +1287,8 @@ private fun AppUpdatesFooter(
 private fun AllowedAppsSection(
     allowedApps: List<AllowedApp>,
     iconCache: Map<String, ImageBitmap>,
+    useDefaultAppIcons: Boolean,
+    onToggleDefaultAppIcons: (Boolean) -> Unit,
     onResetDefaults: () -> Unit,
     onRemoveApp: (String) -> Unit,
     onOpenAddApp: () -> Unit
@@ -1262,6 +1298,20 @@ private fun AllowedAppsSection(
 
     ThemedSettingsSectionCard(title = "ALLOWED APPS (${allowedApps.size})") {
         Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                ThemedSettingsSwitchRow(
+                    title = "Default app icons",
+                    subtitle = "Use original app colors instead of themed icons",
+                    checked = useDefaultAppIcons,
+                    onCheckedChange = onToggleDefaultAppIcons,
+                    testTag = "switch_default_app_icons"
+                )
+            }
+            ThemedDivider(palette = palette)
             if (allowedApps.isEmpty()) {
                 Column(
                     modifier = Modifier
@@ -1332,7 +1382,7 @@ private fun AllowedAppsSection(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(if (palette.isLiquidGlass) Color(0xFF0C0F15) else palette.surface)
+                                    .background(if (palette.isLiquidGlass) palette.modalSurface else palette.surface)
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1344,8 +1394,9 @@ private fun AllowedAppsSection(
                                     iconSize = 18.dp,
                                     containerSize = 36.dp,
                                     shape = iconShape,
-                                    preloadedIcon = iconCache[FocusSettingsRepository.iconCacheKey(app.packageName, palette.theme)],
-                                    loadIfMissing = true
+                                    preloadedIcon = iconCache[FocusSettingsRepository.iconCacheKey(app.packageName, palette.theme, useDefaultAppIcons)],
+                                    loadIfMissing = true,
+                                    useDefaultAppIcons = useDefaultAppIcons
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
@@ -1642,9 +1693,10 @@ private fun DailyGoalDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
-        containerColor = palette.surface,
+        containerColor = palette.modalSurface,
         titleContentColor = palette.textPrimary,
         textContentColor = palette.textSecondary,
+        modifier = Modifier.obsidianGlassRim(RoundedCornerShape(28.dp), palette, elevated = true),
         title = { Text("Daily Focus Goal", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -1662,12 +1714,19 @@ private fun DailyGoalDialog(
                     (1..12).forEach { hours ->
                         val minutes = hours * 60L
                         val isChosen = goalInputText == minutes.toString()
+                        val chipBg = if (isChosen) palette.primary else palette.modalSurfaceElevated
+                        val chipFg = if (isChosen) palette.onPrimary else palette.textPrimary
                         Box(
                             modifier = Modifier
                                 .height(36.dp)
                                 .clip(chipShape)
                                 .background(
-                                    color = if (isChosen) palette.primary else palette.surfaceElevated,
+                                    color = chipBg,
+                                    shape = chipShape
+                                )
+                                .border(
+                                    width = 0.75.dp,
+                                    color = if (isChosen) chipBg else palette.border,
                                     shape = chipShape
                                 )
                                 .clickable {
@@ -1683,7 +1742,7 @@ private fun DailyGoalDialog(
                                 fontFamily = JetBrainsMono,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isChosen) palette.onPrimary else palette.textPrimary
+                                color = chipFg
                             )
                         }
                     }
@@ -1698,6 +1757,17 @@ private fun DailyGoalDialog(
                     label = { Text("Minutes") },
                     singleLine = true,
                     shape = RoundedCornerShape(20.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = palette.primary,
+                        unfocusedBorderColor = palette.borderHighlight,
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary,
+                        focusedLabelColor = palette.primary,
+                        unfocusedLabelColor = palette.textSecondary,
+                        cursorColor = palette.primary,
+                        focusedContainerColor = palette.modalSurfaceElevated,
+                        unfocusedContainerColor = palette.modalSurfaceElevated
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
@@ -1790,14 +1860,17 @@ private fun PermissionStatusRow(
 @Composable
 private fun AddAllowedAppDialog(
     currentlyAllowed: List<AllowedApp>,
-    onAddApp: (AllowedApp) -> Unit,
+    useDefaultAppIcons: Boolean,
+    onAddApps: (List<AllowedApp>) -> Unit,
     onDismiss: () -> Unit
 ) {
     val palette = LocalFocusTheme.current
     val context = LocalContext.current
+    val haptics = rememberFocusHaptics()
     var searchQuery by remember { mutableStateOf("") }
     var installedApps by remember { mutableStateOf<List<InstalledAppInfo>>(emptyList()) }
     var isLoadingApps by remember { mutableStateOf(true) }
+    var selectedApps by remember { mutableStateOf<Map<String, AllowedApp>>(emptyMap()) }
 
     LaunchedEffect(Unit) {
         isLoadingApps = true
@@ -1822,14 +1895,43 @@ private fun AddAllowedAppDialog(
         }
     }
 
+    fun toggleSelection(app: AllowedApp) {
+        haptics.tick()
+        selectedApps = if (selectedApps.containsKey(app.packageName)) {
+            selectedApps - app.packageName
+        } else {
+            selectedApps + (app.packageName to app)
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(28.dp),
-        containerColor = palette.surface,
+        containerColor = palette.modalSurface,
         titleContentColor = palette.textPrimary,
         textContentColor = palette.textSecondary,
+        modifier = Modifier.obsidianGlassRim(RoundedCornerShape(28.dp), palette, elevated = true),
         title = {
-            Text("Add Allowed App", fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Add Allowed Apps", fontWeight = FontWeight.Bold)
+                if (selectedApps.isNotEmpty()) {
+                    Text(
+                        text = "${selectedApps.size} selected",
+                        fontFamily = JetBrainsMono,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.primary,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.primaryContainer)
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
+                    )
+                }
+            }
         },
         text = {
             Column(
@@ -1851,6 +1953,17 @@ private fun AddAllowedAppDialog(
                     },
                     singleLine = true,
                     shape = RoundedCornerShape(50),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = palette.primary,
+                        unfocusedBorderColor = palette.borderHighlight,
+                        focusedTextColor = palette.textPrimary,
+                        unfocusedTextColor = palette.textPrimary,
+                        focusedLeadingIconColor = palette.primary,
+                        unfocusedLeadingIconColor = palette.textSecondary,
+                        cursorColor = palette.primary,
+                        focusedContainerColor = palette.modalSurfaceElevated,
+                        unfocusedContainerColor = palette.modalSurfaceElevated
+                    ),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1886,12 +1999,25 @@ private fun AddAllowedAppDialog(
                                 key = { it.id },
                                 contentType = { "preset_row" }
                             ) { preset ->
+                                val isSelected = selectedApps.containsKey(preset.packageName)
+                                val rowShape = RoundedCornerShape(20.dp)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .clickable { onAddApp(preset) }
-                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                        .clip(rowShape)
+                                        .background(
+                                            if (isSelected) palette.primary.copy(alpha = 0.14f)
+                                            else palette.modalSurfaceElevated,
+                                            rowShape
+                                        )
+                                        .border(
+                                            width = if (isSelected) 1.dp else 0.65.dp,
+                                            color = if (isSelected) palette.primary else palette.border.copy(alpha = 0.55f),
+                                            shape = rowShape
+                                        )
+                                        .clickable { toggleSelection(preset) }
+                                        .padding(horizontal = 10.dp, vertical = 9.dp)
+                                        .testTag("add_app_row_${preset.packageName}"),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
@@ -1902,7 +2028,8 @@ private fun AddAllowedAppDialog(
                                         iconSize = 18.dp,
                                         containerSize = 34.dp,
                                         shape = CircleShape,
-                                        loadIfMissing = false
+                                        loadIfMissing = false,
+                                        useDefaultAppIcons = useDefaultAppIcons
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
@@ -1918,12 +2045,30 @@ private fun AddAllowedAppDialog(
                                             color = palette.textSecondary
                                         )
                                     }
-                                    Icon(
-                                        imageVector = Icons.Outlined.Add,
-                                        contentDescription = "Add ${preset.label}",
-                                        tint = palette.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) palette.primary else Color.Transparent,
+                                                CircleShape
+                                            )
+                                            .border(
+                                                width = 1.25.dp,
+                                                color = if (isSelected) palette.primary else palette.borderHighlight,
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Check,
+                                                contentDescription = "Selected ${preset.label}",
+                                                tint = palette.onPrimary,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1950,23 +2095,37 @@ private fun AddAllowedAppDialog(
                                         isPreset = false
                                     )
                                 }
+                                val isSelected = selectedApps.containsKey(info.packageName)
+                                val rowShape = RoundedCornerShape(20.dp)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(20.dp))
-                                        .clickable { onAddApp(previewAllowedApp) }
-                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                        .clip(rowShape)
+                                        .background(
+                                            if (isSelected) palette.primary.copy(alpha = 0.14f)
+                                            else palette.modalSurfaceElevated,
+                                            rowShape
+                                        )
+                                        .border(
+                                            width = if (isSelected) 1.dp else 0.65.dp,
+                                            color = if (isSelected) palette.primary else palette.border.copy(alpha = 0.55f),
+                                            shape = rowShape
+                                        )
+                                        .clickable { toggleSelection(previewAllowedApp) }
+                                        .padding(horizontal = 10.dp, vertical = 9.dp)
+                                        .testTag("add_app_row_${info.packageName}"),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     AllowedAppIconBadge(
                                         app = previewAllowedApp,
                                         tint = palette.primary,
-                                        badgeBackground = palette.surfaceElevated,
+                                        badgeBackground = palette.modalSurface,
                                         iconSize = 18.dp,
                                         containerSize = 34.dp,
                                         shape = CircleShape,
-                                        loadIfMissing = true
+                                        loadIfMissing = true,
+                                        useDefaultAppIcons = useDefaultAppIcons
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
@@ -1986,12 +2145,30 @@ private fun AddAllowedAppDialog(
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    Icon(
-                                        imageVector = Icons.Outlined.Add,
-                                        contentDescription = "Add ${info.label}",
-                                        tint = palette.primary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) palette.primary else Color.Transparent,
+                                                CircleShape
+                                            )
+                                            .border(
+                                                width = 1.25.dp,
+                                                color = if (isSelected) palette.primary else palette.borderHighlight,
+                                                shape = CircleShape
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Check,
+                                                contentDescription = "Selected ${info.label}",
+                                                tint = palette.onPrimary,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         } else if (missingPresets.isEmpty()) {
@@ -2009,8 +2186,24 @@ private fun AddAllowedAppDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Done", color = palette.primary)
+            SettingsActionButton(
+                text = "Add (${selectedApps.size})",
+                style = SettingsButtonStyle.PRIMARY,
+                enabled = selectedApps.isNotEmpty(),
+                onClick = {
+                    haptics.confirm()
+                    onAddApps(selectedApps.values.toList())
+                },
+                modifier = Modifier.width(126.dp),
+                testTag = "confirm_add_allowed_apps_button"
+            )
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.testTag("cancel_add_allowed_apps_button")
+            ) {
+                Text("Cancel", color = palette.textSecondary)
             }
         }
     )

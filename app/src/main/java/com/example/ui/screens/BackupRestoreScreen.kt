@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +76,7 @@ import com.example.ui.components.ThemeScenicBackdropOverlay
 import com.example.ui.components.ThemeScenicVignetteFooter
 import com.example.ui.components.ThemedDivider
 import com.example.ui.components.focusGlassPanel
+import com.example.ui.components.obsidianGlassRim
 import com.example.ui.components.rememberFocusHaptics
 import com.example.ui.theme.JetBrainsMono
 import com.example.ui.theme.LocalFocusTheme
@@ -417,6 +419,7 @@ fun BackupRestoreScreen(
                                 }
                             },
                             shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, palette.borderHighlight),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
@@ -499,6 +502,7 @@ fun BackupRestoreScreen(
                                 }
                             },
                             shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, palette.borderHighlight),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
@@ -540,6 +544,8 @@ fun BackupRestoreScreen(
                                     colors = OutlinedTextFieldDefaults.colors(
                                         focusedBorderColor = palette.primary,
                                         unfocusedBorderColor = palette.borderHighlight,
+                                        focusedContainerColor = palette.surfaceElevated,
+                                        unfocusedContainerColor = palette.surface,
                                         focusedTextColor = palette.textPrimary,
                                         unfocusedTextColor = palette.textPrimary
                                     ),
@@ -600,9 +606,11 @@ fun BackupRestoreScreen(
         }
         AlertDialog(
             onDismissRequest = { pendingRestorePreview = null },
-            containerColor = palette.surface,
+            shape = RoundedCornerShape(28.dp),
+            containerColor = palette.modalSurface,
             titleContentColor = palette.textPrimary,
             textContentColor = palette.textSecondary,
+            modifier = Modifier.obsidianGlassRim(RoundedCornerShape(28.dp), palette, elevated = true),
             title = {
                 Text(
                     text = "Restore FocusLock Backup?",
@@ -612,24 +620,34 @@ fun BackupRestoreScreen(
                 )
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         text = "This will replace your current settings, stats, XP, schedules, and quiz memory with the backup below:",
                         fontSize = 13.sp,
                         color = palette.textSecondary
                     )
-                    Text(
-                        text = "• Exported: $exportedDateLabel (v${preview.appVersion})\n" +
-                            "• Sessions: ${preview.sessionCount} (${FocusStatsRepository.formatDurationShort(preview.totalFocusMs)})\n" +
-                            "• Schedules: ${preview.scheduleCount}\n" +
-                            "• Allowed Apps: ${preview.allowedAppsCount}\n" +
-                            "• Total XP: ${preview.totalXp}\n" +
-                            "• Quiz Memory: ${preview.quizHistoryCount} questions",
-                        fontFamily = JetBrainsMono,
-                        fontSize = 11.5.sp,
-                        lineHeight = 18.sp,
-                        color = palette.textPrimary
-                    )
+                    val summaryShape = RoundedCornerShape(16.dp)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(summaryShape)
+                            .background(palette.modalSurfaceElevated, summaryShape)
+                            .border(1.dp, palette.border, summaryShape)
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        Text(
+                            text = "• Exported: $exportedDateLabel (v${preview.appVersion})\n" +
+                                "• Sessions: ${preview.sessionCount} (${FocusStatsRepository.formatDurationShort(preview.totalFocusMs)})\n" +
+                                "• Schedules: ${preview.scheduleCount}\n" +
+                                "• Allowed Apps: ${preview.allowedAppsCount}\n" +
+                                "• Total XP: ${preview.totalXp}\n" +
+                                "• Quiz Memory: ${preview.quizHistoryCount} questions",
+                            fontFamily = JetBrainsMono,
+                            fontSize = 11.5.sp,
+                            lineHeight = 18.sp,
+                            color = palette.textPrimary
+                        )
+                    }
                 }
             },
             confirmButton = {

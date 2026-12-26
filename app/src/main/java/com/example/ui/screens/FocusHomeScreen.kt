@@ -344,7 +344,18 @@ fun FocusHomeScreen(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(50))
                                         .background(
-                                            (if (goalMet) palette.success else palette.primary).copy(alpha = 0.12f)
+                                            (if (goalMet) palette.success else palette.primary).copy(
+                                                alpha = if (palette.isLiquidGlass) 0.14f else 0.12f
+                                            )
+                                        )
+                                        .then(
+                                            if (palette.isLiquidGlass) {
+                                                Modifier.border(
+                                                    0.75.dp,
+                                                    (if (goalMet) palette.success else Color.White).copy(alpha = 0.28f),
+                                                    RoundedCornerShape(50)
+                                                )
+                                            } else Modifier
                                         )
                                         .padding(horizontal = 10.dp, vertical = 3.dp)
                                 ) {
@@ -656,32 +667,34 @@ private fun SlideOrTapFocusPill(
             .clip(pillShape)
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF15151C), Color(0xFF0D0D12))
+                    colors = listOf(palette.surfaceElevated, palette.surface)
                 ),
                 pillShape
             )
             .drawWithCache {
-                val strokeW = 0.9.dp.toPx()
-                val dotR = 1.dp.toPx()
+                val strokeW = 1.dp.toPx()
+                val dotR = 1.15.dp.toPx()
                 val step = 7.dp.toPx()
                 onDrawWithContent {
                     val corner = CornerRadius(size.height / 2f, size.height / 2f)
-                    // Subtle top anodized catch across track
+                    // Subtle top machined catch across track
                     drawRoundRect(
                         brush = Brush.verticalGradient(
-                            0.0f to Color.White.copy(alpha = 0.045f),
+                            0.0f to palette.primarySecondary.copy(alpha = 0.055f),
                             0.45f to Color.Transparent,
                             1.0f to Color.Transparent
                         ),
                         cornerRadius = corner
                     )
-                    // Subtle Nothing dotted guide rail across right half of slider track
+                    // Crisp Nothing dotted guide rail across right half of slider track
                     val y = size.height / 2f
                     var x = size.width * 0.72f
-                    while (x < size.width - 16.dp.toPx()) {
+                    val endX = size.width - 16.dp.toPx()
+                    while (x < endX) {
+                        val isEndDot = x + step >= endX
                         drawCircle(
-                            color = palette.textPrimary.copy(alpha = 0.14f),
-                            radius = dotR,
+                            color = if (isEndDot) palette.primary.copy(alpha = 0.85f) else palette.textSecondary.copy(alpha = 0.28f),
+                            radius = if (isEndDot) 1.5.dp.toPx() else dotR,
                             center = Offset(x, y)
                         )
                         x += step
@@ -689,9 +702,9 @@ private fun SlideOrTapFocusPill(
                     drawContent()
                     drawRoundRect(
                         brush = Brush.verticalGradient(
-                            0.0f to Color.White.copy(alpha = 0.16f),
-                            0.45f to palette.borderHighlight.copy(alpha = 0.72f),
-                            1.0f to palette.border.copy(alpha = 0.85f)
+                            0.0f to palette.borderHighlight.copy(alpha = 0.90f),
+                            0.45f to palette.border.copy(alpha = 0.95f),
+                            1.0f to palette.border.copy(alpha = 0.90f)
                         ),
                         cornerRadius = corner,
                         style = Stroke(width = strokeW)
@@ -700,7 +713,7 @@ private fun SlideOrTapFocusPill(
             }
         else -> Modifier
             .clip(pillShape)
-            .background(Color(0xFF13100B), pillShape)
+            .background(palette.surface, pillShape)
             .drawWithCache {
                 val strokeW = 0.9.dp.toPx()
                 onDrawWithContent {
@@ -811,11 +824,19 @@ private fun SlideOrTapFocusPill(
                         Modifier
                             .background(
                                 Brush.verticalGradient(
-                                    colors = listOf(Color(0xECE4E9F1), Color(0xDABEC6D2))
+                                    colors = listOf(Color(0xFFF6F8FC), Color(0xFFD5DCE8))
                                 ),
                                 CircleShape
                             )
-                            .border(0.9.dp, Color.White.copy(alpha = 0.72f), CircleShape)
+                            .border(
+                                1.dp,
+                                Brush.linearGradient(
+                                    0.0f to Color.White,
+                                    0.5f to Color.White.copy(alpha = 0.45f),
+                                    1.0f to Color(0xFF9BA5B6)
+                                ),
+                                CircleShape
+                            )
                     } else {
                         Modifier
                             .background(palette.primary, CircleShape)

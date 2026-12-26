@@ -79,9 +79,10 @@ fun UpdateBottomSheet(
             if (!isDownloading) onDismiss()
         },
         sheetState = sheetState,
-        containerColor = if (palette.isLiquidGlass) Color(0xFA090B10) else palette.surface,
+        containerColor = palette.modalSurface,
         contentColor = palette.textPrimary,
-        scrimColor = Color.Black.copy(alpha = 0.76f),
+        scrimColor = palette.modalScrim,
+        modifier = Modifier.obsidianGlassRim(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), palette, elevated = true),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -182,7 +183,8 @@ fun UpdateBottomSheet(
                 is UpdateUiState.NeedsInstallPermission -> {
                     Surface(
                         shape = RoundedCornerShape(24.dp),
-                        color = palette.primaryContainer.copy(alpha = 0.78f),
+                        color = palette.modalSurfaceElevated,
+                        border = BorderStroke(1.dp, palette.primaryBorderTint),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -251,7 +253,7 @@ fun UpdateBottomSheet(
                                 .fillMaxWidth()
                                 .height(8.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(palette.surfaceElevated)
+                                .background(palette.modalSurfaceElevated)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -271,13 +273,14 @@ fun UpdateBottomSheet(
                 is UpdateUiState.Error -> {
                     Surface(
                         shape = RoundedCornerShape(24.dp),
-                        color = palette.primaryContainer,
+                        color = palette.modalSurfaceElevated,
+                        border = BorderStroke(1.dp, palette.error.copy(alpha = 0.45f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = updateState.message,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = palette.primary,
+                            color = palette.error,
                             modifier = Modifier.padding(14.dp)
                         )
                     }
@@ -364,7 +367,8 @@ fun UpdateBottomSheet(
                 is UpdateUiState.Downloading -> {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = palette.surfaceElevated,
+                        color = palette.modalSurfaceElevated,
+                        border = BorderStroke(1.dp, palette.border),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)

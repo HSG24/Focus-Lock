@@ -65,16 +65,20 @@ fun RestrictedSettingsVisualGuideCard(
     val palette = LocalFocusTheme.current
     var expanded by rememberSaveable { mutableStateOf(defaultExpanded) }
 
-    val cardBg = Color(0xFF101014)
-    val innerBg = Color(0xFF16161B)
+    val cardBg = if (palette.isLiquidGlass) palette.modalSurface else Color(0xFF101014)
+    val innerBg = if (palette.isLiquidGlass) palette.modalSurfaceElevated else Color(0xFF16161B)
     val accent = palette.primary
+    val textPrimary = palette.textPrimary
+    val textSecondary = palette.textSecondary
+    val cardBorder = accent.copy(alpha = 0.28f)
+    val innerBorder = palette.borderHighlight.copy(alpha = 0.45f)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(cardBg)
-            .border(0.75.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(18.dp))
+            .border(0.75.dp, cardBorder, RoundedCornerShape(18.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -115,13 +119,13 @@ fun RestrictedSettingsVisualGuideCard(
                     text = "If Android blocks Accessibility or Alerts",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White
+                    color = textPrimary
                 )
             }
             Icon(
                 imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                 contentDescription = null,
-                tint = Color(0xFFA1A1AA),
+                tint = textSecondary,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -138,12 +142,18 @@ fun RestrictedSettingsVisualGuideCard(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(14.dp))
                         .background(innerBg)
-                        .border(0.6.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
+                        .border(if (palette.isNothingDot) 1.dp else 0.6.dp, innerBorder, RoundedCornerShape(14.dp))
                         .padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    AppInfoMenuWireframe(accent = accent)
+                    AppInfoMenuWireframe(
+                        accent = accent,
+                        frameBg = palette.background,
+                        frameBorder = palette.borderHighlight,
+                        popupBg = palette.surfaceElevated,
+                        lineColor = textPrimary
+                    )
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -153,13 +163,13 @@ fun RestrictedSettingsVisualGuideCard(
                             fontFamily = JetBrainsMono,
                             fontSize = 9.sp,
                             letterSpacing = 0.9.sp,
-                            color = Color(0xFF9CA3AF)
+                            color = textSecondary
                         )
                         Text(
                             text = "Android only reveals \"Allow restricted settings\" under the App Info top-right ⋮ menu AFTER you tap a blocked permission toggle once.",
                             fontSize = 11.5.sp,
                             lineHeight = 16.sp,
-                            color = Color(0xFFD1D5DB)
+                            color = textPrimary.copy(alpha = 0.88f)
                         )
                     }
                 }
@@ -213,7 +223,7 @@ fun RestrictedSettingsVisualGuideCard(
                         text = "Open App Info",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = Color.White
+                        color = textPrimary
                     )
                 }
             }
@@ -228,6 +238,7 @@ private fun RestrictedStepRow(
     title: String,
     detail: String
 ) {
+    val palette = LocalFocusTheme.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -254,40 +265,46 @@ private fun RestrictedStepRow(
                 text = title,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White
+                color = palette.textPrimary
             )
             Text(
                 text = detail,
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp,
-                color = Color(0xFF9CA3AF)
+                color = palette.textSecondary
             )
         }
     }
 }
 
 @Composable
-private fun AppInfoMenuWireframe(accent: Color) {
+private fun AppInfoMenuWireframe(
+    accent: Color,
+    frameBg: Color,
+    frameBorder: Color,
+    popupBg: Color,
+    lineColor: Color
+) {
     Box(
         modifier = Modifier
             .size(width = 76.dp, height = 74.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF0A0A0D))
-            .border(0.75.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(10.dp))
+            .background(frameBg)
+            .border(0.75.dp, frameBorder.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
             val w = size.width
             val h = size.height
             // Header bar line
             drawLine(
-                color = Color.White.copy(alpha = 0.12f),
+                color = lineColor.copy(alpha = 0.14f),
                 start = Offset(0f, h * 0.30f),
                 end = Offset(w, h * 0.30f),
                 strokeWidth = 1.dp.toPx()
             )
             // Back arrow placeholder & "App info" pill
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.18f),
+                color = lineColor.copy(alpha = 0.22f),
                 topLeft = Offset(w * 0.12f, h * 0.11f),
                 size = Size(w * 0.42f, h * 0.08f),
                 cornerRadius = CornerRadius(4f, 4f)
@@ -307,7 +324,7 @@ private fun AppInfoMenuWireframe(accent: Color) {
             )
             // Popup dropdown preview
             drawRoundRect(
-                color = Color(0xFF1C1C23),
+                color = popupBg,
                 topLeft = Offset(w * 0.24f, h * 0.34f),
                 size = Size(w * 0.68f, h * 0.32f),
                 cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
@@ -320,7 +337,7 @@ private fun AppInfoMenuWireframe(accent: Color) {
                 style = Stroke(width = 0.9.dp.toPx())
             )
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.78f),
+                color = lineColor.copy(alpha = 0.82f),
                 topLeft = Offset(w * 0.31f, h * 0.46f),
                 size = Size(w * 0.52f, h * 0.08f),
                 cornerRadius = CornerRadius(3f, 3f)

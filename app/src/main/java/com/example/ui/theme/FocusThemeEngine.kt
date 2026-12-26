@@ -1,6 +1,7 @@
 package com.example.ui.theme
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
@@ -32,7 +33,7 @@ enum class AppVisualTheme(
 
     companion object {
         fun fromIdOrName(raw: String?): AppVisualTheme {
-            if (raw.isNullOrBlank()) return NOTHING_DOT
+            if (raw.isNullOrBlank()) return LIQUID_GLASS
             val normalized = raw.trim().lowercase()
             return when (normalized) {
                 "nothing_crimson", "nothingcrimson" -> NOTHING_DOT
@@ -41,7 +42,7 @@ enum class AppVisualTheme(
                 else -> entries.firstOrNull {
                     it.name.equals(normalized, ignoreCase = true) ||
                         it.id.equals(normalized, ignoreCase = true)
-                } ?: NOTHING_DOT
+                } ?: LIQUID_GLASS
             }
         }
     }
@@ -53,6 +54,9 @@ data class FocusThemePalette(
     val background: Color,
     val surface: Color,
     val surfaceElevated: Color,
+    val modalSurface: Color = surface,
+    val modalSurfaceElevated: Color = surfaceElevated,
+    val modalScrim: Color = Color(0x94000000),
     val pillGlassFill: Color,
     val border: Color,
     val borderHighlight: Color,
@@ -84,6 +88,9 @@ data class FocusThemePalette(
             background = Color(0xFF000000),
             surface = Color(0xFF101015),
             surfaceElevated = Color(0xFF181820),
+            modalSurface = Color(0xFF101015),
+            modalSurfaceElevated = Color(0xFF181820),
+            modalScrim = Color(0x94000000),
             pillGlassFill = Color(0xE8111117),
             border = Color(0xFF282832),
             borderHighlight = Color(0xFF3E3E4C),
@@ -106,21 +113,24 @@ data class FocusThemePalette(
 
         val LiquidGlass = FocusThemePalette(
             theme = AppVisualTheme.LIQUID_GLASS,
-            background = Color(0xFF020305),
-            surface = Color(0x9E10141D),
-            surfaceElevated = Color(0xB8181E2B),
-            pillGlassFill = Color(0x74161A22),
-            border = Color(0x2AFFFFFF),
-            borderHighlight = Color(0x52FFFFFF),
-            primary = Color(0xFFD5DFEE),
-            primarySecondary = Color(0xFF93A0B4),
-            primaryDeep = Color(0xFF475266),
-            primaryGlow = Color(0xFF141924),
-            primaryContainer = Color(0xFF19202D),
-            primaryBorderTint = Color(0x38CFD8E6),
-            onPrimary = Color(0xFF07090D),
-            textPrimary = Color(0xFFF2F5FA),
-            textSecondary = Color(0xFF9EA8BA),
+            background = Color(0xFF010203),
+            surface = Color(0x9407090D),
+            surfaceElevated = Color(0xBA0B0E14),
+            modalSurface = Color(0xF2080A0F),
+            modalSurfaceElevated = Color(0xF70C0F16),
+            modalScrim = Color(0xB3000000),
+            pillGlassFill = Color(0x88090B10),
+            border = Color(0x28FFFFFF),
+            borderHighlight = Color(0x70FFFFFF),
+            primary = Color(0xFFE6ECF7),
+            primarySecondary = Color(0xFF9EA8B8),
+            primaryDeep = Color(0xFF3E4756),
+            primaryGlow = Color(0xFF0F131B),
+            primaryContainer = Color(0xFF131720),
+            primaryBorderTint = Color(0x4DFFFFFF),
+            onPrimary = Color(0xFF050608),
+            textPrimary = Color(0xFFF7F9FC),
+            textSecondary = Color(0xFFA0A8B6),
             success = Color(0xFF4EE0B5),
             warning = Color(0xFFF0C674),
             displayFont = PlusJakartaSans,
@@ -134,6 +144,9 @@ data class FocusThemePalette(
             background = Color(0xFF070604),
             surface = Color(0xFF13110C),
             surfaceElevated = Color(0xFF1E1A12),
+            modalSurface = Color(0xF716130D),
+            modalSurfaceElevated = Color(0xFA221D14),
+            modalScrim = Color(0x94000000),
             pillGlassFill = Color(0xEE14110C),
             border = Color(0xFF2D271C),
             borderHighlight = Color(0xFF473D2C),
@@ -162,4 +175,5 @@ data class FocusThemePalette(
     }
 }
 
-val LocalFocusTheme = staticCompositionLocalOf { FocusThemePalette.NothingDot }
+val LocalFocusTheme = staticCompositionLocalOf { FocusThemePalette.LiquidGlass }
+val LocalAnimationsEnabled = compositionLocalOf { true }

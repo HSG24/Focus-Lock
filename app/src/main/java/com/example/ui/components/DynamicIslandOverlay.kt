@@ -114,6 +114,7 @@ import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.DotGothic16
 import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalAnimationsEnabled
 import com.example.ui.theme.LocalFocusTheme
 import com.example.ui.theme.PlusJakartaSans
 import kotlinx.coroutines.delay
@@ -328,9 +329,12 @@ fun DynamicIslandSmallOnlyRoot(
     val needsSecondTicker = uiState.activeKind == ActiveIslandKind.ESSENTIAL_APP ||
         uiState.activeKind == ActiveIslandKind.SCHEDULE_WARNING ||
         uiState.activeKind == ActiveIslandKind.SETTINGS_PREVIEW
+    val animationsEnabled = LocalAnimationsEnabled.current
 
-    LaunchedEffect(needsSecondTicker) {
+    LaunchedEffect(needsSecondTicker, animationsEnabled) {
         if (!needsSecondTicker) return@LaunchedEffect
+        nowMs = System.currentTimeMillis()
+        if (!animationsEnabled) return@LaunchedEffect
         while (true) {
             nowMs = System.currentTimeMillis()
             delay(1_000L)
@@ -522,9 +526,12 @@ fun DynamicIslandExpandedOnlyRoot(
     val needsSecondTicker = uiState.activeKind == ActiveIslandKind.SCHEDULE_WARNING ||
         uiState.activeKind == ActiveIslandKind.SETTINGS_PREVIEW ||
         uiState.activeKind == ActiveIslandKind.ESSENTIAL_APP
+    val animationsEnabled = LocalAnimationsEnabled.current
 
-    LaunchedEffect(needsSecondTicker) {
+    LaunchedEffect(needsSecondTicker, animationsEnabled) {
         if (!needsSecondTicker) return@LaunchedEffect
+        nowMs = System.currentTimeMillis()
+        if (!animationsEnabled) return@LaunchedEffect
         while (true) {
             nowMs = System.currentTimeMillis()
             delay(1_000L)
@@ -1538,7 +1545,7 @@ private fun ExpandedLargeIslandOverlay(
         val visualFade = (posP / 0.45f).coerceIn(0f, 1f)
         val capsuleFill = lerp(
             Color.Black,
-            if (isQuizJudge) Color(0xFA030305) else spec.largeCardFill,
+            if (isQuizJudge) spec.largeCardFill else spec.largeCardFill,
             visualFade
         )
 

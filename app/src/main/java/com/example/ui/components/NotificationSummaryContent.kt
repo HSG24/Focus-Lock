@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -78,7 +79,8 @@ fun BlockedNotificationSummaryContent(
     palette: FocusThemePalette = LocalFocusTheme.current,
     maxListHeight: Dp = 420.dp,
     headerIconSize: Dp = 38.dp,
-    trailingHeaderAction: (@Composable () -> Unit)? = null
+    trailingHeaderAction: (@Composable () -> Unit)? = null,
+    useDefaultAppIcons: Boolean = FocusSettingsRepository.observe(LocalContext.current).collectAsState().value.useDefaultAppIcons
 ) {
     val haptics = rememberFocusHaptics()
     val groups = blockerState.groupedLastSummary
@@ -211,6 +213,7 @@ fun BlockedNotificationSummaryContent(
                     group = group,
                     palette = palette,
                     isExpanded = isExpanded,
+                    useDefaultAppIcons = useDefaultAppIcons,
                     onToggleExpand = {
                         haptics.tick()
                         expandedPackages = if (group.packageName in expandedPackages) {
@@ -275,18 +278,32 @@ fun BlockedAppGroupCard(
     group: BlockedAppGroup,
     palette: FocusThemePalette = LocalFocusTheme.current,
     isExpanded: Boolean,
-    onToggleExpand: () -> Unit
+    onToggleExpand: () -> Unit,
+    useDefaultAppIcons: Boolean = FocusSettingsRepository.observe(LocalContext.current).collectAsState().value.useDefaultAppIcons
 ) {
     val context = LocalContext.current
     val timeFormat = remember { SimpleDateFormat("h:mm a", Locale.getDefault()) }
 
     val iconBitmap by produceState<ImageBitmap?>(
-        initialValue = FocusSettingsRepository.getCachedAppIconBitmap(group.packageName),
-        key1 = group.packageName
+        initialValue = FocusSettingsRepository.getCachedAppIconBitmap(
+            packageName = group.packageName,
+            theme = palette.theme,
+            useDefaultIcons = useDefaultAppIcons
+        ),
+        key1 = group.packageName,
+        key2 = palette.theme,
+        key3 = useDefaultAppIcons
     ) {
-        if (value == null) {
-            value = FocusSettingsRepository.loadAppIconBitmapAsync(context, group.packageName)
-        }
+        value = FocusSettingsRepository.getCachedAppIconBitmap(
+            packageName = group.packageName,
+            theme = palette.theme,
+            useDefaultIcons = useDefaultAppIcons
+        ) ?: FocusSettingsRepository.loadAppIconBitmapAsync(
+            context = context,
+            packageName = group.packageName,
+            theme = palette.theme,
+            useDefaultIcons = useDefaultAppIcons
+        )
     }
 
     val previewItems = remember(group.items) { group.items.take(COLLAPSED_NOTIFICATION_LIMIT) }
@@ -332,8 +349,8 @@ fun BlockedAppGroupCard(
                         bitmap = iconBitmap!!,
                         contentDescription = group.appLabel,
                         contentScale = ContentScale.Crop,
-                        colorFilter = ColorFilter.tint(palette.primary, BlendMode.SrcIn),
-                        modifier = Modifier.size(18.dp).clip(CircleShape)
+                        colorFilter = if (useDefaultAppIcons) null else ColorFilter.tint(palette.primary, BlendMode.SrcIn),
+                        modifier = Modifier.size(if (useDefaultAppIcons) 20.dp else 18.dp).clip(CircleShape)
                     )
                 } else {
                     Icon(

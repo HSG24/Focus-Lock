@@ -54,6 +54,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.data.FocusOnboardingRepository
 import com.example.data.FocusSettingsRepository
 import com.example.data.FocusStatsRepository
@@ -236,13 +237,15 @@ class MainActivity : ComponentActivity() {
             var showShare by remember { mutableStateOf(false) }
             var showBackupRestore by remember { mutableStateOf(false) }
 
-            // Foreground schedule watcher: guarantees exact-second scheduled lock start & heads-up updates
-            LaunchedEffect(Unit) {
-                while (true) {
-                    ScheduleAlarmScheduler.triggerActiveScheduleIfDue(context)
-                    DynamicIslandManager.refreshActiveScheduleWarning(context)
-                    LivePillManager.refreshActiveScheduleWarning(context)
-                    kotlinx.coroutines.delay(1_000L)
+            // Foreground schedule watcher: runs only while Activity is STARTED so backgrounding burns zero wakeups
+            LaunchedEffect(lifecycleOwner) {
+                lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    while (true) {
+                        ScheduleAlarmScheduler.triggerActiveScheduleIfDue(context)
+                        DynamicIslandManager.refreshActiveScheduleWarning(context)
+                        LivePillManager.refreshActiveScheduleWarning(context)
+                        kotlinx.coroutines.delay(1_000L)
+                    }
                 }
             }
             var shareInitialDateMs by remember { mutableStateOf<Long?>(null) }
@@ -357,9 +360,13 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Pre-decode theme-independent monochrome app icon masks once on Dispatchers.IO
-            LaunchedEffect(settingsState.allowedApps) {
-                FocusSettingsRepository.preloadAppIcons(context, settingsState.allowedApps)
+            // Pre-decode app icon masks (or full-color icons when enabled) on Dispatchers.IO
+            LaunchedEffect(settingsState.allowedApps, settingsState.useDefaultAppIcons) {
+                FocusSettingsRepository.preloadAppIcons(
+                    context = context,
+                    apps = settingsState.allowedApps,
+                    useDefaultIcons = settingsState.useDefaultAppIcons
+                )
             }
 
             // Resume APK download automatically after granting unknown-sources permission

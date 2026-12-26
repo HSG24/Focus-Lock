@@ -36,27 +36,67 @@ data class WhatsNewRelease(
  * and increment [CURRENT_RELEASE_ID].
  */
 object FocusWhatsNewCatalog {
-    const val CURRENT_RELEASE_ID = 39
+    const val CURRENT_RELEASE_ID = 40
 
     val releases: List<WhatsNewRelease> = listOf(
         WhatsNewRelease(
-            releaseId = 39,
+            releaseId = 40,
             versionLabel = "Latest Update",
-            headline = "In-Place Morphing +more Apps Menu & Whole-Hour XP",
+            headline = "Sharper Obsidian Glass & Zero Icon Blobs",
             summary = "",
             items = listOf(
                 WhatsNewItem(
-                    title = "In-place iOS-style morphing +more menu expanding from the button to show remaining apps",
+                    title = "Upgraded Glass to a cleaner obsidian look with sharper edges",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Split Chips only on lock screen capped at 4 blocks (no tray selector settings)",
+                    title = "Made Glass the default theme right out of the box",
                     description = "",
                     category = WhatsNewCategory.NEW
                 ),
                 WhatsNewItem(
-                    title = "Fixed XP to award 60 XP only after each full completed hour across sessions",
+                    title = "Let you pick multiple allowed apps at once instead of one by one",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Added a default app icons toggle right inside Allowed Apps",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Made the Share recap image truly full-screen with no awkward top gap",
+                    description = "",
+                    category = WhatsNewCategory.NEW
+                ),
+                WhatsNewItem(
+                    title = "Fixed peak focus time math so 9–10 actually beats 8–9 when it should",
+                    description = "",
+                    category = WhatsNewCategory.FIX
+                ),
+                WhatsNewItem(
+                    title = "Stopped Glass menus and boxes from showing everything hiding behind them",
+                    description = "",
+                    category = WhatsNewCategory.FIX
+                ),
+                WhatsNewItem(
+                    title = "Fixed daily goal % on the Lock screen so it updates live while you focus",
+                    description = "",
+                    category = WhatsNewCategory.FIX
+                ),
+                WhatsNewItem(
+                    title = "Fixed themed app icons that used to render as mystery solid-color squares",
+                    description = "",
+                    category = WhatsNewCategory.FIX
+                ),
+                WhatsNewItem(
+                    title = "Paused background animations when your screen is off to save battery",
+                    description = "",
+                    category = WhatsNewCategory.FIX
+                ),
+                WhatsNewItem(
+                    title = "Removed extra Glass and Solar line clutter across lock and stats pages",
                     description = "",
                     category = WhatsNewCategory.FIX
                 )

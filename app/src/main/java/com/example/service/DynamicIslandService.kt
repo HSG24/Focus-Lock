@@ -14,6 +14,7 @@ import android.graphics.Rect
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.Display
@@ -28,6 +29,8 @@ import android.widget.FrameLayout
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.ContextCompat
@@ -158,6 +161,36 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
     private var lastCelebrationKey: String? = null
     private var lastAlignmentGuideToken: Long = -1L
     private var screenStateReceiver: BroadcastReceiver? = null
+    private var isScreenInteractiveState by mutableStateOf(true)
+
+    private fun isDeviceInteractive(): Boolean =
+        runCatching { (getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive }.getOrNull() ?: true
+
+    private fun transitionLifecycleToResumed() {
+        when (lifecycleRegistry.currentState) {
+            Lifecycle.State.CREATED -> {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+            }
+            Lifecycle.State.STARTED -> {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+            }
+            else -> Unit
+        }
+    }
+
+    private fun transitionLifecycleToStopped() {
+        when (lifecycleRegistry.currentState) {
+            Lifecycle.State.RESUMED -> {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+            }
+            Lifecycle.State.STARTED -> {
+                lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+            }
+            else -> Unit
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -166,6 +199,9 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
         activeInstance = this
         isRunning = true
         isForegroundStarted = false
+        val interactive = isDeviceInteractive()
+        isScreenInteractiveState = interactive
+        FocusCatEngine.setScreenInteractive(interactive)
         DynamicIslandManager.ensureInitialized(this)
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         registerScreenStateReceiver()
@@ -210,9 +246,13 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             return START_NOT_STICKY
         }
 
-        if (lifecycleRegistry.currentState == Lifecycle.State.CREATED) {
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
-            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        val interactive = isDeviceInteractive()
+        isScreenInteractiveState = interactive
+        FocusCatEngine.setScreenInteractive(interactive)
+        if (interactive) {
+            transitionLifecycleToResumed()
+        } else {
+            transitionLifecycleToStopped()
         }
 
         startStateObservers()
@@ -342,12 +382,13 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             celebrationAutoHideJob = null
         }
 
-        // Schedule warning auto-expiry & exact-second lock trigger
-        if (islandState.scheduleWarning != null) {
+        // Schedule warning auto-expiry & exact-second lock trigger (paused while display is off)
+        if (islandState.scheduleWarning != null && isScreenInteractiveState) {
             if (warningRefreshJob?.isActive != true) {
                 warningRefreshJob = mainScope.launch {
-                    while (isActive) {
+                    while (isActive && isScreenInteractiveState) {
                         delay(1_000L)
+                        if (!isScreenInteractiveState) break
                         ScheduleAlarmScheduler.triggerActiveScheduleIfDue(this@DynamicIslandService)
                         DynamicIslandManager.refreshActiveScheduleWarning(this@DynamicIslandService)
                         if (DynamicIslandManager.uiState.value.scheduleWarning == null) break
@@ -414,7 +455,10 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                     val blockerState by NotificationBlockerRepository.observe(this@DynamicIslandService).collectAsState()
                     val catState by FocusCatEngine.state.collectAsState()
 
-                    MyApplicationTheme(appTheme = currentSettings.appTheme) {
+                    MyApplicationTheme(
+                        appTheme = currentSettings.appTheme,
+                        animationsEnabled = isScreenInteractiveState
+                    ) {
                         DynamicIslandSmallOnlyRoot(
                             uiState = uiState,
                             settings = currentSettings,
@@ -482,7 +526,10 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
                     val anchorGeometry by anchorGeometryFlow.collectAsState()
                     val activeMode by expandedModeFlow.collectAsState()
 
-                    MyApplicationTheme(appTheme = currentSettings.appTheme) {
+                    MyApplicationTheme(
+                        appTheme = currentSettings.appTheme,
+                        animationsEnabled = isScreenInteractiveState
+                    ) {
                         DynamicIslandExpandedOnlyRoot(
                             uiState = uiState,
                             settings = currentSettings,
@@ -1189,18 +1236,30 @@ class DynamicIslandService : Service(), LifecycleOwner, SavedStateRegistryOwner,
             override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_OFF -> {
-                        // Pause cat simulation loop completely while display is off to save battery!
+                        // Pause cat simulation, warning refresh, lifecycle, and Compose animations while display is off.
+                        isScreenInteractiveState = false
                         FocusCatEngine.setScreenInteractive(false)
+                        warningRefreshJob?.cancel()
+                        warningRefreshJob = null
+                        pendingSettleElevateJob?.cancel()
+                        pendingSettleElevateJob = null
+                        transitionLifecycleToStopped()
                     }
                     Intent.ACTION_SCREEN_ON,
                     Intent.ACTION_USER_PRESENT -> {
+                        isScreenInteractiveState = true
                         FocusCatEngine.setScreenInteractive(true)
+                        transitionLifecycleToResumed()
                         if (LockService.isRunning && !LockService.isMinimizedNow) {
                             FocusCatEngine.onSuddenScreenActivity()
                         } else if (!LockService.isRunning && !LockService.isShowingSuccessOverlay) {
                             DynamicIslandManager.onDeviceOrLockUnlocked(this@DynamicIslandService)
                             DynamicIslandManager.refreshActiveScheduleWarning(this@DynamicIslandService)
                         }
+                        applyCurrentState(
+                            DynamicIslandManager.uiState.value,
+                            FocusSettingsRepository.getCurrent(this@DynamicIslandService)
+                        )
                         scheduleSafeZOrderRefreshIfCollapsed(delayMs = 280L)
                     }
                 }

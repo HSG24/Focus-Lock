@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalAnimationsEnabled
 import com.example.ui.theme.LocalFocusTheme
 import kotlin.math.PI
 import kotlin.math.cos
@@ -97,6 +98,34 @@ fun rememberLazyListScrollOffsetProvider(listState: LazyListState): () -> Float 
     }
 }
 
+internal fun scenicLineVisibility(
+    theme: AppVisualTheme,
+    variant: ScenicPageVariant
+): Pair<Boolean, Boolean> {
+    val showTopLine = when (theme) {
+        AppVisualTheme.LIQUID_GLASS, AppVisualTheme.SOLAR_AMBER -> {
+            variant != ScenicPageVariant.LOCK &&
+                variant != ScenicPageVariant.STATS &&
+                variant != ScenicPageVariant.SCHEDULE &&
+                variant != ScenicPageVariant.SHARE
+        }
+        AppVisualTheme.NOTHING_DOT -> true
+    }
+
+    val showLowerHorizon = when (theme) {
+        AppVisualTheme.LIQUID_GLASS, AppVisualTheme.SOLAR_AMBER -> {
+            variant != ScenicPageVariant.LOCK &&
+                variant != ScenicPageVariant.STATS &&
+                variant != ScenicPageVariant.SETTINGS
+        }
+        AppVisualTheme.NOTHING_DOT -> {
+            variant != ScenicPageVariant.STATS && variant != ScenicPageVariant.SETTINGS
+        }
+    }
+
+    return showTopLine to showLowerHorizon
+}
+
 @Composable
 fun ThemeScenicBackdropOverlay(
     variant: ScenicPageVariant,
@@ -104,18 +133,24 @@ fun ThemeScenicBackdropOverlay(
     palette: FocusThemePalette = LocalFocusTheme.current,
     scrollOffsetProvider: () -> Float = { 0f }
 ) {
-    val transition = rememberInfiniteTransition(label = "unified_line_horizon_motion")
-    val breath by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 8200, easing = EaseInOutSine),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "unified_breath_phase"
-    )
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val breath = if (animationsEnabled) {
+        val transition = rememberInfiniteTransition(label = "unified_line_horizon_motion")
+        val animated by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 8200, easing = EaseInOutSine),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "unified_breath_phase"
+        )
+        animated
+    } else {
+        0.5f
+    }
 
-    val showLowerHorizon = variant != ScenicPageVariant.STATS && variant != ScenicPageVariant.SETTINGS
+    val (showTopLine, showLowerHorizon) = scenicLineVisibility(palette.theme, variant)
 
     Canvas(modifier = modifier.fillMaxSize()) {
         if (size.width <= 0f || size.height <= 0f) return@Canvas
@@ -130,6 +165,7 @@ fun ThemeScenicBackdropOverlay(
             )
             AppVisualTheme.LIQUID_GLASS -> drawLiquidGlassHorizonCraft(
                 variant = variant,
+                showTopLine = showTopLine,
                 showLowerHorizon = showLowerHorizon,
                 breath = breath,
                 scrollOffsetPx = scrollOffsetPx
@@ -137,6 +173,7 @@ fun ThemeScenicBackdropOverlay(
             AppVisualTheme.SOLAR_AMBER -> drawSolarAmberHorizonCraft(
                 palette = palette,
                 variant = variant,
+                showTopLine = showTopLine,
                 showLowerHorizon = showLowerHorizon,
                 breath = breath,
                 scrollOffsetPx = scrollOffsetPx
@@ -266,10 +303,11 @@ private fun DrawScope.drawNothingHardwareFraming(
  *
  * Balanced, zero-clutter atmospheric composition:
  * 1. One sweeping gossamer optical refraction curve gliding calmly across the upper atmosphere.
- * 2. One single serene misty horizon contour anchored at the lower viewport (omitted on Stats & Settings).
+ * 2. One single serene misty horizon contour anchored at the lower viewport (omitted on Stats, Settings & Lock).
  */
 private fun DrawScope.drawLiquidGlassHorizonCraft(
     variant: ScenicPageVariant,
+    showTopLine: Boolean,
     showLowerHorizon: Boolean,
     breath: Float,
     scrollOffsetPx: Float
@@ -279,55 +317,57 @@ private fun DrawScope.drawLiquidGlassHorizonCraft(
     val driftY = (breath - 0.5f) * 6.dp.toPx()
 
     // 1. Single gossamer optical refraction curve in the quiet upper sky (scrolls with page)
-    val upperY = when (variant) {
-        ScenicPageVariant.HOME -> h * 0.155f
-        ScenicPageVariant.LOCK -> h * 0.125f
-        else -> h * 0.145f
-    } + driftY
+    if (showTopLine) {
+        val upperY = when (variant) {
+            ScenicPageVariant.HOME -> h * 0.155f
+            ScenicPageVariant.LOCK -> h * 0.125f
+            else -> h * 0.145f
+        } + driftY
 
-    val invertCurve = variant == ScenicPageVariant.SCHEDULE || variant == ScenicPageVariant.SETTINGS
-    val lift = h * 0.036f * (if (invertCurve) -1f else 1f)
-    val maxTopExtent = upperY + kotlin.math.abs(lift) + 12.dp.toPx()
+        val invertCurve = variant == ScenicPageVariant.SCHEDULE || variant == ScenicPageVariant.SETTINGS
+        val lift = h * 0.036f * (if (invertCurve) -1f else 1f)
+        val maxTopExtent = upperY + kotlin.math.abs(lift) + 12.dp.toPx()
 
-    if (scrollOffsetPx < maxTopExtent) {
-        val refractionPath = Path().apply {
-            moveTo(-w * 0.04f, upperY + lift * 0.45f)
-            cubicTo(
-                w * 0.28f, upperY - lift,
-                w * 0.72f, upperY + lift * 0.95f,
-                w * 1.04f, upperY - lift * 0.35f
-            )
-        }
+        if (scrollOffsetPx < maxTopExtent) {
+            val refractionPath = Path().apply {
+                moveTo(-w * 0.04f, upperY + lift * 0.45f)
+                cubicTo(
+                    w * 0.28f, upperY - lift,
+                    w * 0.72f, upperY + lift * 0.95f,
+                    w * 1.04f, upperY - lift * 0.35f
+                )
+            }
 
-        translate(top = -scrollOffsetPx) {
-            // Soft diffused glass-refraction halo behind the hairline
-            drawPath(
-                path = refractionPath,
-                brush = Brush.horizontalGradient(
-                    0.0f to Color.Transparent,
-                    0.22f to Color(0xFFBBD0EE).copy(alpha = 0.032f + breath * 0.012f),
-                    0.52f to Color.White.copy(alpha = 0.048f + breath * 0.014f),
-                    0.80f to Color(0xFFAEC3E2).copy(alpha = 0.028f),
-                    1.0f to Color.Transparent
-                ),
-                style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
-            )
-            // Razor-clean pearl specular filament
-            drawPath(
-                path = refractionPath,
-                brush = Brush.horizontalGradient(
-                    0.0f to Color.Transparent,
-                    0.20f to Color(0xFFC9DAF4).copy(alpha = 0.10f),
-                    0.52f to Color.White.copy(alpha = 0.18f + breath * 0.05f),
-                    0.82f to Color(0xFFC9DAF4).copy(alpha = 0.09f),
-                    1.0f to Color.Transparent
-                ),
-                style = Stroke(width = 0.85.dp.toPx(), cap = StrokeCap.Round)
-            )
+            translate(top = -scrollOffsetPx) {
+                // Soft diffused glass-refraction halo behind the hairline
+                drawPath(
+                    path = refractionPath,
+                    brush = Brush.horizontalGradient(
+                        0.0f to Color.Transparent,
+                        0.22f to Color(0xFFBBD0EE).copy(alpha = 0.032f + breath * 0.012f),
+                        0.52f to Color.White.copy(alpha = 0.048f + breath * 0.014f),
+                        0.80f to Color(0xFFAEC3E2).copy(alpha = 0.028f),
+                        1.0f to Color.Transparent
+                    ),
+                    style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                )
+                // Razor-clean pearl specular filament
+                drawPath(
+                    path = refractionPath,
+                    brush = Brush.horizontalGradient(
+                        0.0f to Color.Transparent,
+                        0.20f to Color(0xFFC9DAF4).copy(alpha = 0.10f),
+                        0.52f to Color.White.copy(alpha = 0.18f + breath * 0.05f),
+                        0.82f to Color(0xFFC9DAF4).copy(alpha = 0.09f),
+                        1.0f to Color.Transparent
+                    ),
+                    style = Stroke(width = 0.85.dp.toPx(), cap = StrokeCap.Round)
+                )
+            }
         }
     }
 
-    // 2. Single calm atmospheric mist horizon silhouette at bottom (omitted on Stats & Settings)
+    // 2. Single calm atmospheric mist horizon silhouette at bottom (omitted on Stats, Settings & Lock)
     if (showLowerHorizon) {
         val baseY = h * (if (variant == ScenicPageVariant.LOCK) 0.915f else 0.895f)
         val crestAmp = h * (if (variant == ScenicPageVariant.LOCK) 0.026f else 0.038f)
@@ -387,11 +427,12 @@ private fun DrawScope.drawLiquidGlassHorizonCraft(
  * Balanced, zero-clutter atmospheric composition:
  * 1. One expansive upper celestial meridian arc with 5 whisper-delicate golden degree ticks
  *    and a centered micro-diamond mark (never a giant competing circle).
- * 2. One velvety sunlit dusk-ridge horizon curve at the lower edge (omitted on Stats & Settings).
+ * 2. One velvety sunlit dusk-ridge horizon curve at the lower edge (omitted on Stats, Settings & Lock).
  */
 private fun DrawScope.drawSolarAmberHorizonCraft(
     palette: FocusThemePalette,
     variant: ScenicPageVariant,
+    showTopLine: Boolean,
     showLowerHorizon: Boolean,
     breath: Float,
     scrollOffsetPx: Float
@@ -400,89 +441,91 @@ private fun DrawScope.drawSolarAmberHorizonCraft(
     val h = size.height
 
     // 1. Expansive upper celestial meridian arc (gentle horizontal sweep across upper sky, scrolls with page)
-    val apexY = when (variant) {
-        ScenicPageVariant.HOME -> h * 0.145f
-        ScenicPageVariant.LOCK -> h * 0.120f
-        else -> h * 0.138f
-    }
-    val arcRadius = w * 1.25f
-    val arcCenter = Offset(w * 0.5f, apexY + arcRadius)
-    val spanDeg = 38f
-    val startDeg = -90f - spanDeg * 0.5f
-    val maxTopExtent = apexY + 42.dp.toPx()
+    if (showTopLine) {
+        val apexY = when (variant) {
+            ScenicPageVariant.HOME -> h * 0.145f
+            ScenicPageVariant.LOCK -> h * 0.120f
+            else -> h * 0.138f
+        }
+        val arcRadius = w * 1.25f
+        val arcCenter = Offset(w * 0.5f, apexY + arcRadius)
+        val spanDeg = 38f
+        val startDeg = -90f - spanDeg * 0.5f
+        val maxTopExtent = apexY + 42.dp.toPx()
 
-    if (scrollOffsetPx < maxTopExtent) {
-        translate(top = -scrollOffsetPx) {
-            // Subtle sunlit atmospheric halo along the meridian arc
-            drawArc(
-                brush = Brush.horizontalGradient(
-                    0.0f to Color.Transparent,
-                    0.22f to palette.primary.copy(alpha = 0.045f + breath * 0.015f),
-                    0.50f to Color(0xFFFFD873).copy(alpha = 0.065f + breath * 0.02f),
-                    0.78f to palette.primary.copy(alpha = 0.045f + breath * 0.015f),
-                    1.0f to Color.Transparent
-                ),
-                startAngle = startDeg,
-                sweepAngle = spanDeg,
-                useCenter = false,
-                topLeft = Offset(arcCenter.x - arcRadius, arcCenter.y - arcRadius),
-                size = Size(arcRadius * 2f, arcRadius * 2f),
-                style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
-            )
+        if (scrollOffsetPx < maxTopExtent) {
+            translate(top = -scrollOffsetPx) {
+                // Subtle sunlit atmospheric halo along the meridian arc
+                drawArc(
+                    brush = Brush.horizontalGradient(
+                        0.0f to Color.Transparent,
+                        0.22f to palette.primary.copy(alpha = 0.045f + breath * 0.015f),
+                        0.50f to Color(0xFFFFD873).copy(alpha = 0.065f + breath * 0.02f),
+                        0.78f to palette.primary.copy(alpha = 0.045f + breath * 0.015f),
+                        1.0f to Color.Transparent
+                    ),
+                    startAngle = startDeg,
+                    sweepAngle = spanDeg,
+                    useCenter = false,
+                    topLeft = Offset(arcCenter.x - arcRadius, arcCenter.y - arcRadius),
+                    size = Size(arcRadius * 2f, arcRadius * 2f),
+                    style = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                )
 
-            // Crisp meridian hairline
-            drawArc(
-                brush = Brush.horizontalGradient(
-                    0.0f to Color.Transparent,
-                    0.20f to palette.primary.copy(alpha = 0.14f),
-                    0.50f to Color(0xFFFFDF8A).copy(alpha = 0.24f + breath * 0.06f),
-                    0.80f to palette.primary.copy(alpha = 0.14f),
-                    1.0f to Color.Transparent
-                ),
-                startAngle = startDeg,
-                sweepAngle = spanDeg,
-                useCenter = false,
-                topLeft = Offset(arcCenter.x - arcRadius, arcCenter.y - arcRadius),
-                size = Size(arcRadius * 2f, arcRadius * 2f),
-                style = Stroke(width = 0.85.dp.toPx(), cap = StrokeCap.Round)
-            )
+                // Crisp meridian hairline
+                drawArc(
+                    brush = Brush.horizontalGradient(
+                        0.0f to Color.Transparent,
+                        0.20f to palette.primary.copy(alpha = 0.14f),
+                        0.50f to Color(0xFFFFDF8A).copy(alpha = 0.24f + breath * 0.06f),
+                        0.80f to palette.primary.copy(alpha = 0.14f),
+                        1.0f to Color.Transparent
+                    ),
+                    startAngle = startDeg,
+                    sweepAngle = spanDeg,
+                    useCenter = false,
+                    topLeft = Offset(arcCenter.x - arcRadius, arcCenter.y - arcRadius),
+                    size = Size(arcRadius * 2f, arcRadius * 2f),
+                    style = Stroke(width = 0.85.dp.toPx(), cap = StrokeCap.Round)
+                )
 
-            // 5 ultra-delicate radial degree ticks along the meridian arc + tiny centered golden diamond
-            val tickOffsets = floatArrayOf(-12f, -6f, 0f, 6f, 12f)
-            tickOffsets.forEach { degOffset ->
-                val rad = Math.toRadians((-90.0 + degOffset))
-                val px = arcCenter.x + (arcRadius * cos(rad)).toFloat()
-                val py = arcCenter.y + (arcRadius * sin(rad)).toFloat()
-                if (degOffset == 0f) {
-                    val d = 2.3.dp.toPx()
-                    val diamond = Path().apply {
-                        moveTo(px, py - d)
-                        lineTo(px + d, py)
-                        lineTo(px, py + d)
-                        lineTo(px - d, py)
-                        close()
+                // 5 ultra-delicate radial degree ticks along the meridian arc + tiny centered golden diamond
+                val tickOffsets = floatArrayOf(-12f, -6f, 0f, 6f, 12f)
+                tickOffsets.forEach { degOffset ->
+                    val rad = Math.toRadians((-90.0 + degOffset))
+                    val px = arcCenter.x + (arcRadius * cos(rad)).toFloat()
+                    val py = arcCenter.y + (arcRadius * sin(rad)).toFloat()
+                    if (degOffset == 0f) {
+                        val d = 2.3.dp.toPx()
+                        val diamond = Path().apply {
+                            moveTo(px, py - d)
+                            lineTo(px + d, py)
+                            lineTo(px, py + d)
+                            lineTo(px - d, py)
+                            close()
+                        }
+                        drawPath(
+                            path = diamond,
+                            color = Color(0xFFFFDF8A).copy(alpha = 0.42f + breath * 0.18f)
+                        )
+                    } else {
+                        val len = if (degOffset == -6f || degOffset == 6f) 3.8.dp.toPx() else 2.6.dp.toPx()
+                        val innerR = arcRadius - len * 0.5f
+                        val outerR = arcRadius + len * 0.5f
+                        drawLine(
+                            color = palette.primary.copy(alpha = 0.22f + breath * 0.08f),
+                            start = Offset(arcCenter.x + (innerR * cos(rad)).toFloat(), arcCenter.y + (innerR * sin(rad)).toFloat()),
+                            end = Offset(arcCenter.x + (outerR * cos(rad)).toFloat(), arcCenter.y + (outerR * sin(rad)).toFloat()),
+                            strokeWidth = 0.85.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
                     }
-                    drawPath(
-                        path = diamond,
-                        color = Color(0xFFFFDF8A).copy(alpha = 0.42f + breath * 0.18f)
-                    )
-                } else {
-                    val len = if (degOffset == -6f || degOffset == 6f) 3.8.dp.toPx() else 2.6.dp.toPx()
-                    val innerR = arcRadius - len * 0.5f
-                    val outerR = arcRadius + len * 0.5f
-                    drawLine(
-                        color = palette.primary.copy(alpha = 0.22f + breath * 0.08f),
-                        start = Offset(arcCenter.x + (innerR * cos(rad)).toFloat(), arcCenter.y + (innerR * sin(rad)).toFloat()),
-                        end = Offset(arcCenter.x + (outerR * cos(rad)).toFloat(), arcCenter.y + (outerR * sin(rad)).toFloat()),
-                        strokeWidth = 0.85.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
                 }
             }
         }
     }
 
-    // 2. Single velvety sunlit dusk-ridge horizon curve along bottom (omitted on Stats & Settings)
+    // 2. Single velvety sunlit dusk-ridge horizon curve along bottom (omitted on Stats, Settings & Lock)
     if (showLowerHorizon) {
         val baseY = h * (if (variant == ScenicPageVariant.LOCK) 0.915f else 0.895f)
         val ridgeAmp = h * (if (variant == ScenicPageVariant.LOCK) 0.026f else 0.038f)

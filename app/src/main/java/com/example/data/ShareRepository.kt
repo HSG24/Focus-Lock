@@ -56,7 +56,7 @@ data class ShareLinkResult(
     val startDateMs: Long,
     val endDateMs: Long?,
     val stats: SharedStatsSummary,
-    val theme: AppVisualTheme = AppVisualTheme.NOTHING_DOT
+    val theme: AppVisualTheme = AppVisualTheme.LIQUID_GLASS
 )
 
 @Immutable
@@ -71,7 +71,7 @@ data class SharedLinkItem(
     val createdAt: Long,
     val updatedAt: Long,
     val stats: SharedStatsSummary,
-    val theme: AppVisualTheme = AppVisualTheme.NOTHING_DOT
+    val theme: AppVisualTheme = AppVisualTheme.LIQUID_GLASS
 )
 
 object ShareRepository {
@@ -352,7 +352,7 @@ object ShareRepository {
         startDateMs: Long,
         endDateMs: Long,
         xpState: FocusXpState? = null,
-        appTheme: AppVisualTheme = AppVisualTheme.NOTHING_DOT,
+        appTheme: AppVisualTheme = AppVisualTheme.LIQUID_GLASS,
         dailyGoalMinutes: Long = 240L
     ): Result<ShareLinkResult> = withContext(Dispatchers.IO) {
         runCatching {
@@ -619,7 +619,7 @@ object ShareRepository {
                         averageMs = statsObj?.optLong("averageMs", 0L) ?: 0L,
                         longestMs = statsObj?.optLong("longestMs", 0L) ?: 0L
                     )
-                    val theme = AppVisualTheme.fromIdOrName(obj.optString("theme", "nothing_dot"))
+                    val theme = AppVisualTheme.fromIdOrName(obj.optString("theme", "liquid_glass"))
                     items.add(
                         SharedLinkItem(
                             shareId = id,

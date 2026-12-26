@@ -80,7 +80,8 @@ data class InstalledAppInfo(
 
 @Immutable
 data class FocusSettingsState(
-    val appTheme: AppVisualTheme = AppVisualTheme.NOTHING_DOT,
+    val appTheme: AppVisualTheme = AppVisualTheme.LIQUID_GLASS,
+    val useDefaultAppIcons: Boolean = false,
     val lockAppLayout: LockAppLayout = LockAppLayout.SPLIT_CHIPS,
     val minimalPillButtonSizeDp: Int = FocusSettingsRepository.DEFAULT_PILL_BUTTON_SIZE_DP,
     val allowedApps: List<AllowedApp> = FocusSettingsRepository.DEFAULT_ALLOWED_APPS,
@@ -121,6 +122,7 @@ data class FocusSettingsState(
 object FocusSettingsRepository {
     private const val PREFS_NAME = "focus_settings"
     private const val KEY_APP_THEME = "app_visual_theme"
+    private const val KEY_USE_DEFAULT_APP_ICONS = "use_default_app_icons"
     private const val KEY_LOCK_LAYOUT = "lock_app_layout"
     private const val KEY_MINIMAL_PILL_SIZE_DP = "minimal_pill_button_size_dp"
     private const val KEY_ALLOWED_APPS = "allowed_apps_json"
@@ -230,6 +232,9 @@ object FocusSettingsRepository {
     private val appIconMap = ConcurrentHashMap<String, ImageBitmap>()
     private val _appIconsState = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
     val appIconsState: StateFlow<Map<String, ImageBitmap>> = _appIconsState.asStateFlow()
+    private val fullColorAppIconMap = ConcurrentHashMap<String, ImageBitmap>()
+    private val _fullColorAppIconsState = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+    val fullColorAppIconsState: StateFlow<Map<String, ImageBitmap>> = _fullColorAppIconsState.asStateFlow()
     private val missingAppIconPackages = Collections.synchronizedSet(HashSet<String>())
 
     fun observe(context: Context): StateFlow<FocusSettingsState> {
@@ -264,8 +269,9 @@ object FocusSettingsRepository {
     }
 
     private fun readState(prefs: SharedPreferences): FocusSettingsState {
-        val themeRaw = prefs.getString(KEY_APP_THEME, AppVisualTheme.NOTHING_DOT.name)
+        val themeRaw = prefs.getString(KEY_APP_THEME, AppVisualTheme.LIQUID_GLASS.name)
         val appTheme = AppVisualTheme.fromIdOrName(themeRaw)
+        val useDefaultAppIcons = prefs.getBoolean(KEY_USE_DEFAULT_APP_ICONS, false)
 
         // Always normalize to SPLIT_CHIPS; enum entries are kept for backup/prefs backwards compatibility.
         val lockLayout = LockAppLayout.SPLIT_CHIPS
@@ -285,6 +291,7 @@ object FocusSettingsRepository {
 
         return FocusSettingsState(
             appTheme = appTheme,
+            useDefaultAppIcons = useDefaultAppIcons,
             lockAppLayout = lockLayout,
             minimalPillButtonSizeDp = pillSizeDp,
             allowedApps = allowedApps,
@@ -368,6 +375,10 @@ object FocusSettingsRepository {
     fun setAppTheme(context: Context, theme: AppVisualTheme) {
         update(context) { putString(KEY_APP_THEME, theme.name) }
         NothingFocusWidgetUpdater.scheduleUpdateAll(context)
+    }
+
+    fun setUseDefaultAppIcons(context: Context, enabled: Boolean) {
+        update(context) { putBoolean(KEY_USE_DEFAULT_APP_ICONS, enabled) }
     }
 
     fun setLockAppLayout(context: Context, @Suppress("UNUSED_PARAMETER") layout: LockAppLayout) {
@@ -558,10 +569,24 @@ object FocusSettingsRepository {
     }
 
     fun addAllowedApp(context: Context, app: AllowedApp) {
+        addAllowedApps(context, listOf(app))
+    }
+
+    fun addAllowedApps(context: Context, apps: Collection<AllowedApp>) {
+        if (apps.isEmpty()) return
         val current = getCurrent(context).allowedApps
-        if (current.any { it.packageName == app.packageName }) return
-        val updated = current + app
-        saveAllowedApps(context, updated)
+        val seenPackages = HashSet<String>(current.size + apps.size)
+        for (existing in current) {
+            seenPackages.add(existing.packageName)
+        }
+        val toAppend = ArrayList<AllowedApp>(apps.size)
+        for (app in apps) {
+            if (app.packageName.isNotBlank() && seenPackages.add(app.packageName)) {
+                toAppend.add(app)
+            }
+        }
+        if (toAppend.isEmpty()) return
+        saveAllowedApps(context, current + toAppend)
     }
 
     fun removeAllowedApp(context: Context, appIdOrPkg: String) {
@@ -645,38 +670,54 @@ object FocusSettingsRepository {
     }
 
     /**
-     * Theme-independent cache key so monochrome icon alpha masks are decoded once per package
-     * and tinted instantaneously on the GPU whenever the active theme changes.
+     * Theme-independent cache key so monochrome icon alpha masks and full-color default icons
+     * are stored in isolated caches without ever colliding.
      */
-    fun iconCacheKey(packageName: String, @Suppress("UNUSED_PARAMETER") theme: AppVisualTheme = AppVisualTheme.NOTHING_DOT): String =
-        packageName
+    fun iconCacheKey(
+        packageName: String,
+        @Suppress("UNUSED_PARAMETER") theme: AppVisualTheme = AppVisualTheme.LIQUID_GLASS,
+        useDefaultIcons: Boolean = false
+    ): String = if (useDefaultIcons) "color:$packageName" else packageName
 
     fun getCachedAppIconBitmap(
         packageName: String,
-        theme: AppVisualTheme = AppVisualTheme.NOTHING_DOT
+        theme: AppVisualTheme = AppVisualTheme.LIQUID_GLASS,
+        useDefaultIcons: Boolean = false
     ): ImageBitmap? {
         if (packageName.startsWith("__builtin_")) return null
-        return appIconMap[iconCacheKey(packageName, theme)]
+        val key = iconCacheKey(packageName, theme, useDefaultIcons)
+        return if (useDefaultIcons) fullColorAppIconMap[key] else appIconMap[key]
     }
 
     fun loadAppIconBitmap(
         context: Context,
         packageName: String,
-        theme: AppVisualTheme = getCurrent(context).appTheme
+        theme: AppVisualTheme = getCurrent(context).appTheme,
+        useDefaultIcons: Boolean = false
     ): ImageBitmap? {
         if (packageName.startsWith("__builtin_") || missingAppIconPackages.contains(packageName)) {
             return null
         }
-        val key = iconCacheKey(packageName, theme)
-        appIconMap[key]?.let { return it }
+        val key = iconCacheKey(packageName, theme, useDefaultIcons)
+        val targetMap = if (useDefaultIcons) fullColorAppIconMap else appIconMap
+        targetMap[key]?.let { return it }
         return try {
             val appCtx = context.applicationContext
             val targetPx = (48f * appCtx.resources.displayMetrics.density).roundToInt().coerceIn(64, 192)
             val drawable = appCtx.packageManager.getApplicationIcon(packageName)
-            val imageBitmap = toMonochromeTintedBitmap(drawable, targetPx, android.graphics.Color.WHITE).asImageBitmap()
-            appIconMap.putIfAbsent(key, imageBitmap)
-            val cached = appIconMap[key] ?: imageBitmap
-            _appIconsState.value = HashMap(appIconMap)
+            val bitmap = if (useDefaultIcons) {
+                renderDrawableLayer(drawable, targetPx, expandAdaptiveSafeZone = false)
+            } else {
+                toMonochromeTintedBitmap(drawable, targetPx, android.graphics.Color.WHITE)
+            }
+            val imageBitmap = bitmap.asImageBitmap()
+            targetMap.putIfAbsent(key, imageBitmap)
+            val cached = targetMap[key] ?: imageBitmap
+            if (useDefaultIcons) {
+                _fullColorAppIconsState.value = HashMap(fullColorAppIconMap)
+            } else {
+                _appIconsState.value = HashMap(appIconMap)
+            }
             cached
         } catch (_: Exception) {
             missingAppIconPackages.add(packageName)
@@ -687,38 +728,47 @@ object FocusSettingsRepository {
     suspend fun loadAppIconBitmapAsync(
         context: Context,
         packageName: String,
-        theme: AppVisualTheme = getCurrent(context).appTheme
+        theme: AppVisualTheme = getCurrent(context).appTheme,
+        useDefaultIcons: Boolean = false
     ): ImageBitmap? {
         if (packageName.startsWith("__builtin_") || missingAppIconPackages.contains(packageName)) {
             return null
         }
-        val key = iconCacheKey(packageName, theme)
-        appIconMap[key]?.let { return it }
+        val key = iconCacheKey(packageName, theme, useDefaultIcons)
+        val targetMap = if (useDefaultIcons) fullColorAppIconMap else appIconMap
+        targetMap[key]?.let { return it }
         return withContext(Dispatchers.IO) {
-            loadAppIconBitmap(context.applicationContext, packageName, theme)
+            loadAppIconBitmap(context.applicationContext, packageName, theme, useDefaultIcons)
         }
     }
 
     suspend fun preloadAppIcons(
         context: Context,
         apps: List<AllowedApp>,
-        theme: AppVisualTheme = getCurrent(context).appTheme
+        theme: AppVisualTheme = getCurrent(context).appTheme,
+        useDefaultIcons: Boolean = false
     ) = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
         val targetPx = (48f * appContext.resources.displayMetrics.density).roundToInt().coerceIn(64, 192)
         val pm = appContext.packageManager
+        val targetMap = if (useDefaultIcons) fullColorAppIconMap else appIconMap
         var addedAny = false
         for (app in apps) {
             val pkg = app.packageName
-            val key = iconCacheKey(pkg, theme)
+            val key = iconCacheKey(pkg, theme, useDefaultIcons)
             if (!pkg.startsWith("__builtin_") &&
-                !appIconMap.containsKey(key) &&
+                !targetMap.containsKey(key) &&
                 !missingAppIconPackages.contains(pkg)
             ) {
                 try {
                     val drawable = pm.getApplicationIcon(pkg)
-                    val imageBitmap = toMonochromeTintedBitmap(drawable, targetPx, android.graphics.Color.WHITE).asImageBitmap()
-                    if (appIconMap.putIfAbsent(key, imageBitmap) == null) {
+                    val bitmap = if (useDefaultIcons) {
+                        renderDrawableLayer(drawable, targetPx, expandAdaptiveSafeZone = false)
+                    } else {
+                        toMonochromeTintedBitmap(drawable, targetPx, android.graphics.Color.WHITE)
+                    }
+                    val imageBitmap = bitmap.asImageBitmap()
+                    if (targetMap.putIfAbsent(key, imageBitmap) == null) {
                         addedAny = true
                     }
                 } catch (_: Exception) {
@@ -727,7 +777,11 @@ object FocusSettingsRepository {
             }
         }
         if (addedAny) {
-            _appIconsState.value = HashMap(appIconMap)
+            if (useDefaultIcons) {
+                _fullColorAppIconsState.value = HashMap(fullColorAppIconMap)
+            } else {
+                _appIconsState.value = HashMap(appIconMap)
+            }
         }
     }
 
@@ -908,22 +962,205 @@ object FocusSettingsRepository {
         val rgbAccent = (rAccent shl 16) or (gAccent shl 8) or bAccent
         val outPixels = IntArray(total)
 
+        // Signal 3: Border-color Euclidean RGB distance (isolates colored/pastel foregrounds on
+        // solid saturated plates where luminance separation is weak).
+        var useColorDistanceCutout = false
+        var colorDists: FloatArray? = null
+        var colorDistThreshold = 40f
+
+        if (opaqueFraction > 0.42f && !useLuminanceForegroundCutout) {
+            val marginX = (w * 0.20f).roundToInt().coerceAtLeast(2)
+            val marginY = (h * 0.20f).roundToInt().coerceAtLeast(2)
+            val borderRs = ArrayList<Int>(total / 3)
+            val borderGs = ArrayList<Int>(total / 3)
+            val borderBs = ArrayList<Int>(total / 3)
+            for (y in 0 until h) {
+                for (x in 0 until w) {
+                    val idx = y * w + x
+                    if (alphas[idx] <= 24) continue
+                    if (x < marginX || x >= w - marginX || y < marginY || y >= h - marginY) {
+                        val c = pixels[idx]
+                        borderRs.add((c ushr 16) and 0xFF)
+                        borderGs.add((c ushr 8) and 0xFF)
+                        borderBs.add(c and 0xFF)
+                    }
+                }
+            }
+            if (borderRs.size > 12) {
+                borderRs.sort()
+                borderGs.sort()
+                borderBs.sort()
+                val mid = borderRs.size / 2
+                val medR = borderRs[mid].toFloat()
+                val medG = borderGs[mid].toFloat()
+                val medB = borderBs[mid].toFloat()
+
+                val dists = FloatArray(total)
+                val distHist = IntArray(443)
+                var distSumAll = 0.0
+                for (i in 0 until total) {
+                    if (alphas[i] <= 24) continue
+                    val c = pixels[i]
+                    val dr = ((c ushr 16) and 0xFF) - medR
+                    val dg = ((c ushr 8) and 0xFF) - medG
+                    val db = (c and 0xFF) - medB
+                    val d = kotlin.math.sqrt(dr * dr + dg * dg + db * db).coerceIn(0f, 442f)
+                    dists[i] = d
+                    val bin = d.toInt().coerceIn(0, 442)
+                    distHist[bin]++
+                    distSumAll += bin.toDouble()
+                }
+
+                var dSumBg = 0.0
+                var dWeightBg = 0
+                var dBestVar = -1.0
+                var dThresh = 40f
+                var dBestDiff = 0.0
+                for (bin in 0..442) {
+                    dWeightBg += distHist[bin]
+                    if (dWeightBg == 0) continue
+                    val dWeightFg = opaqueCount - dWeightBg
+                    if (dWeightFg == 0) break
+                    dSumBg += bin * distHist[bin].toDouble()
+                    val meanBg = dSumBg / dWeightBg
+                    val meanFg = (distSumAll - dSumBg) / dWeightFg
+                    val diff = meanFg - meanBg
+                    val betweenVar = dWeightBg.toDouble() * dWeightFg.toDouble() * diff * diff
+                    if (betweenVar > dBestVar) {
+                        dBestVar = betweenVar
+                        dThresh = ((meanBg + meanFg) * 0.5).toFloat()
+                        dBestDiff = kotlin.math.abs(diff)
+                    }
+                }
+
+                if (dBestDiff >= 32.0 && dThresh >= 22f) {
+                    var edgeFar = 0
+                    for (y in 0 until h) {
+                        for (x in 0 until w) {
+                            val idx = y * w + x
+                            if (alphas[idx] <= 24) continue
+                            if (x < marginX || x >= w - marginX || y < marginY || y >= h - marginY) {
+                                if (dists[idx] >= dThresh) edgeFar++
+                            }
+                        }
+                    }
+                    val edgeFarRatio = edgeFar.toFloat() / borderRs.size.toFloat()
+                    if (edgeFarRatio <= 0.30f) {
+                        useColorDistanceCutout = true
+                        colorDists = dists
+                        colorDistThreshold = dThresh
+                    }
+                }
+            }
+        }
+
+        // Signal 4: Sobel gradient + local center-weighted high-pass fallback when an opaque icon
+        // still lacks strong luminance or border-color separation (e.g. smooth gradient plates).
+        var useGradientFallback = false
+        var gradMask: FloatArray? = null
+        if (opaqueFraction > 0.42f && !useLuminanceForegroundCutout && !useColorDistanceCutout) {
+            val edgeScores = FloatArray(total)
+            val rs = FloatArray(total)
+            val gs = FloatArray(total)
+            val bs = FloatArray(total)
+            for (i in 0 until total) {
+                val c = pixels[i]
+                rs[i] = ((c ushr 16) and 0xFF).toFloat()
+                gs[i] = ((c ushr 8) and 0xFF).toFloat()
+                bs[i] = (c and 0xFF).toFloat()
+            }
+            var maxScore = 0f
+            for (y in 1 until h - 1) {
+                for (x in 1 until w - 1) {
+                    val idx = y * w + x
+                    if (alphas[idx] <= 24) continue
+                    val tl = (y - 1) * w + (x - 1)
+                    val tc = (y - 1) * w + x
+                    val tr = (y - 1) * w + (x + 1)
+                    val ml = y * w + (x - 1)
+                    val mr = y * w + (x + 1)
+                    val bl = (y + 1) * w + (x - 1)
+                    val bc = (y + 1) * w + x
+                    val br = (y + 1) * w + (x + 1)
+
+                    fun sobel(ch: FloatArray): Float {
+                        val gx = -ch[tl] + ch[tr] - 2f * ch[ml] + 2f * ch[mr] - ch[bl] + ch[br]
+                        val gy = -ch[tl] - 2f * ch[tc] - ch[tr] + ch[bl] + 2f * ch[bc] + ch[br]
+                        return kotlin.math.sqrt(gx * gx + gy * gy)
+                    }
+
+                    val gMag = maxOf(sobel(rs), maxOf(sobel(gs), sobel(bs))) / 4f
+                    val avgR = (rs[tl] + rs[tc] + rs[tr] + rs[ml] + rs[mr] + rs[bl] + rs[bc] + rs[br]) / 8f
+                    val avgG = (gs[tl] + gs[tc] + gs[tr] + gs[ml] + gs[mr] + gs[bl] + gs[bc] + gs[br]) / 8f
+                    val avgB = (bs[tl] + bs[tc] + bs[tr] + bs[ml] + bs[mr] + bs[bl] + bs[bc] + bs[br]) / 8f
+                    val localDev = kotlin.math.sqrt(
+                        (rs[idx] - avgR) * (rs[idx] - avgR) +
+                            (gs[idx] - avgG) * (gs[idx] - avgG) +
+                            (bs[idx] - avgB) * (bs[idx] - avgB)
+                    )
+                    // Suppress outer 10% plate edge from dominating Sobel score
+                    val nx = (x.toFloat() / (w - 1).coerceAtLeast(1)) * 2f - 1f
+                    val ny = (y.toFloat() / (h - 1).coerceAtLeast(1)) * 2f - 1f
+                    val radial = kotlin.math.sqrt(nx * nx + ny * ny)
+                    val outerDamp = if (radial > 0.82f) ((1.02f - radial) / 0.20f).coerceIn(0f, 1f) else 1f
+                    val score = (gMag + localDev * 0.7f) * outerDamp
+                    edgeScores[idx] = score
+                    if (score > maxScore) maxScore = score
+                }
+            }
+            if (maxScore >= 14f) {
+                useGradientFallback = true
+                val norm = FloatArray(total)
+                val high = (maxScore * 0.42f).coerceAtLeast(18f)
+                val low = (high * 0.35f).coerceAtLeast(6f)
+                for (i in 0 until total) {
+                    norm[i] = ((edgeScores[i] - low) / (high - low)).coerceIn(0f, 1f)
+                }
+                gradMask = norm
+            } else {
+                // Ultra-flat icon plate with negligible internal contrast: carve a clean circular badge
+                // frame instead of leaving a sharp solid square.
+                useGradientFallback = true
+                val norm = FloatArray(total)
+                for (y in 0 until h) {
+                    for (x in 0 until w) {
+                        val idx = y * w + x
+                        val nx = (x.toFloat() / (w - 1).coerceAtLeast(1)) * 2f - 1f
+                        val ny = (y.toFloat() / (h - 1).coerceAtLeast(1)) * 2f - 1f
+                        val radial = kotlin.math.sqrt(nx * nx + ny * ny)
+                        norm[idx] = ((0.76f - radial) / 0.14f).coerceIn(0f, 1f)
+                    }
+                }
+                gradMask = norm
+            }
+        }
+
         for (i in 0 until total) {
             val a = alphas[i]
             if (a <= 4) {
                 outPixels[i] = 0
                 continue
             }
-            val finalAlpha = if (useLuminanceForegroundCutout) {
-                val lum = lums[i]
-                val maskFactor = if (keepBrightSide) {
-                    ((lum - (threshold - 14f)) / 28f).coerceIn(0f, 1f)
-                } else {
-                    (((threshold + 14f) - lum) / 28f).coerceIn(0f, 1f)
+            val finalAlpha = when {
+                useLuminanceForegroundCutout -> {
+                    val lum = lums[i]
+                    val maskFactor = if (keepBrightSide) {
+                        ((lum - (threshold - 14f)) / 28f).coerceIn(0f, 1f)
+                    } else {
+                        (((threshold + 14f) - lum) / 28f).coerceIn(0f, 1f)
+                    }
+                    (a * maskFactor).roundToInt().coerceIn(0, 255)
                 }
-                (a * maskFactor).roundToInt().coerceIn(0, 255)
-            } else {
-                a
+                useColorDistanceCutout -> {
+                    val dist = colorDists!![i]
+                    val maskFactor = ((dist - (colorDistThreshold - 10f)) / 20f).coerceIn(0f, 1f)
+                    (a * maskFactor).roundToInt().coerceIn(0, 255)
+                }
+                useGradientFallback -> {
+                    val maskFactor = gradMask!![i]
+                    (a * maskFactor).roundToInt().coerceIn(0, 255)
+                }
+                else -> a
             }
             outPixels[i] = if (finalAlpha > 0) (finalAlpha shl 24) or rgbAccent else 0
         }

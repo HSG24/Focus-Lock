@@ -19,6 +19,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -305,10 +306,13 @@ fun RankXpBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (palette.isLiquidGlass) Color(0xFA090B10) else palette.surface,
+        containerColor = palette.modalSurface,
+        scrimColor = palette.modalScrim,
         contentColor = palette.textPrimary,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
-        modifier = Modifier.testTag("rank_xp_bottom_sheet")
+        modifier = Modifier
+            .obsidianGlassRim(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), palette, elevated = true)
+            .testTag("rank_xp_bottom_sheet")
     ) {
         Column(
             modifier = Modifier
@@ -637,8 +641,15 @@ fun StatsTimeframeSwitcher(
                         scaleX = scale
                         scaleY = scale
                     }
-                    .clip(RoundedCornerShape(50))
-                    .background(bgColor, RoundedCornerShape(50))
+                    .then(
+                        if (palette.isLiquidGlass && !selected) {
+                            Modifier.focusGlassPanel(shape = RoundedCornerShape(50), palette = palette, elevated = false, showOrnaments = false)
+                        } else {
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(bgColor, RoundedCornerShape(50))
+                        }
+                    )
                     .clickable(
                         interactionSource = interaction,
                         indication = null
@@ -856,10 +867,17 @@ private fun CircularNavChevronButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(CircleShape)
-            .background(
-                if (enabled) palette.surfaceElevated
-                else palette.surfaceElevated.copy(alpha = 0.48f)
+            .then(
+                if (palette.isLiquidGlass && enabled) {
+                    Modifier.focusGlassPanel(shape = CircleShape, palette = palette, elevated = true, showOrnaments = false)
+                } else {
+                    Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (enabled) palette.surfaceElevated
+                            else palette.surfaceElevated.copy(alpha = 0.48f)
+                        )
+                }
             )
             .clickable(
                 enabled = enabled,
@@ -1135,7 +1153,7 @@ fun UnifiedHeroInfographicCard(
                                     listOf(palette.success.copy(alpha = 0.85f), palette.success)
                                 )
                                 palette.isLiquidGlass -> Brush.horizontalGradient(
-                                    listOf(Color(0xFF38BDF8), Color(0xFF818CF8))
+                                    listOf(Color(0xFF8C97AB), Color(0xFFF2F5FA))
                                 )
                                 else -> Brush.horizontalGradient(
                                     listOf(palette.primaryDeep, palette.primary)
@@ -1620,8 +1638,8 @@ private fun FitbitPillBarChart(
                                                     drawRoundRect(
                                                         brush = Brush.verticalGradient(
                                                             colors = listOf(
-                                                                Color(0xFF38BDF8).copy(alpha = if (dimmed) 0.25f else 0.92f),
-                                                                Color(0xFF818CF8).copy(alpha = if (dimmed) 0.14f else 0.52f)
+                                                                Color(0xFFF2F5FA).copy(alpha = if (dimmed) 0.25f else 0.94f),
+                                                                Color(0xFF6B7485).copy(alpha = if (dimmed) 0.14f else 0.56f)
                                                             ),
                                                             startY = topY,
                                                             endY = topPad + plotH
@@ -1680,7 +1698,7 @@ private fun FitbitPillBarChart(
                         }
 
                         // Minimal Pill-Aligned X-Axis Labels with Filled Active Pill Highlight
-                        val axisPillBg = if (palette.isLiquidGlass) Color(0xFF283142) else palette.primary
+                        val axisPillBg = if (palette.isLiquidGlass) Color(0xFF151922) else palette.primary
                         val axisPillFg = if (palette.isLiquidGlass) palette.textPrimary else palette.onPrimary
 
                         when (timeframe) {

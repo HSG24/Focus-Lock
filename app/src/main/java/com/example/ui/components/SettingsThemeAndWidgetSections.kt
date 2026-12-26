@@ -158,9 +158,16 @@ fun SettingsActionButton(
             scaleY = scale
             alpha = if (enabled) 1f else 0.55f
         }
-        .clip(shape)
-        .background(containerColor, shape)
-        .border(0.85.dp, borderColor, shape)
+        .then(
+            if (palette.isLiquidGlass && style == SettingsButtonStyle.SECONDARY) {
+                Modifier.focusGlassPanel(shape = shape, palette = palette, elevated = true, showOrnaments = false)
+            } else {
+                Modifier
+                    .clip(shape)
+                    .background(containerColor, shape)
+                    .border(0.85.dp, borderColor, shape)
+            }
+        )
         .clickable(
             enabled = enabled && !isLoading,
             interactionSource = interaction,
@@ -249,9 +256,16 @@ fun SettingsNavRow(
         Box(
             modifier = Modifier
                 .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(palette.surfaceElevated)
-                .border(0.75.dp, palette.border.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                .then(
+                    if (palette.isLiquidGlass) {
+                        Modifier.focusGlassPanel(shape = RoundedCornerShape(10.dp), palette = palette, elevated = true, showOrnaments = false)
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(palette.surfaceElevated)
+                            .border(0.75.dp, palette.border.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                    }
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -337,9 +351,16 @@ fun SettingsSubPageHeader(
                     scaleX = backScale
                     scaleY = backScale
                 }
-                .clip(CircleShape)
-                .background(palette.surfaceElevated.copy(alpha = 0.9f))
-                .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.6f), CircleShape)
+                .then(
+                    if (palette.isLiquidGlass) {
+                        Modifier.focusGlassPanel(shape = CircleShape, palette = palette, elevated = true, showOrnaments = false)
+                    } else {
+                        Modifier
+                            .clip(CircleShape)
+                            .background(palette.surfaceElevated.copy(alpha = 0.9f))
+                            .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.6f), CircleShape)
+                    }
+                )
                 .clickable(
                     interactionSource = backInteraction,
                     indication = null
@@ -629,7 +650,7 @@ fun WidgetStudioSubPage(
                 val chipScale = rememberSpringPressScale(chipInteraction, pressedScale = 0.94f)
                 val chipBg by animateColorAsState(
                     targetValue = when {
-                        isSelected && palette.isLiquidGlass -> Color(0xFF262E3E)
+                        isSelected && palette.isLiquidGlass -> Color(0xFF12161E)
                         isSelected -> palette.primary
                         else -> palette.surfaceElevated.copy(alpha = 0.85f)
                     },

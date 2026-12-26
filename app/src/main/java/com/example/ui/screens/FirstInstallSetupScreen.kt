@@ -129,13 +129,6 @@ import kotlinx.coroutines.launch
 
 private const val TOTAL_SETUP_STEPS = 5
 
-private val OnboardingCanvasColor = Color(0xFF06070B)
-private val OnboardingCardColor = Color(0xFF0E1017)
-private val OnboardingCardBorder = Color.White.copy(alpha = 0.09f)
-private val OnboardingSubtleFill = Color.White.copy(alpha = 0.05f)
-private val OnboardingTextPrimary = Color(0xFFF5F7FB)
-private val OnboardingTextSecondary = Color(0xFF9CA3B2)
-
 /**
  * First-Install Dark Minimalist Onboarding Experience.
  *
@@ -234,7 +227,7 @@ fun FirstInstallSetupScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(OnboardingCanvasColor)
+            .background(palette.background)
             .testTag("first_install_setup_screen")
     ) {
         SetupMinimalBackdrop(step = step, palette = palette)
@@ -264,9 +257,16 @@ fun FirstInstallSetupScreen(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .clip(CircleShape)
-                                .background(OnboardingSubtleFill, CircleShape)
-                                .border(0.75.dp, OnboardingCardBorder, CircleShape)
+                                .then(
+                                    if (palette.isLiquidGlass) {
+                                        Modifier.focusGlassPanel(shape = CircleShape, palette = palette, elevated = true, showOrnaments = false)
+                                    } else {
+                                        Modifier
+                                            .clip(CircleShape)
+                                            .background(palette.surfaceElevated, CircleShape)
+                                            .border(1.dp, palette.border, CircleShape)
+                                    }
+                                )
                                 .clickable {
                                     haptics.tick()
                                     step -= 1
@@ -277,7 +277,7 @@ fun FirstInstallSetupScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = "Previous step",
-                                tint = OnboardingTextPrimary,
+                                tint = palette.textPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -291,7 +291,7 @@ fun FirstInstallSetupScreen(
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.8.sp,
-                        color = OnboardingTextSecondary
+                        color = palette.textSecondary
                     )
 
                     if (step in listOf(1, 2, 4)) {
@@ -299,7 +299,7 @@ fun FirstInstallSetupScreen(
                             text = "Skip",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            color = OnboardingTextSecondary,
+                            color = palette.textSecondary,
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
                                 .clickable {
@@ -527,10 +527,10 @@ fun FirstInstallSetupScreen(
                             onOpenRestoreBackup()
                         },
                         shape = RoundedCornerShape(50),
-                        border = BorderStroke(0.9.dp, Color.White.copy(alpha = 0.14f)),
+                        border = BorderStroke(1.dp, palette.border),
                         colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = Color.White.copy(alpha = 0.03f),
-                            contentColor = OnboardingTextPrimary
+                            containerColor = palette.surface,
+                            contentColor = palette.textPrimary
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -546,7 +546,7 @@ fun FirstInstallSetupScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Restore Existing Backup",
-                            color = OnboardingTextPrimary,
+                            color = palette.textPrimary,
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -586,7 +586,7 @@ private fun SetupMinimalBackdrop(
         val w = size.width
         val h = size.height
         if (w <= 0f || h <= 0f) return@Canvas
-        drawRect(color = OnboardingCanvasColor)
+        drawRect(color = palette.background)
         val topCenter = Offset(w * 0.5f, h * 0.16f)
         val radius = (maxOf(w, h) * 0.55f).coerceAtLeast(1f)
         drawCircle(
@@ -618,8 +618,8 @@ private fun SetupWelcomeStep() {
             modifier = Modifier
                 .size(92.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xFF0A0A0D))
-                .border(1.dp, OnboardingCardBorder, RoundedCornerShape(28.dp)),
+                .background(palette.surface)
+                .border(1.dp, palette.border, RoundedCornerShape(28.dp)),
             contentAlignment = Alignment.Center
         ) {
             Image(
@@ -639,14 +639,14 @@ private fun SetupWelcomeStep() {
                 fontSize = 29.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.6).sp,
-                color = OnboardingTextPrimary,
+                color = palette.textPrimary,
                 textAlign = TextAlign.Center
             )
             Text(
                 text = "Stay inside essential apps only, track calm deep-work streaks, and keep 100% of your data offline.",
                 fontSize = 13.5.sp,
                 lineHeight = 20.sp,
-                color = OnboardingTextSecondary,
+                color = palette.textSecondary,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
@@ -686,13 +686,14 @@ private fun WelcomeBentoFeatureCard(
     title: String,
     description: String
 ) {
+    val palette = LocalFocusTheme.current
     val shape = RoundedCornerShape(22.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(OnboardingCardColor, shape)
-            .border(1.dp, OnboardingCardBorder, shape)
+            .background(palette.modalSurface, shape)
+            .border(1.dp, palette.border, shape)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -717,13 +718,13 @@ private fun WelcomeBentoFeatureCard(
                 text = title,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = OnboardingTextPrimary
+                color = palette.textPrimary
             )
             Text(
                 text = description,
                 fontSize = 12.sp,
                 lineHeight = 16.5.sp,
-                color = OnboardingTextSecondary
+                color = palette.textSecondary
             )
         }
     }
@@ -840,8 +841,8 @@ private fun SetupDailyGoalStep(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(OnboardingCardColor, cardShape)
-            .border(1.dp, OnboardingCardBorder, cardShape)
+            .background(palette.modalSurface, cardShape)
+            .border(1.dp, palette.border, cardShape)
             .padding(horizontal = 20.dp, vertical = 22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -885,8 +886,8 @@ private fun SetupDailyGoalStep(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(OnboardingSubtleFill)
-                    .border(0.75.dp, OnboardingCardBorder, CircleShape)
+                    .background(palette.surfaceElevated)
+                    .border(1.dp, palette.border, CircleShape)
                     .testTag("setup_goal_minus")
             ) {
                 Icon(
@@ -907,8 +908,8 @@ private fun SetupDailyGoalStep(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(OnboardingSubtleFill)
-                    .border(0.75.dp, OnboardingCardBorder, CircleShape)
+                    .background(palette.surfaceElevated)
+                    .border(1.dp, palette.border, CircleShape)
                     .testTag("setup_goal_plus")
             ) {
                 Icon(
@@ -934,10 +935,10 @@ private fun SetupDailyGoalStep(
                         .weight(1f)
                         .height(38.dp)
                         .clip(chipShape)
-                        .background(if (active) palette.primary else OnboardingSubtleFill, chipShape)
+                        .background(if (active) palette.primary else palette.surfaceElevated, chipShape)
                         .border(
-                            width = 0.75.dp,
-                            color = if (active) palette.primary else OnboardingCardBorder,
+                            width = 1.dp,
+                            color = if (active) palette.primary else palette.border,
                             shape = chipShape
                         )
                         .clickable { onSelectGoal(preset) }
@@ -1045,14 +1046,14 @@ private fun SetupPermissionCard(
     val palette = LocalFocusTheme.current
     val shape = RoundedCornerShape(22.dp)
     val borderColor by animateColorAsState(
-        targetValue = if (granted) palette.success.copy(alpha = 0.45f) else OnboardingCardBorder,
+        targetValue = if (granted) palette.success.copy(alpha = 0.45f) else palette.border,
         animationSpec = tween(220),
         label = "perm_card_border"
     )
     val cardBg = if (granted) {
         palette.success.copy(alpha = 0.06f)
     } else {
-        OnboardingCardColor
+        palette.modalSurface
     }
 
     Column(
@@ -1097,7 +1098,7 @@ private fun SetupPermissionCard(
                         text = title,
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = OnboardingTextPrimary,
+                        color = palette.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -1112,7 +1113,7 @@ private fun SetupPermissionCard(
                         } else if (required) {
                             palette.primary
                         } else {
-                            OnboardingTextSecondary
+                            palette.textSecondary
                         },
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
@@ -1122,7 +1123,7 @@ private fun SetupPermissionCard(
                                 } else if (required) {
                                     palette.primary.copy(alpha = 0.14f)
                                 } else {
-                                    OnboardingSubtleFill
+                                    palette.surfaceElevated
                                 }
                             )
                             .padding(horizontal = 7.dp, vertical = 2.dp)
@@ -1134,11 +1135,11 @@ private fun SetupPermissionCard(
                 checked = granted,
                 onCheckedChange = { onToggleRequest() },
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = OnboardingCanvasColor,
+                    checkedThumbColor = palette.background,
                     checkedTrackColor = palette.success,
-                    uncheckedThumbColor = OnboardingTextSecondary,
-                    uncheckedTrackColor = OnboardingSubtleFill,
-                    uncheckedBorderColor = OnboardingCardBorder
+                    uncheckedThumbColor = palette.textSecondary,
+                    uncheckedTrackColor = palette.surfaceElevated,
+                    uncheckedBorderColor = palette.border
                 )
             )
         }
@@ -1147,7 +1148,7 @@ private fun SetupPermissionCard(
             text = explanation,
             fontSize = 12.sp,
             lineHeight = 17.sp,
-            color = OnboardingTextSecondary
+            color = palette.textSecondary
         )
     }
 }
@@ -1178,8 +1179,8 @@ private fun SetupDynamicIslandStep(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(OnboardingCardColor, cardShape)
-            .border(1.dp, OnboardingCardBorder, cardShape)
+            .background(palette.modalSurface, cardShape)
+            .border(1.dp, palette.border, cardShape)
             .padding(16.dp)
             .testTag("setup_dynamic_island_card"),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1200,7 +1201,7 @@ private fun SetupDynamicIslandStep(
                     text = "Enable Dynamic Island",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = OnboardingTextPrimary
+                    color = palette.textPrimary
                 )
                 Text(
                     text = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
@@ -1210,7 +1211,7 @@ private fun SetupDynamicIslandStep(
                     },
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
-                    color = OnboardingTextSecondary
+                    color = palette.textSecondary
                 )
             }
             Switch(
@@ -1223,9 +1224,9 @@ private fun SetupDynamicIslandStep(
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = palette.onPrimary,
                     checkedTrackColor = palette.primary,
-                    uncheckedThumbColor = OnboardingTextSecondary,
-                    uncheckedTrackColor = OnboardingSubtleFill,
-                    uncheckedBorderColor = Color.Transparent
+                    uncheckedThumbColor = palette.textSecondary,
+                    uncheckedTrackColor = palette.surfaceElevated,
+                    uncheckedBorderColor = palette.border
                 ),
                 modifier = Modifier.testTag("setup_di_master_switch")
             )
@@ -1249,7 +1250,7 @@ private fun SetupDynamicIslandStep(
                     text = "Focus Cat Companion",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (islandEnabled) OnboardingTextPrimary else OnboardingTextSecondary
+                    color = if (islandEnabled) palette.textPrimary else palette.textSecondary
                 )
                 Text(
                     text = if (BuildConfig.ENABLE_NOTIFICATION_BLOCKER) {
@@ -1259,7 +1260,7 @@ private fun SetupDynamicIslandStep(
                     },
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
-                    color = OnboardingTextSecondary
+                    color = palette.textSecondary
                 )
             }
             Switch(
@@ -1272,9 +1273,9 @@ private fun SetupDynamicIslandStep(
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = palette.onPrimary,
                     checkedTrackColor = palette.primary,
-                    uncheckedThumbColor = OnboardingTextSecondary,
-                    uncheckedTrackColor = OnboardingSubtleFill,
-                    uncheckedBorderColor = Color.Transparent
+                    uncheckedThumbColor = palette.textSecondary,
+                    uncheckedTrackColor = palette.surfaceElevated,
+                    uncheckedBorderColor = palette.border
                 )
             )
         }
@@ -1292,7 +1293,7 @@ private fun SetupDynamicIslandStep(
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 1.4.sp,
-                color = OnboardingTextSecondary
+                color = palette.textSecondary
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1372,7 +1373,7 @@ private fun SetupDynamicIslandStep(
     Text(
         text = "You can adjust every island and slider anytime in Settings → Dynamic Island.",
         fontSize = 11.5.sp,
-        color = OnboardingTextSecondary.copy(alpha = 0.85f),
+        color = palette.textSecondary.copy(alpha = 0.85f),
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = 12.dp)
     )
@@ -1402,8 +1403,8 @@ private fun SetupLivePillStep(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(OnboardingCardColor, cardShape)
-            .border(1.dp, OnboardingCardBorder, cardShape)
+            .background(palette.modalSurface, cardShape)
+            .border(1.dp, palette.border, cardShape)
             .padding(16.dp)
             .testTag("setup_live_pill_card"),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1423,13 +1424,13 @@ private fun SetupLivePillStep(
                     text = "Enable Live Pill",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = OnboardingTextPrimary
+                    color = palette.textPrimary
                 )
                 Text(
                     text = "Native Android 16 promoted status-bar timers & schedule alerts",
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
-                    color = OnboardingTextSecondary
+                    color = palette.textSecondary
                 )
             }
             Switch(
@@ -1441,9 +1442,9 @@ private fun SetupLivePillStep(
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = palette.onPrimary,
                     checkedTrackColor = palette.primary,
-                    uncheckedThumbColor = OnboardingTextSecondary,
-                    uncheckedTrackColor = OnboardingSubtleFill,
-                    uncheckedBorderColor = Color.Transparent
+                    uncheckedThumbColor = palette.textSecondary,
+                    uncheckedTrackColor = palette.surfaceElevated,
+                    uncheckedBorderColor = palette.border
                 ),
                 modifier = Modifier.testTag("setup_lp_master_switch")
             )
@@ -1466,13 +1467,13 @@ private fun SetupLivePillStep(
                     text = "Essential App Focus Timer",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (livePillEnabled) OnboardingTextPrimary else OnboardingTextSecondary
+                    color = if (livePillEnabled) palette.textPrimary else palette.textSecondary
                 )
                 Text(
                     text = "Shows ongoing lock timer while inside allowed essential apps",
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
-                    color = OnboardingTextSecondary
+                    color = palette.textSecondary
                 )
             }
             Switch(
@@ -1485,9 +1486,9 @@ private fun SetupLivePillStep(
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = palette.onPrimary,
                     checkedTrackColor = palette.primary,
-                    uncheckedThumbColor = OnboardingTextSecondary,
-                    uncheckedTrackColor = OnboardingSubtleFill,
-                    uncheckedBorderColor = Color.Transparent
+                    uncheckedThumbColor = palette.textSecondary,
+                    uncheckedTrackColor = palette.surfaceElevated,
+                    uncheckedBorderColor = palette.border
                 )
             )
         }
@@ -1509,13 +1510,13 @@ private fun SetupLivePillStep(
                     text = "Scheduled Timer & Heads-Up",
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = if (livePillEnabled) OnboardingTextPrimary else OnboardingTextSecondary
+                    color = if (livePillEnabled) palette.textPrimary else palette.textSecondary
                 )
                 Text(
                     text = "Shows countdown progress before & during scheduled sessions",
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
-                    color = OnboardingTextSecondary
+                    color = palette.textSecondary
                 )
             }
             Switch(
@@ -1529,9 +1530,9 @@ private fun SetupLivePillStep(
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = palette.onPrimary,
                     checkedTrackColor = palette.primary,
-                    uncheckedThumbColor = OnboardingTextSecondary,
-                    uncheckedTrackColor = OnboardingSubtleFill,
-                    uncheckedBorderColor = Color.Transparent
+                    uncheckedThumbColor = palette.textSecondary,
+                    uncheckedTrackColor = palette.surfaceElevated,
+                    uncheckedBorderColor = palette.border
                 )
             )
         }
@@ -1563,7 +1564,7 @@ private fun SetupLivePillStep(
     Text(
         text = "You can customize Live Pill triggers anytime in Settings → Live Pill.",
         fontSize = 11.5.sp,
-        color = OnboardingTextSecondary.copy(alpha = 0.85f),
+        color = palette.textSecondary.copy(alpha = 0.85f),
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = 12.dp)
     )
@@ -1618,14 +1619,14 @@ private fun StepSectionHeader(
             fontFamily = palette.displayFont,
             fontSize = 25.sp,
             fontWeight = FontWeight.Bold,
-            color = OnboardingTextPrimary,
+            color = palette.textPrimary,
             textAlign = TextAlign.Center
         )
         Text(
             text = subtitle,
             fontSize = 13.sp,
             lineHeight = 18.5.sp,
-            color = OnboardingTextSecondary,
+            color = palette.textSecondary,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 6.dp)
         )

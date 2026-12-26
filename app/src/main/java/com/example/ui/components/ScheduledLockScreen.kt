@@ -101,6 +101,7 @@ import com.example.service.FocusCatEngine
 import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.FocusThemePalette
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalAnimationsEnabled
 import com.example.ui.theme.LocalFocusTheme
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -147,10 +148,14 @@ fun ScheduledLockScreen(
     onMoreAppsClick: () -> Unit = {},
     onTimerFinished: (() -> Unit)? = null,
     onEmergencyUnlock: ((elapsedMs: Long) -> Unit)? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    baseTodayFocusMs: Long = 0L,
+    dailyGoalMinutes: Long = 0L,
+    useDefaultAppIcons: Boolean = FocusSettingsRepository.observe(LocalContext.current).collectAsState().value.useDefaultAppIcons
 ) {
     val context = LocalContext.current
     val palette = LocalFocusTheme.current
+    val animationsEnabled = LocalAnimationsEnabled.current
     val haptics = rememberFocusHaptics()
     val lockPalette = remember(palette) { LockPalette.fromFocusTheme(palette) }
     val blockerState by NotificationBlockerRepository.observe(context).collectAsState()
@@ -171,6 +176,14 @@ fun ScheduledLockScreen(
         )
     }
 
+    fun computeLiveGoalPercent(elapsedSessionMs: Long): Int {
+        if (dailyGoalMinutes <= 0L || isPreview) return dailyGoalPercent
+        val goalMs = dailyGoalMinutes.coerceAtLeast(1L) * 60_000L
+        return (((baseTodayFocusMs + elapsedSessionMs).toFloat() / goalMs.toFloat()) * 100f)
+            .toInt()
+            .coerceIn(0, 999)
+    }
+
     LaunchedEffect(showEmergencyQuiz, isPreview) {
         if (BuildConfig.ENABLE_DYNAMIC_ISLAND && !isPreview) {
             DynamicIslandManager.onUnlockQuizVisibilityChanged(
@@ -180,26 +193,38 @@ fun ScheduledLockScreen(
         }
     }
 
-    LaunchedEffect(endTimeMs, isPreview) {
+    LaunchedEffect(endTimeMs, isPreview, animationsEnabled, baseTodayFocusMs, dailyGoalMinutes) {
         if (!isPreview) {
+            val curNow = System.currentTimeMillis()
+            nowMs = curNow
+            if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
+                val liveElapsed = (curNow - startTimeMs).coerceAtLeast(0L)
+                FocusCatEngine.onFocusProgressTick(liveElapsed, computeLiveGoalPercent(liveElapsed))
+            }
+            if (endTimeMs > 0L && curNow >= endTimeMs) {
+                onTimerFinished?.invoke()
+                return@LaunchedEffect
+            }
+            if (!animationsEnabled) return@LaunchedEffect
             while (true) {
+                delay(1000L)
                 val current = System.currentTimeMillis()
                 nowMs = current
                 if (BuildConfig.ENABLE_DYNAMIC_ISLAND) {
                     val liveElapsed = (current - startTimeMs).coerceAtLeast(0L)
-                    FocusCatEngine.onFocusProgressTick(liveElapsed, dailyGoalPercent)
+                    FocusCatEngine.onFocusProgressTick(liveElapsed, computeLiveGoalPercent(liveElapsed))
                 }
                 if (endTimeMs > 0L && current >= endTimeMs) {
                     onTimerFinished?.invoke()
                     break
                 }
-                delay(1000L)
             }
         }
     }
 
     val totalDurationMs = (endTimeMs - startTimeMs).coerceAtLeast(60_000L)
     val elapsedMs = (nowMs - startTimeMs).coerceIn(0L, totalDurationMs)
+    val liveDailyGoalPercent = computeLiveGoalPercent(elapsedMs)
     val remainingMs = (endTimeMs - nowMs).coerceAtLeast(0L)
     val progressFraction = (1f - (remainingMs.toFloat() / totalDurationMs.toFloat())).coerceIn(0f, 1f)
     val elapsedMins = (elapsedMs / 60_000L).coerceAtLeast(0L)
@@ -523,11 +548,11 @@ fun ScheduledLockScreen(
                             .testTag("scheduled_lock_telemetry_row"),
                         horizontalArrangement = Arrangement.spacedBy((10f * contentScale).coerceAtLeast(6f).dp)
                     ) {
-                        val goalAchieved = dailyGoalPercent >= 100
+                        val goalAchieved = liveDailyGoalPercent >= 100
                         SanctuaryBentoTile(
                             icon = if (goalAchieved) Icons.Outlined.CheckCircle else Icons.Outlined.Flag,
                             iconTint = if (goalAchieved) palette.success else palette.primary,
-                            value = "$dailyGoalPercent%",
+                            value = "$liveDailyGoalPercent%",
                             valueColor = if (goalAchieved) palette.success else palette.textPrimary,
                             label = "GOAL",
                             scale = contentScale,
@@ -598,7 +623,8 @@ fun ScheduledLockScreen(
                                 FocusSettingsRepository.MAX_PILL_BUTTON_SIZE_DP
                             ),
                             iconCache = iconCache,
-                            readFromCacheOnly = isPreview
+                            readFromCacheOnly = isPreview,
+                            useDefaultAppIcons = useDefaultAppIcons
                         )
                     }
                 }
@@ -719,6 +745,7 @@ fun ScheduledLockScreen(
                     palette = palette,
                     lockPalette = lockPalette,
                     iconCache = iconCache,
+                    useDefaultAppIcons = useDefaultAppIcons,
                     onAppClick = { app -> onLaunchApp?.invoke(app) }
                 )
             }
@@ -1069,9 +1096,12 @@ internal fun SanctuaryMonolithCard(
                 shape = shape,
                 palette = palette,
                 elevated = true,
-                highlightAccent = accentRim?.copy(alpha = 0.55f)
+                highlightAccent = accentRim?.copy(alpha = 0.45f)
             )
-            .border(width = 0.75.dp, brush = rimBrush, shape = shape)
+            .then(
+                if (palette.isLiquidGlass) Modifier
+                else Modifier.border(width = 0.75.dp, brush = rimBrush, shape = shape)
+            )
             .padding(horizontal = contentPaddingHorizontal, vertical = contentPaddingVertical),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(verticalSpacing),
@@ -1093,18 +1123,36 @@ internal fun SanctuaryBentoTile(
     val tileShape = remember(scale) {
         RoundedCornerShape((20f * scale).coerceAtLeast(13f).dp)
     }
-    val fill = if (palette.isLiquidGlass) {
-        Color(0x6606080E)
-    } else {
-        palette.background.copy(alpha = 0.44f)
+    val fill = when {
+        palette.isLiquidGlass -> Color(0x6606080E)
+        palette.isNothingDot -> palette.surface
+        else -> palette.background.copy(alpha = 0.44f)
     }
-    val strokeColor = palette.border.copy(alpha = if (palette.isLiquidGlass) 0.24f else 0.62f)
+    val strokeColor = if (palette.isLiquidGlass) {
+        palette.border.copy(alpha = 0.24f)
+    } else if (palette.isNothingDot) {
+        palette.border.copy(alpha = 0.90f)
+    } else {
+        palette.border.copy(alpha = 0.62f)
+    }
 
     Column(
         modifier = modifier
-            .clip(tileShape)
-            .background(fill, tileShape)
-            .border(width = 0.75.dp, color = strokeColor, shape = tileShape)
+            .then(
+                if (palette.isLiquidGlass) {
+                    Modifier.focusGlassPanel(
+                        shape = tileShape,
+                        palette = palette,
+                        elevated = false,
+                        showOrnaments = false
+                    )
+                } else {
+                    Modifier
+                        .clip(tileShape)
+                        .background(fill, tileShape)
+                        .border(width = 0.75.dp, color = strokeColor, shape = tileShape)
+                }
+            )
             .padding(
                 horizontal = (8f * scale).coerceAtLeast(5f).dp,
                 vertical = (12f * scale).coerceAtLeast(7f).dp
@@ -1149,18 +1197,36 @@ private fun SessionWindowStrip(
     modifier: Modifier = Modifier
 ) {
     val pillShape = remember(scale) { RoundedCornerShape(50) }
-    val fill = if (palette.isLiquidGlass) {
-        Color(0x5206080E)
-    } else {
-        palette.background.copy(alpha = 0.42f)
+    val fill = when {
+        palette.isLiquidGlass -> Color(0x5206080E)
+        palette.isNothingDot -> palette.surface
+        else -> palette.background.copy(alpha = 0.42f)
     }
-    val borderColor = palette.border.copy(alpha = if (palette.isLiquidGlass) 0.24f else 0.56f)
+    val borderColor = if (palette.isLiquidGlass) {
+        palette.border.copy(alpha = 0.24f)
+    } else if (palette.isNothingDot) {
+        palette.border.copy(alpha = 0.90f)
+    } else {
+        palette.border.copy(alpha = 0.56f)
+    }
 
     Row(
         modifier = modifier
-            .clip(pillShape)
-            .background(fill, pillShape)
-            .border(width = 0.75.dp, color = borderColor, shape = pillShape)
+            .then(
+                if (palette.isLiquidGlass) {
+                    Modifier.focusGlassPanel(
+                        shape = pillShape,
+                        palette = palette,
+                        elevated = false,
+                        showOrnaments = false
+                    )
+                } else {
+                    Modifier
+                        .clip(pillShape)
+                        .background(fill, pillShape)
+                        .border(width = 0.75.dp, color = borderColor, shape = pillShape)
+                }
+            )
             .padding(
                 horizontal = (14f * scale).coerceAtLeast(9f).dp,
                 vertical = (8f * scale).coerceAtLeast(5f).dp

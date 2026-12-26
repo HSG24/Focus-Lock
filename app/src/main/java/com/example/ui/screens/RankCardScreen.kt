@@ -332,9 +332,16 @@ fun RankCardScreen(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(CircleShape)
-                            .background(palette.surfaceElevated)
-                            .border(0.8.dp, palette.border, CircleShape)
+                            .then(
+                                if (palette.isLiquidGlass) {
+                                    Modifier.focusGlassPanel(shape = CircleShape, palette = palette, elevated = true, showOrnaments = false)
+                                } else {
+                                    Modifier
+                                        .clip(CircleShape)
+                                        .background(palette.surfaceElevated)
+                                        .border(0.8.dp, palette.border, CircleShape)
+                                }
+                            )
                             .clickable {
                                 haptics.tick()
                                 onBack()
@@ -606,7 +613,7 @@ fun RankCardScreen(
                         .clip(RoundedCornerShape(22.dp))
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color(0xFF0B0C10), Color(0xFF040507))
+                                colors = listOf(palette.surfaceElevated, palette.background)
                             )
                         )
                         .border(0.8.dp, palette.border.copy(alpha = 0.55f), RoundedCornerShape(22.dp)),
@@ -679,11 +686,11 @@ fun RankCardScreen(
                     if (!isPreviewedUnlocked) {
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = Color(0xCC111318),
+                            color = palette.modalSurface,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(top = 10.dp, start = 10.dp, end = 10.dp)
-                                .border(0.9.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(50))
+                                .border(1.dp, palette.borderHighlight, RoundedCornerShape(50))
                                 .testTag("cat_skin_locked_preview_badge")
                         ) {
                             Row(
@@ -818,14 +825,19 @@ fun RankCardScreen(
                                             .size(18.dp)
                                             .clip(CircleShape)
                                             .background(
-                                                if (equipped) palette.primary else Color(0xBF121419)
+                                                if (equipped) palette.primary else palette.modalSurface
+                                            )
+                                            .border(
+                                                width = if (equipped) 0.dp else 0.75.dp,
+                                                color = if (equipped) Color.Transparent else palette.border,
+                                                shape = CircleShape
                                             ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = if (equipped) Icons.Outlined.CheckCircle else Icons.Outlined.Lock,
                                             contentDescription = if (equipped) "Equipped" else "Locked",
-                                            tint = if (equipped) palette.onPrimary else Color.White.copy(alpha = 0.88f),
+                                            tint = if (equipped) palette.onPrimary else palette.textPrimary,
                                             modifier = Modifier.size(11.dp)
                                         )
                                     }

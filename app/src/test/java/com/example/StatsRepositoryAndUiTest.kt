@@ -576,4 +576,181 @@ class StatsRepositoryAndUiTest {
         composeRule.onNodeWithText("Sender 1").assertDoesNotExist()
         composeRule.onNodeWithText("+3 more").assertIsDisplayed()
     }
+
+    @Test
+    fun peakWindowLabel_slicesCrossHourSessionsAccuratelyAcrossDayWeekMonth() {
+        val anchor = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 18, 0, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val session845Start = (anchor.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 8)
+            set(Calendar.MINUTE, 45)
+        }.timeInMillis
+        val session900Start = (anchor.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 9)
+            set(Calendar.MINUTE, 0)
+        }.timeInMillis
+
+        // 8:45 AM-9:45 AM puts 15m in 8-9 and 45m in 9-10; plus 9:00 AM-9:10 AM adds 10m to 9-10 (total: 8-9=15m, 9-10=55m)
+        val sessions = listOf(
+            Session(startTime = session845Start, duration = 60L * 60_000L),
+            Session(startTime = session900Start, duration = 10L * 60_000L)
+        )
+
+        for (timeframe in listOf(StatsTimeframe.DAY, StatsTimeframe.WEEK, StatsTimeframe.MONTH)) {
+            val report = FocusStatsRepository.buildPeriodReport(
+                sessions = sessions,
+                timeframe = timeframe,
+                selectedDate = anchor,
+                dailyGoalMinutes = 240L,
+                nowCal = anchor
+            )
+            assertEquals("Expected 9 AM–10 AM for $timeframe", "9 AM–10 AM", report.peakWindowLabel)
+        }
+    }
+
+    @Test
+    fun peakWindowLabel_clampsMidnightCrossingSessionOnDayReport() {
+        val anchor = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 18, 0, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        // 11:30 PM - 12:30 AM (30m on Nov 18 in hour 23, 30m on Nov 19 in hour 0)
+        // Plus 15m at 12:05 AM on Nov 18 would make hour 0 = 45m if midnight spilled back into Nov 18 hour 0!
+        val earlyMorning1205 = (anchor.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 5)
+        }.timeInMillis
+        val lateNight2330 = (anchor.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, 23)
+            set(Calendar.MINUTE, 30)
+        }.timeInMillis
+
+        val sessions = listOf(
+            Session(startTime = earlyMorning1205, duration = 20L * 60_000L), // 20m in hour 0
+            Session(startTime = lateNight2330, duration = 60L * 60_000L)     // 30m in hour 23, 30m next day (must NOT credit hour 0)
+        )
+
+        val dayReport = FocusStatsRepository.buildPeriodReport(
+            sessions = sessions,
+            timeframe = StatsTimeframe.DAY,
+            selectedDate = anchor,
+            dailyGoalMinutes = 240L,
+            nowCal = anchor
+        )
+        assertEquals("11 PM–12 AM", dayReport.peakWindowLabel)
+        assertEquals(20L * 60_000L, dayReport.chartBuckets[0].durationMs)
+        assertEquals(30L * 60_000L, dayReport.chartBuckets[23].durationMs)
+    }
+
+    @Test
+    fun peakWindowLabel_slicesMultiSegmentSessionUnderSubjectFilter() {
+        val anchor = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 18, 9, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val start9am = anchor.timeInMillis
+        val start10am = start9am + 60L * 60_000L
+        val studySub = com.example.data.FocusSubject(id = "sub_study", name = "Study", colorHex = 0xFF38BDF8L, iconKey = "school")
+        val codeSub = com.example.data.FocusSubject(id = "sub_code", name = "Coding", colorHex = 0xFF34D399L, iconKey = "code")
+
+        // 9:00-10:00 Study (60m), 10:00-10:40 Coding (40m), 10:40-11:00 Study (20m)
+        // Overall peak is 9-10 (60m) vs 10-11 (60m, tie goes to 9-10),
+        // but filtered to Coding, ONLY 10:00-10:40 exists so peak MUST be 10 AM–11 AM.
+        val multiSegSession = Session(
+            startTime = start9am,
+            duration = 120L * 60_000L,
+            subjectId = studySub.id,
+            subjectName = studySub.name,
+            subjectColorHex = studySub.colorHex,
+            segments = listOf(
+                com.example.data.SessionSubjectSegment(studySub.id, studySub.name, studySub.colorHex, start9am, 60L * 60_000L),
+                com.example.data.SessionSubjectSegment(codeSub.id, codeSub.name, codeSub.colorHex, start10am, 40L * 60_000L),
+                com.example.data.SessionSubjectSegment(studySub.id, studySub.name, studySub.colorHex, start10am + 40L * 60_000L, 20L * 60_000L)
+            )
+        )
+
+        val codingDayReport = FocusStatsRepository.buildPeriodReport(
+            sessions = listOf(multiSegSession),
+            timeframe = StatsTimeframe.DAY,
+            selectedDate = anchor,
+            dailyGoalMinutes = 240L,
+            nowCal = anchor,
+            subjectFilterId = codeSub.id,
+            knownSubjects = listOf(studySub, codeSub)
+        )
+        assertEquals(40L * 60_000L, codingDayReport.totalFocusMs)
+        assertEquals("10 AM–11 AM", codingDayReport.peakWindowLabel)
+    }
+
+    @Test
+    fun peakWindowLabel_andDayBuckets_alignOnNonContiguousSubjectSegmentsAndUnstampedSegments() {
+        val anchor = Calendar.getInstance().apply {
+            set(2026, Calendar.NOVEMBER, 18, 9, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val start9am = anchor.timeInMillis
+        val studySub = com.example.data.FocusSubject(id = "sub_study", name = "Study", colorHex = 0xFF38BDF8L, iconKey = "school")
+        val codeSub = com.example.data.FocusSubject(id = "sub_code", name = "Coding", colorHex = 0xFF34D399L, iconKey = "code")
+
+        // Non-contiguous segments for Coding: [9:00-9:15 (15m), Study 9:15-9:55 (40m), Coding 9:55-10:35 (40m)]
+        // Across the hour boundary, Coding has 15m + 5m = 20m? Wait: 9:55-10:00 is 5m in hour 9 -> 15m+5m=20m in hour 9, and 35m in hour 10!
+        // Let's make Study 9:15-10:00 (45m) and Coding 10:00-10:40 (40m) OR verify exact minutes:
+        // Actually per C3: Coding 9:00-9:15 (15m), Study 9:15-9:55 (40m), Coding 9:55-10:35 (40m):
+        // Hour 9 gets 15m (9:00-9:15) + 5m (9:55-10:00) = 20m; Hour 10 gets 35m (10:00-10:35) = 35m -> peak is 10 AM-11 AM,
+        // and chartBuckets[9] + chartBuckets[10] MUST match computePeakHourLabel identically!
+        val nonContiguousSession = Session(
+            startTime = start9am,
+            duration = 95L * 60_000L,
+            subjectId = codeSub.id,
+            subjectName = codeSub.name,
+            subjectColorHex = codeSub.colorHex,
+            segments = listOf(
+                com.example.data.SessionSubjectSegment(codeSub.id, codeSub.name, codeSub.colorHex, start9am, 15L * 60_000L),
+                com.example.data.SessionSubjectSegment(studySub.id, studySub.name, studySub.colorHex, start9am + 15L * 60_000L, 40L * 60_000L),
+                com.example.data.SessionSubjectSegment(codeSub.id, codeSub.name, codeSub.colorHex, start9am + 55L * 60_000L, 40L * 60_000L)
+            )
+        )
+
+        val filteredDayReport = FocusStatsRepository.buildPeriodReport(
+            sessions = listOf(nonContiguousSession),
+            timeframe = StatsTimeframe.DAY,
+            selectedDate = anchor,
+            dailyGoalMinutes = 240L,
+            nowCal = anchor,
+            subjectFilterId = codeSub.id,
+            knownSubjects = listOf(studySub, codeSub)
+        )
+        assertEquals(55L * 60_000L, filteredDayReport.totalFocusMs)
+        assertEquals(20L * 60_000L, filteredDayReport.chartBuckets[9].durationMs)
+        assertEquals(35L * 60_000L, filteredDayReport.chartBuckets[10].durationMs)
+        assertEquals("10 AM–11 AM", filteredDayReport.peakWindowLabel)
+
+        // Unstamped segments (startTimeMs == 0L): 10:00 AM session with [30m, 45m]
+        // Must advance sequentially (10:00-10:30, 10:30-11:15) -> 60m in hour 10, 15m in hour 11 -> peak "10 AM–11 AM"
+        val start10am = start9am + 60L * 60_000L
+        val unstampedSession = Session(
+            startTime = start10am,
+            duration = 75L * 60_000L,
+            subjectId = studySub.id,
+            subjectName = studySub.name,
+            subjectColorHex = studySub.colorHex,
+            segments = listOf(
+                com.example.data.SessionSubjectSegment(studySub.id, studySub.name, studySub.colorHex, 0L, 30L * 60_000L),
+                com.example.data.SessionSubjectSegment(codeSub.id, codeSub.name, codeSub.colorHex, 0L, 45L * 60_000L)
+            )
+        )
+        val unstampedReport = FocusStatsRepository.buildPeriodReport(
+            sessions = listOf(unstampedSession),
+            timeframe = StatsTimeframe.DAY,
+            selectedDate = anchor,
+            dailyGoalMinutes = 240L,
+            nowCal = anchor,
+            knownSubjects = listOf(studySub, codeSub)
+        )
+        assertEquals(60L * 60_000L, unstampedReport.chartBuckets[10].durationMs)
+        assertEquals(15L * 60_000L, unstampedReport.chartBuckets[11].durationMs)
+        assertEquals("10 AM–11 AM", unstampedReport.peakWindowLabel)
+    }
 }

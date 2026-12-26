@@ -700,15 +700,50 @@ object FocusStatsRepository {
         )
     }
 
-    private fun computePeakHourLabel(sessions: List<Session>): String {
-        if (sessions.isEmpty()) return "—"
+    private fun computePeakHourLabel(
+        sessions: List<Session>,
+        periodStartMs: Long,
+        periodEndMs: Long
+    ): String {
+        if (sessions.isEmpty() || periodEndMs <= periodStartMs) return "—"
         val hourly = LongArray(24)
         val cal = Calendar.getInstance()
+
+        fun accumulateInterval(rawStartMs: Long, rawEndMs: Long) {
+            val startMs = maxOf(rawStartMs, periodStartMs)
+            val endMs = minOf(rawEndMs, periodEndMs)
+            if (endMs <= startMs) return
+            var cursorMs = startMs
+            while (cursorMs < endMs) {
+                cal.timeInMillis = cursorMs
+                val hour = cal.get(Calendar.HOUR_OF_DAY).coerceIn(0, 23)
+                val nextHourCal = (cal.clone() as Calendar).apply {
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                    add(Calendar.HOUR_OF_DAY, 1)
+                }
+                val sliceEnd = minOf(endMs, nextHourCal.timeInMillis.coerceAtLeast(cursorMs + 1L))
+                val slice = (sliceEnd - cursorMs).coerceAtLeast(0L)
+                hourly[hour] += slice
+                cursorMs = sliceEnd
+            }
+        }
+
         for (s in sessions) {
-            if (s.duration <= 0L) continue
-            cal.timeInMillis = s.startTime
-            val h = cal.get(Calendar.HOUR_OF_DAY).coerceIn(0, 23)
-            hourly[h] += s.duration
+            if (s.segments.isNotEmpty()) {
+                var fallbackCursorMs = s.startTime
+                for (seg in s.segments) {
+                    if (seg.durationMs <= 0L) continue
+                    val segStart = if (seg.startTimeMs > 0L) seg.startTimeMs else fallbackCursorMs
+                    if (segStart > 0L) {
+                        accumulateInterval(segStart, segStart + seg.durationMs)
+                        fallbackCursorMs = maxOf(fallbackCursorMs, segStart + seg.durationMs)
+                    }
+                }
+            } else if (s.startTime > 0L && s.duration > 0L) {
+                accumulateInterval(s.startTime, s.startTime + s.duration)
+            }
         }
         val bestHour = hourly.indices.maxByOrNull { hourly[it] } ?: return "—"
         if (hourly[bestHour] <= 0L) return "—"
@@ -792,7 +827,8 @@ object FocusStatsRepository {
         knownSubjects: List<FocusSubject>
     ): StatsPeriodReport {
         val dayStart = startOfDayCalendar(selectedDate)
-        val dayEndMs = dayStart.timeInMillis + 24L * 60L * 60L * 1000L
+        val dayStartMs = dayStart.timeInMillis
+        val dayEndMs = (dayStart.clone() as Calendar).apply { add(Calendar.DATE, 1) }.timeInMillis
         val prevDayStart = (dayStart.clone() as Calendar).apply { add(Calendar.DATE, -1) }
         val unfilteredDaySessions = allSessions.filter { isSameDay(it.startTime, dayStart) }
         val daySessions = sessions.filter { isSameDay(it.startTime, dayStart) }
@@ -813,36 +849,42 @@ object FocusStatsRepository {
             val startHour = cal.get(Calendar.HOUR_OF_DAY).coerceIn(0, 23)
             hourCounts[startHour]++
 
+            var fallbackCursorMs = session.startTime
             for (seg in resolveEffectiveSegments(session, knownSubjects)) {
                 if (seg.durationMs <= 0L) continue
-                val segCalStart = if (seg.startTimeMs > 0L) seg.startTimeMs else session.startTime
-                cal.timeInMillis = segCalStart
-                val segHour = cal.get(Calendar.HOUR_OF_DAY).coerceIn(0, 23)
-                val map = hourSubjectMap[segHour]
-                val prev = map[seg.subjectId]
-                map[seg.subjectId] = if (prev == null) {
-                    SubjectChartSlice(seg.subjectId, seg.subjectName, seg.colorHex, seg.durationMs)
-                } else {
-                    prev.copy(durationMs = prev.durationMs + seg.durationMs)
-                }
-            }
+                val segRawStart = if (seg.startTimeMs > 0L) seg.startTimeMs else fallbackCursorMs
+                if (segRawStart <= 0L) continue
+                val segRawEnd = segRawStart + seg.durationMs
+                fallbackCursorMs = maxOf(fallbackCursorMs, segRawEnd)
 
-            var cursorMs = session.startTime
-            var remainingMs = session.duration.coerceAtLeast(0L)
-            while (remainingMs > 0L && cursorMs < dayEndMs) {
-                cal.timeInMillis = cursorMs
-                val hour = cal.get(Calendar.HOUR_OF_DAY).coerceIn(0, 23)
-                val nextHourCal = (cal.clone() as Calendar).apply {
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                    add(Calendar.HOUR_OF_DAY, 1)
+                val startMs = maxOf(segRawStart, dayStartMs)
+                val endMs = minOf(segRawEnd, dayEndMs)
+                if (endMs <= startMs) continue
+
+                var cursorMs = startMs
+                while (cursorMs < endMs) {
+                    cal.timeInMillis = cursorMs
+                    val hour = cal.get(Calendar.HOUR_OF_DAY).coerceIn(0, 23)
+                    val nextHourCal = (cal.clone() as Calendar).apply {
+                        set(Calendar.MINUTE, 0)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                        add(Calendar.HOUR_OF_DAY, 1)
+                    }
+                    val sliceEnd = minOf(endMs, nextHourCal.timeInMillis.coerceAtLeast(cursorMs + 1L))
+                    val slice = (sliceEnd - cursorMs).coerceAtLeast(0L)
+                    if (slice > 0L) {
+                        hourDurations[hour] += slice
+                        val map = hourSubjectMap[hour]
+                        val prev = map[seg.subjectId]
+                        map[seg.subjectId] = if (prev == null) {
+                            SubjectChartSlice(seg.subjectId, seg.subjectName, seg.colorHex, slice)
+                        } else {
+                            prev.copy(durationMs = prev.durationMs + slice)
+                        }
+                    }
+                    cursorMs = sliceEnd
                 }
-                val sliceMax = (nextHourCal.timeInMillis - cursorMs).coerceAtLeast(1L)
-                val slice = minOf(remainingMs, sliceMax)
-                hourDurations[hour] += slice
-                cursorMs += slice
-                remainingMs -= slice
             }
         }
 
@@ -913,7 +955,11 @@ object FocusStatsRepository {
             selectedSubjectId = subjectFilterId,
             previousPeriodTotalMs = prevTotalMs,
             deltaPercent = computeDeltaPercent(totalMs, prevTotalMs),
-            peakWindowLabel = computePeakHourLabel(daySessions),
+            peakWindowLabel = computePeakHourLabel(
+                sessions = daySessions,
+                periodStartMs = dayStart.timeInMillis,
+                periodEndMs = dayEndMs
+            ),
             activeDaysInPeriod = if (totalMs > 0L) 1 else 0,
             subjectBreakdown = computeSubjectBreakdown(unfilteredDaySessions, knownSubjects),
             timeOfDay = computeTimeOfDayDistribution(daySessions),
@@ -1015,7 +1061,11 @@ object FocusStatsRepository {
             selectedSubjectId = subjectFilterId,
             previousPeriodTotalMs = prevTotalMs,
             deltaPercent = computeDeltaPercent(totalMs, prevTotalMs),
-            peakWindowLabel = computePeakHourLabel(weekSessions),
+            peakWindowLabel = computePeakHourLabel(
+                sessions = weekSessions,
+                periodStartMs = slice.startCal.timeInMillis,
+                periodEndMs = slice.endExclusiveCal.timeInMillis
+            ),
             activeDaysInPeriod = activeDays,
             subjectBreakdown = computeSubjectBreakdown(unfilteredWeekSessions, knownSubjects),
             timeOfDay = computeTimeOfDayDistribution(weekSessions),
@@ -1110,7 +1160,11 @@ object FocusStatsRepository {
             selectedSubjectId = subjectFilterId,
             previousPeriodTotalMs = prevTotalMs,
             deltaPercent = computeDeltaPercent(totalMs, prevTotalMs),
-            peakWindowLabel = computePeakHourLabel(monthSessions),
+            peakWindowLabel = computePeakHourLabel(
+                sessions = monthSessions,
+                periodStartMs = monthStart.timeInMillis,
+                periodEndMs = nextMonthStart.timeInMillis
+            ),
             activeDaysInPeriod = activeDays,
             subjectBreakdown = computeSubjectBreakdown(unfilteredMonthSessions, knownSubjects),
             timeOfDay = computeTimeOfDayDistribution(monthSessions),

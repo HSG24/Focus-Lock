@@ -10,12 +10,22 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewParent
+import android.view.Window
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,26 +34,33 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
@@ -51,6 +68,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -68,16 +86,22 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.content.FileProvider
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.BuildConfig
 import com.example.R
@@ -533,12 +557,89 @@ fun ShareRecapCardStudio(
     xpState: FocusXpState,
     dailyGoalMinutes: Long,
     scrollState: ScrollState = rememberScrollState(),
-    headerContent: (@Composable () -> Unit)? = null
+    headerContent: (@Composable () -> Unit)? = null,
+    onBack: (() -> Unit)? = null,
+    onOpenYourLinks: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val view = LocalView.current
     val palette = LocalFocusTheme.current
     val haptics = rememberFocusHaptics()
     val scope = rememberCoroutineScope()
+
+    // Ensure full-screen edge-to-edge rendering behind status/navigation bars & display cutouts
+    // whenever hosted inside a Dialog window (matching RankCardScreen).
+    SideEffect {
+        val dialogWindow = findRecapDialogWindow(view.parent) ?: return@SideEffect
+        var needsInsetsRefresh = false
+        val decorView = dialogWindow.decorView
+        if (decorView.paddingLeft != 0 || decorView.paddingTop != 0 ||
+            decorView.paddingRight != 0 || decorView.paddingBottom != 0
+        ) {
+            decorView.setPadding(0, 0, 0, 0)
+            needsInsetsRefresh = true
+        }
+        val contentView = dialogWindow.findViewById<View>(android.R.id.content)
+        if (contentView != null && (
+                contentView.paddingLeft != 0 || contentView.paddingTop != 0 ||
+                    contentView.paddingRight != 0 || contentView.paddingBottom != 0
+                )
+        ) {
+            contentView.setPadding(0, 0, 0, 0)
+            needsInsetsRefresh = true
+        }
+        val canvasArgb = android.graphics.Color.parseColor("#0A0A0A")
+        val currentBg = decorView.background as? ColorDrawable
+        if (currentBg == null || currentBg.color != canvasArgb) {
+            dialogWindow.setBackgroundDrawable(ColorDrawable(canvasArgb))
+        }
+        val attrs = dialogWindow.attributes
+        val desiredCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        } else {
+            0
+        }
+        val requiredFlags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS
+        if (attrs.width != ViewGroup.LayoutParams.MATCH_PARENT ||
+            attrs.height != ViewGroup.LayoutParams.MATCH_PARENT ||
+            attrs.gravity != Gravity.FILL ||
+            (attrs.flags and requiredFlags) != requiredFlags ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && attrs.layoutInDisplayCutoutMode != desiredCutoutMode)
+        ) {
+            dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            dialogWindow.addFlags(requiredFlags)
+            dialogWindow.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            dialogWindow.setGravity(Gravity.FILL)
+            dialogWindow.attributes = dialogWindow.attributes.apply {
+                width = ViewGroup.LayoutParams.MATCH_PARENT
+                height = ViewGroup.LayoutParams.MATCH_PARENT
+                gravity = Gravity.FILL
+                x = 0
+                y = 0
+                horizontalMargin = 0f
+                verticalMargin = 0f
+                dimAmount = 0f
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    layoutInDisplayCutoutMode = desiredCutoutMode
+                }
+            }
+            WindowCompat.setDecorFitsSystemWindows(dialogWindow, false)
+            needsInsetsRefresh = true
+        }
+        val insetsController = WindowCompat.getInsetsController(dialogWindow, decorView)
+        if (insetsController.isAppearanceLightStatusBars) {
+            insetsController.isAppearanceLightStatusBars = false
+        }
+        if (insetsController.isAppearanceLightNavigationBars) {
+            insetsController.isAppearanceLightNavigationBars = false
+        }
+        if (needsInsetsRefresh) {
+            ViewCompat.requestApplyInsets(decorView)
+        }
+    }
 
     val subjectState by FocusSubjectRepository.observe(context).collectAsStateWithLifecycle()
     val blockerState by NotificationBlockerRepository.observe(context).collectAsStateWithLifecycle()
@@ -574,13 +675,146 @@ fun ShareRecapCardStudio(
         )
     }
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xFF0A0A0A))
-            .verticalScroll(scrollState)
     ) {
-        headerContent?.invoke()
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .navigationBarsPadding()
+        ) {
+            if (headerContent != null) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                ) {
+                    headerContent()
+                }
+            } else if (onBack != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .heightIn(min = 60.dp)
+                        .padding(start = 12.dp, end = 14.dp, top = 8.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val backInteraction = remember { MutableInteractionSource() }
+                    val backScale = rememberSpringPressScale(backInteraction, pressedScale = 0.90f)
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .graphicsLayer {
+                                scaleX = backScale
+                                scaleY = backScale
+                            }
+                            .clip(CircleShape)
+                            .clickable(
+                                interactionSource = backInteraction,
+                                indication = null,
+                                onClick = {
+                                    haptics.tick()
+                                    onBack()
+                                }
+                            )
+                            .testTag("share_back_button"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .then(
+                                    if (palette.isLiquidGlass) {
+                                        Modifier.focusGlassPanel(shape = CircleShape, palette = palette, elevated = true, showOrnaments = false)
+                                    } else {
+                                        Modifier
+                                            .clip(CircleShape)
+                                            .background(Color(0xFF14161C), CircleShape)
+                                            .border(1.dp, Color(0xFF2D313E), CircleShape)
+                                    }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = Color(0xFFF7F8FA),
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "Recap Card",
+                        fontFamily = palette.displayFont,
+                        fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.3).sp,
+                        color = Color(0xFFF7F8FA),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    if (onOpenYourLinks != null) {
+                        val pillInteraction = remember { MutableInteractionSource() }
+                        val pillScale = rememberSpringPressScale(pillInteraction, pressedScale = 0.94f)
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .graphicsLayer {
+                                    scaleX = pillScale
+                                    scaleY = pillScale
+                                }
+                                .clickable(
+                                    interactionSource = pillInteraction,
+                                    indication = null,
+                                    onClick = {
+                                        haptics.segment()
+                                        onOpenYourLinks()
+                                    }
+                                )
+                                .testTag("your_links_topbar_button"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .then(
+                                        if (palette.isLiquidGlass) {
+                                            Modifier.focusGlassPanel(shape = RoundedCornerShape(50), palette = palette, elevated = true, showOrnaments = false)
+                                        } else {
+                                            Modifier
+                                                .clip(RoundedCornerShape(50))
+                                                .background(Color(0xFF14161C), RoundedCornerShape(50))
+                                                .border(1.dp, Color(0xFF2D313E), RoundedCornerShape(50))
+                                        }
+                                    )
+                                    .padding(horizontal = 13.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Link,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(15.dp),
+                                    tint = palette.primary
+                                )
+                                Text(
+                                    text = "Your Links",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFF7F8FA)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
         Column(
             modifier = Modifier
@@ -775,6 +1009,7 @@ fun ShareRecapCardStudio(
 
             Spacer(modifier = Modifier.height(16.dp))
         }
+        }
     }
 
     if (showDatePicker) {
@@ -788,8 +1023,29 @@ fun ShareRecapCardStudio(
                 }
             }
         )
+        val pickerColors = DatePickerDefaults.colors(
+            containerColor = palette.modalSurface,
+            titleContentColor = palette.textPrimary,
+            headlineContentColor = palette.textPrimary,
+            weekdayContentColor = palette.textSecondary,
+            subheadContentColor = palette.textSecondary,
+            dayContentColor = palette.textPrimary,
+            selectedDayContainerColor = palette.primary,
+            selectedDayContentColor = palette.onPrimary,
+            todayContentColor = palette.primary,
+            todayDateBorderColor = palette.primary,
+            yearContentColor = palette.textPrimary,
+            selectedYearContainerColor = palette.primary,
+            selectedYearContentColor = palette.onPrimary,
+            currentYearContentColor = palette.primary,
+            navigationContentColor = palette.textPrimary,
+            dividerColor = palette.border
+        )
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
+            shape = RoundedCornerShape(28.dp),
+            colors = pickerColors,
+            modifier = Modifier.obsidianGlassRim(RoundedCornerShape(28.dp), palette, elevated = true),
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -808,7 +1064,7 @@ fun ShareRecapCardStudio(
                 }
             }
         ) {
-            DatePicker(state = pickerState)
+            DatePicker(state = pickerState, colors = pickerColors)
         }
     }
 }
@@ -1014,4 +1270,10 @@ private fun utcMidnightToLocalDay(utcMs: Long): Long {
         clear()
         set(utc.get(Calendar.YEAR), utc.get(Calendar.MONTH), utc.get(Calendar.DAY_OF_MONTH))
     }.timeInMillis
+}
+
+private tailrec fun findRecapDialogWindow(parent: ViewParent?): Window? = when (parent) {
+    is DialogWindowProvider -> parent.window
+    null -> null
+    else -> findRecapDialogWindow(parent.parent)
 }

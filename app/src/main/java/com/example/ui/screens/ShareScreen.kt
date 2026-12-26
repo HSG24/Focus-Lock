@@ -17,6 +17,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -122,6 +123,7 @@ import com.example.ui.components.ShareRecapCardStudio
 import com.example.ui.components.ThemeBackdropLayer
 import com.example.ui.components.ThemeScenicBackdropOverlay
 import com.example.ui.components.focusGlassPanel
+import com.example.ui.components.obsidianGlassRim
 import com.example.ui.components.performFocusConfirm
 import com.example.ui.components.performFocusReject
 import com.example.ui.components.rememberFocusHaptics
@@ -318,10 +320,7 @@ fun ShareScreen(
                 ))
             },
             label = "share_step_transition",
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
+            modifier = Modifier.fillMaxSize()
         ) { step ->
             val stepTitle = when (step) {
                 ShareStep.CHOOSE_MODE -> "Share"
@@ -356,6 +355,8 @@ fun ShareScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
                             .verticalScroll(chooseModeScrollState)
                     ) {
                         topBar()
@@ -516,6 +517,8 @@ fun ShareScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .statusBarsPadding()
+                                .navigationBarsPadding()
                                 .verticalScroll(configureScrollState)
                         ) {
                             topBar()
@@ -755,7 +758,15 @@ fun ShareScreen(
                             xpState = xpState,
                             dailyGoalMinutes = settingsState.dailyGoalMinutes,
                             scrollState = recapScrollState,
-                            headerContent = topBar
+                            onBack = {
+                                haptics.tick()
+                                handleStepBack()
+                            },
+                            onOpenYourLinks = {
+                                haptics.segment()
+                                errorMessage = null
+                                currentStep = ShareStep.YOUR_LINKS
+                            }
                         )
                     }
                 }
@@ -767,9 +778,10 @@ fun ShareScreen(
         AlertDialog(
             onDismissRequest = { linkPendingDelete = null },
             shape = RoundedCornerShape(30.dp),
-            containerColor = palette.surface,
+            containerColor = palette.modalSurface,
             titleContentColor = palette.textPrimary,
             textContentColor = palette.textSecondary,
+            modifier = Modifier.obsidianGlassRim(RoundedCornerShape(30.dp), palette, elevated = true),
             title = { Text("Delete Share Link?", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
@@ -817,6 +829,24 @@ fun ShareScreen(
     val todayUtcMillis = remember(todayStartMs) {
         ShareRepository.localStartOfDayToUtcPickerMillis(todayStartMs)
     }
+    val datePickerColors = DatePickerDefaults.colors(
+        containerColor = palette.modalSurface,
+        titleContentColor = palette.textPrimary,
+        headlineContentColor = palette.textPrimary,
+        weekdayContentColor = palette.textSecondary,
+        subheadContentColor = palette.textSecondary,
+        dayContentColor = palette.textPrimary,
+        selectedDayContainerColor = palette.primary,
+        selectedDayContentColor = palette.onPrimary,
+        todayContentColor = palette.primary,
+        todayDateBorderColor = palette.primary,
+        yearContentColor = palette.textPrimary,
+        selectedYearContainerColor = palette.primary,
+        selectedYearContentColor = palette.onPrimary,
+        currentYearContentColor = palette.primary,
+        navigationContentColor = palette.textPrimary,
+        dividerColor = palette.border
+    )
 
     if (showLiveStartPicker) {
         val datePickerState = rememberDatePickerState(
@@ -828,7 +858,9 @@ fun ShareScreen(
         )
         DatePickerDialog(
             onDismissRequest = { showLiveStartPicker = false },
-            colors = DatePickerDefaults.colors(containerColor = palette.surface),
+            shape = RoundedCornerShape(28.dp),
+            colors = datePickerColors,
+            modifier = Modifier.obsidianGlassRim(RoundedCornerShape(28.dp), palette, elevated = true),
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -851,7 +883,7 @@ fun ShareScreen(
         ) {
             DatePicker(
                 state = datePickerState,
-                colors = DatePickerDefaults.colors(containerColor = palette.surface)
+                colors = datePickerColors
             )
         }
     }
@@ -866,7 +898,9 @@ fun ShareScreen(
         )
         DatePickerDialog(
             onDismissRequest = { showRangeStartPicker = false },
-            colors = DatePickerDefaults.colors(containerColor = palette.surface),
+            shape = RoundedCornerShape(28.dp),
+            colors = datePickerColors,
+            modifier = Modifier.obsidianGlassRim(RoundedCornerShape(28.dp), palette, elevated = true),
             confirmButton = {
                 TextButton(
                     enabled = startPickerState.selectedDateMillis != null,
@@ -893,7 +927,7 @@ fun ShareScreen(
         ) {
             DatePicker(
                 state = startPickerState,
-                colors = DatePickerDefaults.colors(containerColor = palette.surface),
+                colors = datePickerColors,
                 title = {
                     Text(
                         text = "Select Start Date",
@@ -917,7 +951,9 @@ fun ShareScreen(
         )
         DatePickerDialog(
             onDismissRequest = { showRangeEndPicker = false },
-            colors = DatePickerDefaults.colors(containerColor = palette.surface),
+            shape = RoundedCornerShape(28.dp),
+            colors = datePickerColors,
+            modifier = Modifier.obsidianGlassRim(RoundedCornerShape(28.dp), palette, elevated = true),
             confirmButton = {
                 TextButton(
                     enabled = endPickerState.selectedDateMillis != null,
@@ -941,7 +977,7 @@ fun ShareScreen(
         ) {
             DatePicker(
                 state = endPickerState,
-                colors = DatePickerDefaults.colors(containerColor = palette.surface),
+                colors = datePickerColors,
                 title = {
                     Text(
                         text = "Select End Date",
@@ -1677,10 +1713,18 @@ private fun PreviewMiniStatPill(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalFocusTheme.current
+            val pillShape = RoundedCornerShape(22.dp)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(palette.surfaceElevated.copy(alpha = 0.72f))
+            .then(
+                if (palette.isLiquidGlass) {
+                    Modifier.focusGlassPanel(shape = pillShape, palette = palette, elevated = false, showOrnaments = false)
+                } else {
+                    Modifier
+                        .clip(pillShape)
+                        .background(palette.surfaceElevated.copy(alpha = 0.72f), pillShape)
+                }
+            )
             .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -1815,6 +1859,8 @@ private fun LinkReadySection(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .verticalScroll(scrollState)
     ) {
         headerContent()
@@ -2102,7 +2148,10 @@ private fun YourLinksSection(
 
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding(),
         contentPadding = PaddingValues(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {

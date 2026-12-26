@@ -122,12 +122,14 @@ import com.example.service.ScheduleAlarmScheduler
 import com.example.ui.components.ScenicPageVariant
 import com.example.ui.components.ThemeBackdropLayer
 import com.example.ui.components.ThemeScenicBackdropOverlay
+import com.example.ui.components.focusFrostedModalPanel
 import com.example.ui.components.focusGlassPanel
 import com.example.ui.components.rememberFocusHaptics
 import com.example.ui.components.rememberLazyListScrollOffsetProvider
 import com.example.ui.components.subjectIconForKey
 import com.example.ui.theme.AppVisualTheme
 import com.example.ui.theme.JetBrainsMono
+import com.example.ui.theme.LocalAnimationsEnabled
 import com.example.ui.theme.LocalFocusTheme
 import java.util.Calendar
 import java.util.Locale
@@ -359,16 +361,22 @@ private fun SchedulesListContent(
     val emptyCardShape = remember { RoundedCornerShape(26.dp) }
     val pillShape = remember { RoundedCornerShape(50) }
     val subjectById = remember(subjects) { subjects.associateBy { it.id } }
-    val pulseTransition = rememberInfiniteTransition(label = "schedule_active_pulse")
-    val activeDotAlpha by pulseTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "schedule_dot_alpha"
-    )
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val activeDotAlpha = if (animationsEnabled) {
+        val pulseTransition = rememberInfiniteTransition(label = "schedule_active_pulse")
+        val anim by pulseTransition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(900, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "schedule_dot_alpha"
+        )
+        anim
+    } else {
+        1f
+    }
 
     LazyColumn(
         state = listState,
@@ -714,7 +722,8 @@ private fun SchedulesListContent(
                             val rel = FocusScheduleRepository.formatRelativeCountdown(nextOcc.startTimeMs)
                             ScheduleMetaPill(
                                 text = if (nextOcc.isCurrentlyActive) "Active now" else "In $rel",
-                                accent = true
+                                accent = true,
+                                pulseAlpha = if (nextOcc.isCurrentlyActive) activeDotAlpha else 1f
                             )
                         }
                     }
@@ -793,7 +802,7 @@ private fun SchedulePermissionPill(
 }
 
 @Composable
-private fun ScheduleMetaPill(text: String, accent: Boolean) {
+private fun ScheduleMetaPill(text: String, accent: Boolean, pulseAlpha: Float = 1f) {
     val palette = LocalFocusTheme.current
     val shape = remember { RoundedCornerShape(50) }
     Box(
@@ -807,7 +816,7 @@ private fun ScheduleMetaPill(text: String, accent: Boolean) {
             fontFamily = JetBrainsMono,
             fontSize = 10.sp,
             fontWeight = FontWeight.Medium,
-            color = if (accent) palette.primary else palette.textSecondary
+            color = if (accent) palette.primary.copy(alpha = pulseAlpha) else palette.textSecondary
         )
     }
 }
@@ -891,8 +900,8 @@ private fun ScheduleEditorDialog(
     ) {
         val dialogShape = remember { RoundedCornerShape(28.dp) }
         val maxDialogHeight = (LocalConfiguration.current.screenHeightDp * 0.86f).dp
-        val bentoTileBg = palette.background.copy(alpha = 0.56f)
-        val bentoBorderColor = palette.borderHighlight.copy(alpha = 0.34f)
+        val bentoTileBg = palette.modalSurfaceElevated
+        val bentoBorderColor = palette.borderHighlight.copy(alpha = 0.36f)
 
         Column(
             modifier = Modifier
@@ -902,9 +911,12 @@ private fun ScheduleEditorDialog(
                 .heightIn(max = maxDialogHeight)
                 .navigationBarsPadding()
                 .imePadding()
-                .clip(dialogShape)
-                .background(palette.surface, dialogShape)
-                .border(0.85.dp, palette.borderHighlight.copy(alpha = 0.45f), dialogShape)
+                .focusFrostedModalPanel(
+                    shape = dialogShape,
+                    palette = palette,
+                    elevated = false,
+                    showOrnaments = false
+                )
                 .padding(horizontal = 18.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -928,7 +940,7 @@ private fun ScheduleEditorDialog(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(palette.surfaceElevated)
+                        .background(palette.modalSurfaceElevated)
                         .border(0.75.dp, bentoBorderColor, RoundedCornerShape(50))
                         .padding(horizontal = 11.dp, vertical = 5.dp)
                 ) {
@@ -1096,9 +1108,11 @@ private fun ScheduleEditorDialog(
                                 modifier = Modifier
                                     .height(32.dp)
                                     .clip(RoundedCornerShape(50))
-                                    .background(
-                                        if (selected) palette.primary
-                                        else palette.surfaceElevated.copy(alpha = 0.72f)
+                                    .background(if (selected) palette.primary else palette.modalSurface)
+                                    .border(
+                                        width = 0.75.dp,
+                                        color = if (selected) palette.primary else bentoBorderColor,
+                                        shape = RoundedCornerShape(50)
                                     )
                                     .clickable { haptics.tick(); repeatMode = mode }
                                     .padding(horizontal = 12.dp),
@@ -1137,9 +1151,11 @@ private fun ScheduleEditorDialog(
                                     modifier = Modifier
                                         .size(32.dp)
                                         .clip(CircleShape)
-                                        .background(
-                                            if (active) palette.primary
-                                            else palette.surfaceElevated.copy(alpha = 0.72f)
+                                        .background(if (active) palette.primary else palette.modalSurface)
+                                        .border(
+                                            width = 0.75.dp,
+                                            color = if (active) palette.primary else bentoBorderColor,
+                                            shape = CircleShape
                                         )
                                         .clickable {
                                             haptics.tick()
@@ -1208,9 +1224,11 @@ private fun ScheduleEditorDialog(
                                 modifier = Modifier
                                     .height(32.dp)
                                     .clip(RoundedCornerShape(50))
-                                    .background(
-                                        if (useActiveSelected) palette.primary
-                                        else palette.surfaceElevated.copy(alpha = 0.72f)
+                                    .background(if (useActiveSelected) palette.primary else palette.modalSurface)
+                                    .border(
+                                        width = 0.75.dp,
+                                        color = if (useActiveSelected) palette.primary else bentoBorderColor,
+                                        shape = RoundedCornerShape(50)
                                     )
                                     .clickable {
                                         haptics.tick()
@@ -1239,7 +1257,7 @@ private fun ScheduleEditorDialog(
                                         .clip(RoundedCornerShape(50))
                                         .background(
                                             if (isSelected) subColor.copy(alpha = 0.22f)
-                                            else palette.surfaceElevated.copy(alpha = 0.72f)
+                                            else palette.modalSurface
                                         )
                                         .border(
                                             width = if (isSelected) 1.dp else 0.dp,
@@ -1323,9 +1341,11 @@ private fun ScheduleEditorDialog(
                                     .widthIn(min = 42.dp)
                                     .height(32.dp)
                                     .clip(RoundedCornerShape(50))
-                                    .background(
-                                        if (selected) palette.primary
-                                        else palette.surfaceElevated.copy(alpha = 0.72f)
+                                    .background(if (selected) palette.primary else palette.modalSurface)
+                                    .border(
+                                        width = 0.75.dp,
+                                        color = if (selected) palette.primary else bentoBorderColor,
+                                        shape = RoundedCornerShape(50)
                                     )
                                     .clickable {
                                         haptics.tick()
@@ -1450,12 +1470,12 @@ private fun TimeSlotTabCard(
     val palette = LocalFocusTheme.current
     val shape = remember { RoundedCornerShape(20.dp) }
     val bg by animateColorAsState(
-        targetValue = if (selected) palette.primary.copy(alpha = 0.14f) else palette.background.copy(alpha = 0.56f),
+        targetValue = if (selected) palette.primaryContainer else palette.modalSurfaceElevated,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
         label = "time_slot_bg_$label"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) palette.primary.copy(alpha = 0.72f) else palette.borderHighlight.copy(alpha = 0.34f),
+        targetValue = if (selected) palette.primary.copy(alpha = 0.72f) else palette.borderHighlight.copy(alpha = 0.36f),
         animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
         label = "time_slot_border_$label"
     )
@@ -1532,8 +1552,8 @@ private fun Modern12HourTimePicker(
         modifier = Modifier
             .fillMaxWidth()
             .clip(containerShape)
-            .background(palette.background.copy(alpha = 0.56f), containerShape)
-            .border(0.75.dp, palette.borderHighlight.copy(alpha = 0.34f), containerShape)
+            .background(palette.modalSurfaceElevated, containerShape)
+            .border(0.75.dp, palette.borderHighlight.copy(alpha = 0.36f), containerShape)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1584,7 +1604,7 @@ private fun Modern12HourTimePicker(
                 .padding(top = 12.dp)
                 .width(56.dp)
                 .clip(RoundedCornerShape(16.dp))
-                .background(palette.surfaceElevated.copy(alpha = 0.72f))
+                .background(palette.modalSurface)
                 .padding(3.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {

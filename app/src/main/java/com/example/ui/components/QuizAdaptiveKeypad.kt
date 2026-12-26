@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -395,7 +396,7 @@ private fun KeypadTile(
     val scale = rememberSpringPressScale(interactionSource, pressedScale = 0.92f)
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val fill = when {
-        palette.isLiquidGlass -> Color(0xAA1A2030)
+        palette.isLiquidGlass -> Color(0xCC07090D)
         palette.isNothingDot -> Color(0xFF1D1E26)
         else -> Color(0xFF262016)
     }
@@ -412,16 +413,45 @@ private fun KeypadTile(
             .drawWithCache {
                 val cornerPx = cornerRadius.toPx()
                 val cr = CornerRadius(cornerPx, cornerPx)
-                val strokeW = 0.9.dp.toPx()
+                val strokeW = 0.95.dp.toPx()
+                val innerW = 2.6.dp.toPx()
                 onDrawWithContent {
+                    if (palette.isLiquidGlass) {
+                        val sheenH = (size.height * 0.24f).coerceAtLeast(1f)
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(Color.White.copy(alpha = 0.08f), Color.Transparent),
+                                startY = 0f,
+                                endY = sheenH
+                            ),
+                            size = Size(size.width, sheenH)
+                        )
+                    }
                     drawContent()
                     when {
                         palette.isLiquidGlass -> {
+                            val diagEnd = Offset(size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
                             drawRoundRect(
-                                brush = Brush.verticalGradient(
-                                    0.0f to Color.White.copy(alpha = 0.30f),
-                                    0.45f to Color.White.copy(alpha = 0.08f),
-                                    1.0f to Color.White.copy(alpha = 0.12f)
+                                brush = Brush.linearGradient(
+                                    0.00f to Color.White.copy(alpha = 0.14f),
+                                    0.32f to Color.White.copy(alpha = 0.02f),
+                                    0.68f to Color.Transparent,
+                                    1.00f to Color.White.copy(alpha = 0.09f),
+                                    start = Offset.Zero,
+                                    end = diagEnd
+                                ),
+                                cornerRadius = cr,
+                                style = Stroke(width = innerW)
+                            )
+                            drawRoundRect(
+                                brush = Brush.linearGradient(
+                                    0.00f to Color.White.copy(alpha = 0.72f),
+                                    0.22f to Color.White.copy(alpha = 0.22f),
+                                    0.50f to Color.White.copy(alpha = 0.07f),
+                                    0.80f to Color.White.copy(alpha = 0.18f),
+                                    1.00f to Color.White.copy(alpha = 0.42f),
+                                    start = Offset.Zero,
+                                    end = diagEnd
                                 ),
                                 cornerRadius = cr,
                                 style = Stroke(width = strokeW)
@@ -492,11 +522,11 @@ private fun KeypadActionTile(
     val scale = rememberSpringPressScale(interactionSource, pressedScale = 0.92f)
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
     val fill = if (palette.isLiquidGlass) {
-        Color(0x99131826)
+        Color(0xA8090B10)
     } else {
         Color(0xFF15161E)
     }
-    val stroke = Color.White.copy(alpha = if (palette.isLiquidGlass) 0.24f else 0.16f)
+    val stroke = Color.White.copy(alpha = if (palette.isLiquidGlass) 0.42f else 0.16f)
 
     Box(
         modifier = modifier
@@ -505,9 +535,16 @@ private fun KeypadActionTile(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(shape)
-            .background(fill, shape)
-            .border(width = 0.9.dp, color = stroke, shape = shape)
+            .then(
+                if (palette.isLiquidGlass) {
+                    Modifier.focusGlassPanel(shape = shape, palette = palette, elevated = false, showOrnaments = false)
+                } else {
+                    Modifier
+                        .clip(shape)
+                        .background(fill, shape)
+                        .border(width = 0.9.dp, color = stroke, shape = shape)
+                }
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

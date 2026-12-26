@@ -429,33 +429,55 @@ fun FloatingPillBottomBar(
         when {
             palette.isLiquidGlass -> Modifier
                 .shadow(
-                    elevation = 16.dp,
+                    elevation = 18.dp,
                     shape = pillShape,
-                    ambientColor = Color.Black.copy(alpha = 0.70f),
-                    spotColor = Color.Black.copy(alpha = 0.85f)
+                    ambientColor = Color.Black.copy(alpha = 0.78f),
+                    spotColor = Color.Black.copy(alpha = 0.90f)
                 )
                 .clip(pillShape)
-                .background(Color(0x940D1527), pillShape)
+                .background(Color(0xC207090D), pillShape)
                 .drawWithCache {
                     val strokeW = 1.dp.toPx()
+                    val innerW = 3.dp.toPx()
                     onDrawWithContent {
                         val r = CornerRadius(size.height / 2f, size.height / 2f)
+                        val diagEnd = Offset(size.width.coerceAtLeast(1f), size.height.coerceAtLeast(1f))
+                        // Subtle upper meniscus sheen (crystal clear dark interior, no milky haze)
                         drawRoundRect(
                             brush = Brush.verticalGradient(
-                                0.0f to Color(0xFF38BDF8).copy(alpha = 0.14f),
-                                0.26f to Color(0xFFA5F3FC).copy(alpha = 0.045f),
-                                0.72f to Color(0xFF040712).copy(alpha = 0.20f),
-                                1.0f to Color(0xFF818CF8).copy(alpha = 0.09f)
+                                0.00f to Color.White.copy(alpha = 0.11f),
+                                0.22f to Color.White.copy(alpha = 0.02f),
+                                0.78f to Color.Black.copy(alpha = 0.16f),
+                                1.00f to Color.White.copy(alpha = 0.045f)
                             ),
                             cornerRadius = r
                         )
                         drawContent()
+                        // Soft inner caustic bevel for real blown-glass thickness
                         drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                0.0f to Color(0xFFE0F2FE).copy(alpha = 0.56f),
-                                0.36f to Color(0xFF38BDF8).copy(alpha = 0.22f),
-                                0.74f to Color(0xFF818CF8).copy(alpha = 0.18f),
-                                1.0f to Color.White.copy(alpha = 0.34f)
+                            brush = Brush.linearGradient(
+                                0.00f to Color.White.copy(alpha = 0.15f),
+                                0.24f to Color.White.copy(alpha = 0.03f),
+                                0.55f to Color.Transparent,
+                                0.80f to Color.White.copy(alpha = 0.03f),
+                                1.00f to Color.White.copy(alpha = 0.11f),
+                                start = Offset.Zero,
+                                end = diagEnd
+                            ),
+                            cornerRadius = r,
+                            style = Stroke(width = innerW)
+                        )
+                        // Razor-sharp curved studio specular rim
+                        drawRoundRect(
+                            brush = Brush.linearGradient(
+                                0.00f to Color.White.copy(alpha = 0.80f),
+                                0.20f to Color.White.copy(alpha = 0.26f),
+                                0.46f to Color.White.copy(alpha = 0.08f),
+                                0.64f to Color.White.copy(alpha = 0.08f),
+                                0.84f to Color.White.copy(alpha = 0.20f),
+                                1.00f to Color.White.copy(alpha = 0.48f),
+                                start = Offset.Zero,
+                                end = diagEnd
                             ),
                             cornerRadius = r,
                             style = Stroke(width = strokeW)
@@ -609,7 +631,7 @@ fun FloatingPillBottomBar(
                         modifier = Modifier
                             .fillMaxSize()
                             .drawWithCache {
-                                val liquidBrushColors = listOf(Color(0xFF56CCF2), Color(0xFF38BDF8))
+                                val liquidBrushColors = listOf(Color(0xFFF2F5FA), Color(0xFFCFD8E6))
                                 val solarBrushColors = listOf(Color(0xFFFFBC38), Color(0xFFFF910A))
                                 onDrawBehind {
                                     val pillAlpha = (1f - settingsProgress).coerceIn(0f, 1f)
@@ -671,7 +693,10 @@ fun FloatingPillBottomBar(
                                         else -> {
                                             drawRoundRect(
                                                 brush = Brush.verticalGradient(
-                                                    colors = listOf(Color(0xFFEC262F), palette.primary),
+                                                    colors = listOf(
+                                                        androidx.compose.ui.graphics.lerp(palette.primary, Color.White, 0.10f),
+                                                        palette.primary
+                                                    ),
                                                     startY = vInset,
                                                     endY = vInset + pillH
                                                 ),
@@ -682,16 +707,16 @@ fun FloatingPillBottomBar(
                                             )
                                             drawRoundRect(
                                                 brush = Brush.verticalGradient(
-                                                    0.0f to Color.White.copy(alpha = 0.34f),
+                                                    0.0f to palette.primarySecondary.copy(alpha = 0.34f),
                                                     0.5f to Color.Transparent,
-                                                    1.0f to Color.Black.copy(alpha = 0.16f),
+                                                    1.0f to Color.Black.copy(alpha = 0.18f),
                                                     startY = vInset,
                                                     endY = vInset + pillH
                                                 ),
                                                 topLeft = Offset(pillX, vInset),
                                                 size = Size(pillW, pillH),
                                                 cornerRadius = corner,
-                                                style = Stroke(width = 0.8.dp.toPx()),
+                                                style = Stroke(width = 0.85.dp.toPx()),
                                                 alpha = pillAlpha
                                             )
                                         }
@@ -713,7 +738,7 @@ fun FloatingPillBottomBar(
                                 spanProvider = { computePillSpan() },
                                 indicatorShape = indicatorShape,
                                 selectedColor = palette.onPrimary,
-                                unselectedColor = if (palette.isLiquidGlass) Color(0xFFC8DAF4) else palette.textSecondary,
+                                unselectedColor = if (palette.isLiquidGlass) Color(0xFFB4BCCB) else palette.textSecondary,
                                 onClick = {
                                     if (!isActiveMainTab) {
                                         haptics.segment()
@@ -735,7 +760,7 @@ fun FloatingPillBottomBar(
             val settingsIconTint by animateColorAsState(
                 targetValue = when {
                     isSettingsSelected -> palette.onPrimary
-                    palette.isLiquidGlass -> Color(0xFFC8DAF4)
+                    palette.isLiquidGlass -> Color(0xFFB4BCCB)
                     else -> palette.textSecondary
                 },
                 animationSpec = spring(
@@ -774,7 +799,7 @@ fun FloatingPillBottomBar(
                     modifier = Modifier
                         .fillMaxSize()
                         .drawWithCache {
-                            val liquidBrushColors = listOf(Color(0xFF56CCF2), Color(0xFF38BDF8))
+                            val liquidBrushColors = listOf(Color(0xFFF2F5FA), Color(0xFFCFD8E6))
                             val solarBrushColors = listOf(Color(0xFFFFBC38), Color(0xFFFF910A))
                             onDrawBehind {
                                 val alpha = settingsProgress.coerceIn(0f, 1f)
@@ -817,7 +842,10 @@ fun FloatingPillBottomBar(
                                     else -> {
                                         drawCircle(
                                             brush = Brush.verticalGradient(
-                                                colors = listOf(Color(0xFFEC262F), palette.primary)
+                                                colors = listOf(
+                                                    androidx.compose.ui.graphics.lerp(palette.primary, Color.White, 0.10f),
+                                                    palette.primary
+                                                )
                                             ),
                                             radius = radius,
                                             center = center,
@@ -825,13 +853,13 @@ fun FloatingPillBottomBar(
                                         )
                                         drawCircle(
                                             brush = Brush.verticalGradient(
-                                                0.0f to Color.White.copy(alpha = 0.34f),
+                                                0.0f to palette.primarySecondary.copy(alpha = 0.34f),
                                                 0.5f to Color.Transparent,
-                                                1.0f to Color.Black.copy(alpha = 0.16f)
+                                                1.0f to Color.Black.copy(alpha = 0.18f)
                                             ),
                                             radius = radius,
                                             center = center,
-                                            style = Stroke(width = 0.8.dp.toPx()),
+                                            style = Stroke(width = 0.85.dp.toPx()),
                                             alpha = alpha
                                         )
                                     }

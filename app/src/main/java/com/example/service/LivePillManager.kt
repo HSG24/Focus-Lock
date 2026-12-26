@@ -8,9 +8,11 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.example.BuildConfig
@@ -74,6 +76,57 @@ object LivePillManager {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var tickerJob: Job? = null
+    private var screenStateReceiver: BroadcastReceiver? = null
+    private var registeredAppContext: Context? = null
+
+    private fun isDeviceInteractive(appCtx: Context): Boolean =
+        runCatching { (appCtx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive }
+            .getOrNull() ?: true
+
+    private fun ensureScreenReceiverRegistered(appCtx: Context) {
+        if (screenStateReceiver != null) return
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                val targetCtx = context?.applicationContext ?: registeredAppContext ?: return
+                when (intent?.action) {
+                    Intent.ACTION_SCREEN_OFF -> {
+                        synchronized(this@LivePillManager) {
+                            tickerJob?.cancel()
+                            tickerJob = null
+                        }
+                    }
+                    Intent.ACTION_SCREEN_ON -> {
+                        synchronized(this@LivePillManager) {
+                            if (sessionState.isFocusLockActive) {
+                                syncNotificationLocked(targetCtx)
+                            } else {
+                                refreshActiveScheduleWarning(targetCtx)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        runCatching {
+            ContextCompat.registerReceiver(appCtx, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+            screenStateReceiver = receiver
+            registeredAppContext = appCtx
+        }
+    }
+
+    private fun unregisterScreenReceiverIfNeeded() {
+        val receiver = screenStateReceiver ?: return
+        val ctx = registeredAppContext
+        screenStateReceiver = null
+        registeredAppContext = null
+        if (ctx != null) {
+            runCatching { ctx.unregisterReceiver(receiver) }
+        }
+    }
 
     @Volatile
     private var sessionState = LivePillSessionState()
@@ -227,7 +280,7 @@ object LivePillManager {
         if (!BuildConfig.ENABLE_LIVE_PILL) return
         val appCtx = context.applicationContext
         val settings = FocusSettingsRepository.getCurrent(appCtx)
-        if (!settings.livePillEnabled || !settings.livePillScheduleHeadsUpEnabled) {
+        if (!settings.livePillEnabled) {
             if (warningState != null) {
                 warningState = null
                 syncNotificationLocked(appCtx)
@@ -245,6 +298,14 @@ object LivePillManager {
                 warningState = null
             }
             syncNotificationLocked(appCtx)
+            return
+        }
+
+        if (!settings.livePillScheduleHeadsUpEnabled) {
+            if (warningState != null) {
+                warningState = null
+                syncNotificationLocked(appCtx)
+            }
             return
         }
 
@@ -370,7 +431,13 @@ object LivePillManager {
         }
 
         postCurrentNotification(appCtx, settings)
-        ensureTickerRunning(appCtx)
+        ensureScreenReceiverRegistered(appCtx)
+        if (isDeviceInteractive(appCtx)) {
+            ensureTickerRunning(appCtx)
+        } else {
+            tickerJob?.cancel()
+            tickerJob = null
+        }
     }
 
     private fun shouldShowActiveSessionPill(settings: FocusSettingsState): Boolean {
@@ -381,10 +448,23 @@ object LivePillManager {
     }
 
     private fun ensureTickerRunning(appCtx: Context) {
+        if (!isDeviceInteractive(appCtx)) {
+            tickerJob?.cancel()
+            tickerJob = null
+            return
+        }
         if (tickerJob?.isActive == true) return
         tickerJob = scope.launch {
             while (isActive) {
+                if (!isDeviceInteractive(appCtx)) {
+                    tickerJob = null
+                    break
+                }
                 delay(1_000L)
+                if (!isDeviceInteractive(appCtx)) {
+                    tickerJob = null
+                    break
+                }
                 val settings = FocusSettingsRepository.getCurrent(appCtx)
                 if (!settings.livePillEnabled || !hasNotificationPermission(appCtx)) {
                     cancelNotificationAndTicker(appCtx)
@@ -408,6 +488,7 @@ object LivePillManager {
     private fun cancelNotificationAndTicker(appCtx: Context) {
         tickerJob?.cancel()
         tickerJob = null
+        unregisterScreenReceiverIfNeeded()
         val nm = appCtx.getSystemService(NotificationManager::class.java)
         runCatching { nm?.cancel(NOTIFICATION_ID) }
     }

@@ -42,9 +42,10 @@ fun BlockedSummaryBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (palette.isLiquidGlass) Color(0xFA090B10) else palette.surface,
+        containerColor = palette.modalSurface,
         contentColor = palette.textPrimary,
-        scrimColor = Color.Black.copy(alpha = 0.76f),
+        scrimColor = palette.modalScrim,
+        modifier = Modifier.obsidianGlassRim(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), palette, elevated = true),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -65,9 +66,13 @@ fun BlockedSummaryBottomSheet(
                 .padding(bottom = 22.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            val elevatedPalette = palette.copy(
+                surface = palette.modalSurfaceElevated,
+                surfaceElevated = palette.modalSurfaceElevated
+            )
             BlockedNotificationSummaryContent(
                 blockerState = blockerState,
-                palette = palette,
+                palette = elevatedPalette,
                 maxListHeight = 420.dp
             )
 

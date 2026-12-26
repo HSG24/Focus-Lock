@@ -354,11 +354,25 @@ object FocusCatEngine {
         if (!interactive) {
             loopJob?.cancel()
             loopJob = null
-        } else if (runningRequested) {
+            swatJob?.cancel()
+            swatJob = null
+            flushAllPendingSwatsLocked()
+            val cur = _state.value
+            if (cur.swatPhase != FocusCatSwatPhase.NONE || cur.pendingSwatsInQueue > 0) {
+                _state.value = cur.copy(
+                    swatPhase = FocusCatSwatPhase.NONE,
+                    swatProgress = 0f,
+                    pendingSwatsInQueue = 0
+                )
+            }
+        } else {
             val now = System.currentTimeMillis()
+            lastTickAtMs = now
             nextBlinkAtMs = now + 2_600L
             nextEarTwitchAtMs = now + 6_500L
-            ensureRunning()
+            if (runningRequested) {
+                ensureRunning()
+            }
         }
     }
 
@@ -1081,12 +1095,12 @@ object FocusCatEngine {
     fun enqueueNotificationSwat(heldCount: Boolean) {
         val now = System.currentTimeMillis()
         lastActivityMs = now
-        if (!isExpandedMode || isInQuizMode || isInEssentialAppMode) {
+        if (!isScreenInteractive || !isExpandedMode || isInQuizMode || isInEssentialAppMode) {
             if (heldCount) {
                 NotificationBlockerRepository.releaseOneSwattedNotification()
             }
             val cur = _state.value
-            if (!isInQuizMode && !isInEssentialAppMode) {
+            if (isScreenInteractive && !isInQuizMode && !isInEssentialAppMode) {
                 _state.value = cur.copy(
                     mood = FocusCatMood.PROUD,
                     earTwitch = 1f,
@@ -1219,7 +1233,7 @@ object FocusCatEngine {
                     NotificationBlockerRepository.releaseOneSwattedNotification()
                 }
                 synchronized(this@FocusCatEngine) {
-                    if (pendingSwatHolds.isNotEmpty() && isExpandedMode && !isInQuizMode) {
+                    if (isScreenInteractive && pendingSwatHolds.isNotEmpty() && isExpandedMode && !isInQuizMode) {
                         startNextSwatLocked()
                     } else {
                         flushAllPendingSwatsLocked()

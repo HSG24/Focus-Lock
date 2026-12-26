@@ -97,12 +97,19 @@ fun StatsSubjectFilterStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(if (allSelected) palette.primary else palette.surfaceElevated.copy(alpha = 0.78f))
-                .border(
-                    0.8.dp,
-                    if (allSelected) palette.primary else palette.border.copy(alpha = 0.75f),
-                    RoundedCornerShape(50)
+                .then(
+                    if (palette.isLiquidGlass && !allSelected) {
+                        Modifier.focusGlassPanel(shape = RoundedCornerShape(50), palette = palette, elevated = false, showOrnaments = false)
+                    } else {
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(if (allSelected) palette.primary else palette.surfaceElevated.copy(alpha = 0.78f))
+                            .border(
+                                0.8.dp,
+                                if (allSelected) palette.primary else palette.border.copy(alpha = 0.75f),
+                                RoundedCornerShape(50)
+                            )
+                    }
                 )
                 .clickable {
                     haptics.tick()
@@ -585,15 +592,28 @@ fun StatsTimeOfDayRhythmCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(92.dp)
-                                .clip(tileShape)
-                                .background(
-                                    if (isDominant) palette.primary.copy(alpha = 0.12f)
-                                    else palette.surfaceElevated.copy(alpha = 0.68f)
-                                )
-                                .border(
-                                    0.85.dp,
-                                    if (isDominant) palette.primary.copy(alpha = 0.48f) else palette.border.copy(alpha = 0.55f),
-                                    tileShape
+                                .then(
+                                    if (palette.isLiquidGlass) {
+                                        Modifier.focusGlassPanel(
+                                            shape = tileShape,
+                                            palette = palette,
+                                            elevated = isDominant,
+                                            highlightAccent = if (isDominant) palette.primary.copy(alpha = 0.55f) else null,
+                                            showOrnaments = false
+                                        )
+                                    } else {
+                                        Modifier
+                                            .clip(tileShape)
+                                            .background(
+                                                if (isDominant) palette.primary.copy(alpha = 0.12f)
+                                                else palette.surfaceElevated.copy(alpha = 0.68f)
+                                            )
+                                            .border(
+                                                0.85.dp,
+                                                if (isDominant) palette.primary.copy(alpha = 0.48f) else palette.border.copy(alpha = 0.55f),
+                                                tileShape
+                                            )
+                                    }
                                 )
                                 .padding(horizontal = 10.dp, vertical = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,

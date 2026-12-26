@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.CatFurSkin
 import com.example.data.FocusCatCustomizationRepository
 import com.example.service.FocusCatEngine
+import com.example.ui.theme.LocalAnimationsEnabled
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -558,13 +560,18 @@ fun GingerTabbyFaceCanvas(
     val customization by FocusCatCustomizationRepository.observe(context).collectAsStateWithLifecycle()
     val coat = CatCoatPreset.forSkin(skinOverride ?: customization.equippedSkin)
     val cache = remember { CatPathCache() }
-    val infinite = rememberInfiniteTransition(label = "cat_face_anim")
-    val masterCycle = infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 12_000, easing = LinearEasing)),
-        label = "face_master"
-    )
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val masterCycle = if (animationsEnabled) {
+        val infinite = rememberInfiniteTransition(label = "cat_face_anim")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(durationMillis = 12_000, easing = LinearEasing)),
+            label = "face_master"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
 
     val desc = if (isSuspiciousMode) {
         "Focus Cat watching closely"
@@ -689,13 +696,18 @@ fun CatMoodAndPurrWaveBadge(
     modifier: Modifier = Modifier
 ) {
     val cache = remember { CatPathCache() }
-    val infinite = rememberInfiniteTransition(label = "cat_activity_wing")
-    val animClock = infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 8_000, easing = LinearEasing)),
-        label = "wing_clock"
-    )
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val animClock = if (animationsEnabled) {
+        val infinite = rememberInfiniteTransition(label = "cat_activity_wing")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(durationMillis = 8_000, easing = LinearEasing)),
+            label = "wing_clock"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
 
     val activityColor = when {
         catState.swatPhase != FocusCatSwatPhase.NONE || catState.isTailIrritated || catState.isBellyGuarded -> Color(0xFFFF645C)
@@ -835,13 +847,18 @@ fun GingerTabbyFullBodyStage(
     val latestCatState = androidx.compose.runtime.rememberUpdatedState(catState)
 
     // ONE unified battery-friendly 36-second animation clock read ONLY inside Canvas DrawScope!
-    val infinite = rememberInfiniteTransition(label = "cat_full_body_clock")
-    val masterClock = infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 36_000, easing = LinearEasing)),
-        label = "master_clock"
-    )
+    val animationsEnabled = LocalAnimationsEnabled.current
+    val masterClock = if (animationsEnabled) {
+        val infinite = rememberInfiniteTransition(label = "cat_full_body_clock")
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(durationMillis = 36_000, easing = LinearEasing)),
+            label = "master_clock"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
 
     val heartProgress = remember { Animatable(1f) }
     LaunchedEffect(catState.heartBurstSeq) {

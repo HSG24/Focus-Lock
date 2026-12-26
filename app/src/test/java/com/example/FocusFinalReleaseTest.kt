@@ -151,16 +151,25 @@ class FocusFinalReleaseTest {
     }
 
     @Test
-    fun whatsNew_containsLatestHighlightsInRelease39() {
-        assertEquals(39, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
+    fun whatsNew_containsLatestHighlightsInRelease40() {
+        assertEquals(40, FocusWhatsNewCatalog.CURRENT_RELEASE_ID)
         assertEquals(1, FocusWhatsNewCatalog.releases.size)
         val release = FocusWhatsNewCatalog.releases.first()
+        assertEquals(40, release.releaseId)
         assertEquals("", release.summary)
         val items = release.items
-        assertEquals(3, items.size)
+        assertTrue(items.size >= 10)
         assertTrue(items.all { it.description.isEmpty() })
-        assertTrue(items.any { it.title.contains("+more menu") })
-        assertTrue(items.any { it.title.contains("Split Chips") })
+        assertTrue(items.any { it.title.contains("obsidian", ignoreCase = true) })
+        assertTrue(items.any { it.title.contains("Glass", ignoreCase = true) })
+        assertTrue(items.any { it.title.contains("multiple allowed apps", ignoreCase = true) })
+        assertTrue(items.any { it.title.contains("default app icons", ignoreCase = true) })
+        assertTrue(items.none { it.title.contains("Redesigned the Dot theme", ignoreCase = true) })
+        assertTrue(items.any { it.title.contains("Share recap", ignoreCase = true) })
+        assertTrue(items.any { it.title.contains("peak focus time", ignoreCase = true) })
+        assertTrue(items.any { it.title.contains("daily goal %", ignoreCase = true) })
+        assertTrue(items.any { it.title.contains("solid-color squares", ignoreCase = true) })
+        assertTrue(items.any { it.title.contains("battery", ignoreCase = true) })
     }
 
     @Test

@@ -57,36 +57,41 @@ fun Modifier.focusGlassPanel(
 
     when {
         activePalette.isLiquidGlass -> {
-            val smokeBase = if (elevated) Color(0x9E121722) else Color(0x880C1018)
-            val topSpecAlpha = (if (elevated) 0.135f else 0.088f) + pressBloom * 0.06f
-            val midTintAlpha = (if (elevated) 0.048f else 0.032f) + pressBloom * 0.025f
-            val bottomCatchAlpha = (if (elevated) 0.068f else 0.044f) + pressBloom * 0.022f
+            // Optical Obsidian Liquid Glass (inspired by dark studio-lit curved glass lenses):
+            // Deep crystal-black translucent body with near-zero milky frost, razor-sharp
+            // diagonal specular rim highlights, and a soft inner caustic refraction bevel.
+            val obsidianBase = if (elevated) Color(0xBD0B0E14) else Color(0x9407090D)
+            val rimTopPeak = (if (elevated) 0.78f else 0.62f) + pressBloom * 0.14f
+            val rimBotPeak = (if (elevated) 0.46f else 0.34f) + pressBloom * 0.10f
+            val accentTint = highlightAccent ?: Color.White
 
             this
                 .clip(shape)
-                .background(smokeBase, shape)
+                .background(obsidianBase, shape)
                 .drawWithContent {
                     val w = size.width
                     val h = size.height
                     val outline = shape.createOutline(size, layoutDirection, this)
+                    val diagEnd = Offset(w.coerceAtLeast(1f), h.coerceAtLeast(1f))
 
-                    // 1. Deep optical smoked-glass body gradient
+                    // 1. Subtle crystal-clear obsidian depth gradient (no chalky wash)
                     drawOutline(
                         outline = outline,
                         brush = Brush.verticalGradient(
-                            0.0f to (highlightAccent ?: Color(0xFFE3ECFC)).copy(alpha = topSpecAlpha),
-                            0.26f to Color(0xFFA8BCE0).copy(alpha = midTintAlpha),
-                            0.72f to Color(0xFF030508).copy(alpha = 0.20f),
-                            1.0f to Color(0xFFB4C3DC).copy(alpha = bottomCatchAlpha)
+                            0.00f to accentTint.copy(alpha = (if (elevated) 0.085f else 0.055f) + pressBloom * 0.045f),
+                            0.18f to Color(0xFF0A0D13).copy(alpha = 0.06f),
+                            0.82f to Color(0xFF000000).copy(alpha = 0.18f),
+                            1.00f to accentTint.copy(alpha = (if (elevated) 0.050f else 0.032f) + pressBloom * 0.025f)
                         )
                     )
 
-                    // 2. Clean upper optical specular wash
-                    val sheenH = (h * 0.28f).coerceAtLeast(1f)
+                    // 2. Crisp razor-thin upper meniscus reflection ribbon (tight 14% top edge)
+                    val sheenH = (h * 0.14f).coerceAtLeast(1f).coerceAtMost(28.dp.toPx())
                     drawRect(
                         brush = Brush.verticalGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = 0.085f + pressBloom * 0.05f),
+                                Color.White.copy(alpha = (if (elevated) 0.115f else 0.078f) + pressBloom * 0.05f),
+                                Color.White.copy(alpha = 0.018f),
                                 Color.Transparent
                             ),
                             startY = 0f,
@@ -95,50 +100,79 @@ fun Modifier.focusGlassPanel(
                         size = Size(w, sheenH)
                     )
 
-                    // 3. Highlight accent optical aura
+                    // 3. Restrained chromatic edge aura when highlighted (mirrors colored icon bounce)
                     if (highlightAccent != null && w > 0f && h > 0f) {
                         drawOutline(
                             outline = outline,
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    highlightAccent.copy(alpha = 0.14f),
+                                    highlightAccent.copy(alpha = 0.16f),
+                                    highlightAccent.copy(alpha = 0.04f),
                                     Color.Transparent
                                 ),
-                                center = Offset(w * 0.18f, h * 0.18f),
-                                radius = maxOf(w, h) * 0.85f
+                                center = Offset(w * 0.16f, h * 0.12f),
+                                radius = maxOf(w, h) * 0.72f
+                            )
+                        )
+                        drawOutline(
+                            outline = outline,
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    highlightAccent.copy(alpha = 0.09f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(w * 0.86f, h * 0.90f),
+                                radius = maxOf(w, h) * 0.55f
                             )
                         )
                     }
 
-                    // 4. Interactive press refraction bloom
+                    // 4. Interactive press optical bloom
                     if (pressBloom > 0.01f) {
                         drawOutline(
                             outline = outline,
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFFDCE6F8).copy(alpha = 0.11f * pressBloom),
+                                    Color.White.copy(alpha = 0.10f * pressBloom),
                                     Color.Transparent
                                 ),
-                                center = Offset(w * 0.5f, h * 0.38f),
-                                radius = (maxOf(w, h) * 0.72f).coerceAtLeast(1f)
+                                center = Offset(w * 0.5f, h * 0.30f),
+                                radius = (maxOf(w, h) * 0.65f).coerceAtLeast(1f)
                             )
                         )
                     }
 
                     drawContent()
 
-                    // 5. Crisp 360-degree pearl-white glass bevel rim
+                    // 5. Soft inner optical caustic bevel (outer half clipped by clip(shape))
                     drawOutline(
                         outline = outline,
-                        brush = Brush.verticalGradient(
-                            0.0f to (highlightAccent ?: Color.White).copy(
-                                alpha = (if (elevated) 0.38f else 0.26f) + pressBloom * 0.14f
-                            ),
-                            0.32f to Color.White.copy(alpha = 0.11f),
-                            0.74f to Color.White.copy(alpha = 0.09f),
-                            1.0f to Color.White.copy(alpha = 0.22f)
+                        brush = Brush.linearGradient(
+                            0.00f to accentTint.copy(alpha = if (elevated) 0.15f else 0.10f),
+                            0.24f to Color.White.copy(alpha = 0.03f),
+                            0.55f to Color.Transparent,
+                            0.78f to Color.White.copy(alpha = 0.025f),
+                            1.00f to accentTint.copy(alpha = if (elevated) 0.11f else 0.075f),
+                            start = Offset.Zero,
+                            end = diagEnd
                         ),
-                        style = Stroke(width = 0.9.dp.toPx())
+                        style = Stroke(width = 3.2.dp.toPx())
+                    )
+
+                    // 6. Razor-sharp curved studio specular rim (bright top-left & bottom-right, quiet sides)
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.linearGradient(
+                            0.00f to accentTint.copy(alpha = rimTopPeak),
+                            0.20f to Color.White.copy(alpha = 0.24f),
+                            0.46f to Color.White.copy(alpha = 0.07f),
+                            0.64f to Color.White.copy(alpha = 0.07f),
+                            0.84f to accentTint.copy(alpha = 0.20f),
+                            1.00f to accentTint.copy(alpha = rimBotPeak),
+                            start = Offset.Zero,
+                            end = diagEnd
+                        ),
+                        style = Stroke(width = 0.95.dp.toPx())
                     )
                 }
         }
@@ -332,6 +366,236 @@ fun Modifier.focusGlassPanel(
                         drawLine(bracketColor, Offset(w - inset - arm, h - inset), Offset(w - inset, h - inset), bracketStroke, StrokeCap.Square)
                     }
                 }
+        }
+    }
+}
+
+/**
+ * Solid frosted modal surface modifier for dialogs, bottom sheets, dropdowns, and floating menus.
+ * Uses [FocusThemePalette.modalSurface] / [FocusThemePalette.modalSurfaceElevated] (96%+ opaque
+ * in Liquid Glass) with a subtle top pearl highlight and crisp theme border so underlying text
+ * and widgets never bleed through.
+ */
+fun Modifier.focusFrostedModalPanel(
+    shape: Shape,
+    palette: FocusThemePalette? = null,
+    elevated: Boolean = false,
+    highlightAccent: Color? = null,
+    showOrnaments: Boolean = false
+): Modifier = composed {
+    val activePalette = palette ?: LocalFocusTheme.current
+    val baseFill = if (elevated) activePalette.modalSurfaceElevated else activePalette.modalSurface
+
+    when {
+        activePalette.isLiquidGlass -> {
+            val accentTint = highlightAccent ?: Color.White
+            this
+                .clip(shape)
+                .background(baseFill, shape)
+                .drawWithContent {
+                    val w = size.width
+                    val h = size.height
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    val diagEnd = Offset(w.coerceAtLeast(1f), h.coerceAtLeast(1f))
+
+                    // Tight razor meniscus highlight at top edge (less frost, high optical clarity)
+                    val sheenH = (h * 0.14f).coerceAtLeast(1f).coerceAtMost(32.dp.toPx())
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                accentTint.copy(alpha = if (elevated) 0.11f else 0.08f),
+                                Color.White.copy(alpha = 0.015f),
+                                Color.Transparent
+                            ),
+                            startY = 0f,
+                            endY = sheenH
+                        ),
+                        size = Size(w, sheenH)
+                    )
+
+                    if (highlightAccent != null && w > 0f && h > 0f) {
+                        drawOutline(
+                            outline = outline,
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    highlightAccent.copy(alpha = 0.15f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(w * 0.16f, h * 0.12f),
+                                radius = maxOf(w, h) * 0.72f
+                            )
+                        )
+                    }
+
+                    drawContent()
+
+                    // Soft inner caustic bevel for true blown-glass thickness
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.linearGradient(
+                            0.00f to accentTint.copy(alpha = if (elevated) 0.15f else 0.12f),
+                            0.24f to Color.White.copy(alpha = 0.03f),
+                            0.55f to Color.Transparent,
+                            0.78f to Color.White.copy(alpha = 0.025f),
+                            1.00f to accentTint.copy(alpha = if (elevated) 0.11f else 0.085f),
+                            start = Offset.Zero,
+                            end = diagEnd
+                        ),
+                        style = Stroke(width = 3.2.dp.toPx())
+                    )
+
+                    // Crisp diagonal obsidian glass specular rim
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.linearGradient(
+                            0.00f to accentTint.copy(alpha = 0.72f),
+                            0.20f to Color.White.copy(alpha = 0.24f),
+                            0.46f to Color.White.copy(alpha = 0.08f),
+                            0.64f to Color.White.copy(alpha = 0.08f),
+                            0.84f to accentTint.copy(alpha = 0.20f),
+                            1.00f to accentTint.copy(alpha = 0.44f),
+                            start = Offset.Zero,
+                            end = diagEnd
+                        ),
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                }
+        }
+
+        activePalette.isNothingDot -> {
+            this
+                .clip(shape)
+                .background(baseFill, shape)
+                .drawWithContent {
+                    val w = size.width
+                    val h = size.height
+                    val outline = shape.createOutline(size, layoutDirection, this)
+
+                    val topWashH = (h * 0.22f).coerceAtLeast(1f)
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (elevated) 0.048f else 0.030f),
+                                Color.Transparent
+                            ),
+                            startY = 0f,
+                            endY = topWashH
+                        ),
+                        size = Size(w, topWashH)
+                    )
+
+                    drawContent()
+
+                    if (showOrnaments && w >= 148.dp.toPx() && h >= 72.dp.toPx()) {
+                        val ledColor = highlightAccent ?: activePalette.primary
+                        val ledCenter = Offset(w - 14.dp.toPx(), 14.dp.toPx())
+                        drawCircle(color = ledColor.copy(alpha = 0.26f), radius = 4.4.dp.toPx(), center = ledCenter)
+                        drawCircle(color = ledColor, radius = 1.65.dp.toPx(), center = ledCenter)
+                    }
+
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.verticalGradient(
+                            0.0f to (highlightAccent ?: Color.White).copy(alpha = 0.18f),
+                            0.40f to activePalette.borderHighlight.copy(alpha = 0.85f),
+                            1.0f to activePalette.border.copy(alpha = 0.90f)
+                        ),
+                        style = Stroke(width = 0.9.dp.toPx())
+                    )
+                }
+        }
+
+        else -> {
+            val accent = highlightAccent ?: activePalette.primary
+            this
+                .clip(shape)
+                .background(baseFill, shape)
+                .drawWithContent {
+                    val w = size.width
+                    val h = size.height
+                    val outline = shape.createOutline(size, layoutDirection, this)
+
+                    val topGlowH = (h * 0.22f).coerceAtLeast(1f)
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                accent.copy(alpha = if (elevated) 0.075f else 0.045f),
+                                Color.Transparent
+                            ),
+                            startY = 0f,
+                            endY = topGlowH
+                        ),
+                        size = Size(w, topGlowH)
+                    )
+
+                    drawContent()
+
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.verticalGradient(
+                            0.0f to accent.copy(alpha = 0.36f),
+                            0.30f to activePalette.borderHighlight.copy(alpha = 0.65f),
+                            1.0f to activePalette.border.copy(alpha = 0.85f)
+                        ),
+                        style = Stroke(width = 0.9.dp.toPx())
+                    )
+                }
+        }
+    }
+}
+
+/**
+ * Subtle curved diagonal specular rim for Material 3 `AlertDialog`, `ModalBottomSheet`, and
+ * `DatePickerDialog` containers in **Liquid Glass** theme (no-op in Dot and Solar Amber).
+ * Gives solid obsidian modals the same crisp optical blown-glass edge as [focusGlassPanel].
+ */
+fun Modifier.obsidianGlassRim(
+    shape: Shape,
+    palette: FocusThemePalette? = null,
+    elevated: Boolean = false
+): Modifier = composed {
+    val activePalette = palette ?: LocalFocusTheme.current
+    if (!activePalette.isLiquidGlass) {
+        this
+    } else {
+        this.drawWithContent {
+            val w = size.width
+            val h = size.height
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val diagEnd = Offset(w.coerceAtLeast(1f), h.coerceAtLeast(1f))
+
+            drawContent()
+
+            // Inner soft caustic bevel (outer half clipped on RoundedCornerShape dialogs/sheets)
+            drawOutline(
+                outline = outline,
+                brush = Brush.linearGradient(
+                    0.00f to Color.White.copy(alpha = if (elevated) 0.14f else 0.10f),
+                    0.22f to Color.White.copy(alpha = 0.025f),
+                    0.55f to Color.Transparent,
+                    0.80f to Color.White.copy(alpha = 0.025f),
+                    1.00f to Color.White.copy(alpha = if (elevated) 0.10f else 0.075f),
+                    start = Offset.Zero,
+                    end = diagEnd
+                ),
+                style = Stroke(width = 3.dp.toPx())
+            )
+
+            // Crisp razor diagonal specular edge
+            drawOutline(
+                outline = outline,
+                brush = Brush.linearGradient(
+                    0.00f to Color.White.copy(alpha = if (elevated) 0.78f else 0.66f),
+                    0.18f to Color.White.copy(alpha = 0.22f),
+                    0.46f to Color.White.copy(alpha = 0.07f),
+                    0.66f to Color.White.copy(alpha = 0.07f),
+                    0.84f to Color.White.copy(alpha = 0.18f),
+                    1.00f to Color.White.copy(alpha = if (elevated) 0.48f else 0.38f),
+                    start = Offset.Zero,
+                    end = diagEnd
+                ),
+                style = Stroke(width = 1.dp.toPx())
+            )
         }
     }
 }

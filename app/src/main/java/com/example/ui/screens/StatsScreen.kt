@@ -33,6 +33,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -87,6 +88,7 @@ import com.example.ui.components.TopBarRankXpPill
 import com.example.ui.components.UnifiedBentoMetricsGrid
 import com.example.ui.components.UnifiedHeroInfographicCard
 import com.example.ui.components.focusGlassPanel
+import com.example.ui.components.obsidianGlassRim
 import com.example.ui.components.rememberFocusHaptics
 import com.example.ui.components.rememberLazyListScrollOffsetProvider
 import com.example.ui.components.rememberSpringPressScale
@@ -499,9 +501,10 @@ fun StatsScreen(
         AlertDialog(
             onDismissRequest = { showGoalDialog = false },
             shape = RoundedCornerShape(30.dp),
-            containerColor = palette.surface,
+            containerColor = palette.modalSurface,
             titleContentColor = palette.textPrimary,
             textContentColor = palette.textSecondary,
+            modifier = Modifier.obsidianGlassRim(RoundedCornerShape(30.dp), palette, elevated = true),
             title = { Text("Daily Focus Goal", fontWeight = FontWeight.SemiBold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -520,6 +523,17 @@ fun StatsScreen(
                         label = { Text("Minutes") },
                         singleLine = true,
                         shape = RoundedCornerShape(20.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = palette.primary,
+                            unfocusedBorderColor = palette.borderHighlight,
+                            focusedTextColor = palette.textPrimary,
+                            unfocusedTextColor = palette.textPrimary,
+                            focusedLabelColor = palette.primary,
+                            unfocusedLabelColor = palette.textSecondary,
+                            cursorColor = palette.primary,
+                            focusedContainerColor = palette.modalSurfaceElevated,
+                            unfocusedContainerColor = palette.modalSurfaceElevated
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -625,9 +639,32 @@ fun SleekDatePickerDialog(
             }
         }
     )
+    val pickerColors = DatePickerDefaults.colors(
+        containerColor = palette.modalSurface,
+        titleContentColor = palette.textPrimary,
+        headlineContentColor = palette.textPrimary,
+        weekdayContentColor = palette.textSecondary,
+        subheadContentColor = palette.textSecondary,
+        navigationContentColor = palette.textPrimary,
+        yearContentColor = palette.textPrimary,
+        disabledYearContentColor = palette.textSecondary.copy(alpha = 0.38f),
+        currentYearContentColor = palette.primary,
+        selectedYearContentColor = palette.onPrimary,
+        selectedYearContainerColor = palette.primary,
+        dayContentColor = palette.textPrimary,
+        disabledDayContentColor = palette.textSecondary.copy(alpha = 0.38f),
+        selectedDayContentColor = palette.onPrimary,
+        disabledSelectedDayContentColor = palette.onPrimary.copy(alpha = 0.5f),
+        selectedDayContainerColor = palette.primary,
+        todayContentColor = palette.primary,
+        todayDateBorderColor = palette.primary,
+        dividerColor = palette.border
+    )
     DatePickerDialog(
         onDismissRequest = onDismiss,
-        colors = DatePickerDefaults.colors(containerColor = palette.surface),
+        shape = RoundedCornerShape(28.dp),
+        colors = pickerColors,
+        modifier = Modifier.obsidianGlassRim(RoundedCornerShape(28.dp), palette, elevated = true),
         confirmButton = {
             TextButton(
                 onClick = {
@@ -648,7 +685,7 @@ fun SleekDatePickerDialog(
     ) {
         DatePicker(
             state = datePickerState,
-            colors = DatePickerDefaults.colors(containerColor = palette.surface)
+            colors = pickerColors
         )
     }
 }

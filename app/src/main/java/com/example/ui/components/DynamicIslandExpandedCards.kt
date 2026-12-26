@@ -437,8 +437,8 @@ internal fun LargeEssentialAppCatReturnContent(
             },
             shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (isDot) Color.White else palette.primary,
-                contentColor = if (isDot) Color.Black else palette.onPrimary
+                containerColor = if (isDot) palette.primarySecondary else palette.primary,
+                contentColor = if (isDot) palette.background else palette.onPrimary
             ),
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
             modifier = Modifier
@@ -992,7 +992,7 @@ private fun IslandStatChip(label: String, value: String, color: Color, isDot: Bo
             fontFamily = if (isDot) DotGothic16 else JetBrainsMono,
             fontSize = 9.sp,
             letterSpacing = 0.7.sp,
-            color = Color(0xFF9898A6)
+            color = Color(0xFFB3B8C6)
         )
         Text(
             text = value,
